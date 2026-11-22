@@ -681,5 +681,12 @@ $('feat').querySelectorAll('[data-k]').forEach(s=>s.replaceWith(cvs(s.dataset.k)
 })();
 </script>
 <script>document.querySelectorAll('canvas[data-k]').forEach(c=>drawHero(c,HEROES.find(h=>h.key===c.dataset.k)));</script>
+<script>
+// 訪問者カウント（個人情報なし）：visits/taiken_日付 に pv（表示回数）と n（その日の初めての端末）を足す
+(function(){try{const d=new Date(Date.now()+9*36e5).toISOString().slice(0,10);let first=1;try{const k='kq-taiken-seen';if(localStorage.getItem(k)===d)first=0;else localStorage.setItem(k,d)}catch(e){}
+ const V='10.12.2',load=s=>new Promise((r,j)=>{const e=document.createElement('script');e.src=s;e.onload=r;e.onerror=j;document.head.appendChild(e)});
+ const go=()=>{const db=firebase.firestore(),inc=firebase.firestore.FieldValue.increment;const hh='h'+new Date(Date.now()+9*36e5).toISOString().slice(11,13),u={pv:inc(1),n:inc(first)};if(first)u[hh]=inc(1);return db.doc('visits/taiken_'+d).set(u,{merge:true})};
+ setTimeout(()=>{(window.__FB_BOOT?window.__FB_BOOT():load(`/__/firebase/${V}/firebase-app-compat.js`).then(()=>load(`/__/firebase/${V}/firebase-firestore-compat.js`)).then(()=>load('/__/firebase/init.js'))).then(go).catch(e=>console.warn('visit',e))},600)}catch(e){}})();
+</script>
 </body>
 </html>
