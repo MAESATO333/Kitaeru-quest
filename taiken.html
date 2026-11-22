@@ -173,31 +173,6 @@ dialog.hs::backdrop{background:rgba(30,40,10,.55)}
 @keyframes mhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes mfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.mpr,.mpw,.msun{animation:none}}
-.intro .from{font-family:var(--display);font-weight:800;font-size:15px;color:var(--ink);margin:0 0 8px}.intro .from b{color:var(--tomato)}
-.ft{position:relative}.ft.soon{border-color:var(--carrot);background:#fffaf0}.ft.soon::after{content:'✨';position:absolute;right:4px;top:2px;font-size:13px}
-.gymsec{background:var(--ink);color:#fff;margin-left:-16px;margin-right:-16px;padding:20px 16px;border-top:4px solid var(--lime);border-bottom:4px solid var(--lime)}
-.gh{margin:0;text-align:center;font-family:var(--display);font-size:25px;color:#fff}.gh em{font-style:normal;color:var(--lemon)}
-.glead{text-align:center;font-weight:700;font-size:14px;margin:6px 0 14px}.glead b{color:var(--lemon)}
-.gwrap{display:flex;gap:12px;align-items:center}
-.phone{flex:none;width:150px;background:#fffdf0;color:var(--chalk);border:5px solid #1f2a10;border-radius:20px;padding:8px;font-size:11px}
-.ph-h{background:var(--lime);border-radius:8px;font-family:var(--display);font-weight:800;color:var(--ink);padding:2px 6px;font-size:11px}
-.ph-t{font-weight:900;margin:6px 0 4px;border-left:3px solid var(--tomato);padding-left:4px}
-.ph-tabs{display:flex;gap:2px}.ph-tabs span{flex:1;text-align:center;border:1px solid #cfe3a8;border-radius:999px;font-size:9px;padding:1px 0}.ph-tabs .on{background:var(--ink);color:#fff}
-.ph-f{background:#fff;border-radius:8px;padding:4px 6px;margin:5px 0}.ph-f b{display:block}.ph-f small{font-size:9px;color:var(--muted)}
-.ph-r{display:flex;justify-content:space-between;background:#fff;border-radius:8px;padding:2px 6px}.ph-x{text-align:center;font-weight:900;margin:4px 0}.ph-x b{color:var(--tomato);font-size:14px}
-.ph-b{background:var(--tomato);color:#fff;text-align:center;border-radius:999px;font-weight:900;padding:4px 0}
-.ph-toast{display:flex;gap:4px;align-items:center;margin-top:6px;background:#fff;border:1px solid #cfe3a8;border-radius:8px;padding:3px 5px;font-size:9px;font-weight:800;line-height:1.3}.ph-toast canvas{width:26px;height:auto;image-rendering:pixelated}
-.pts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.pts li{font-weight:800;font-size:14px;line-height:1.45;display:flex;gap:6px}.pts i{flex:none;font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--lemon);color:var(--ink);display:grid;place-items:center;font-weight:900}
-.easy{text-align:center;margin:16px 0 10px;font-weight:800}.easy b{color:var(--lemon);font-size:18px}
-.gprog{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-weight:800;font-size:13px}.gprog canvas{width:26px;height:auto;image-rendering:pixelated;margin-left:8px}
-.gprog{color:var(--ink)}.gprog{background:#fff;border-radius:14px;padding:8px}
-.trs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.trc{position:relative;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 2px 6px;text-align:center}
-.trc .tav{width:56px;height:56px;border-radius:50%;image-rendering:pixelated;border:3px solid var(--lime)}.trc b{display:block;font-size:12px;color:var(--ink);margin-top:2px}
-.trc em{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:900;color:#fff;background:#3a78c2;border-radius:999px;padding:0 6px;white-space:nowrap}
-@media (max-width:360px){.gwrap{flex-direction:column}.trs{grid-template-columns:repeat(3,1fr)}}
-.gymsec>h2.gh{color:#fff;justify-content:center;display:block}
-.gprog .gp{display:inline-flex;align-items:center;gap:3px;background:#f3f9df;border:2px solid #cfe3a8;border-radius:999px;padding:2px 10px 2px 4px}.gprog .gp canvas{margin-left:0}
 </style>
 </head>
 <body>
@@ -208,7 +183,6 @@ dialog.hs::backdrop{background:rgba(30,40,10,.55)}
 </header>
 <div class="mpar top" data-n="12" aria-hidden="true"></div>
 <section class="intro">
-  <p class="from">絵本の世界 <b>ミドリ村</b> から、やって来た！</p>
   <div class="launch">📱 アプリの正式スタートは <b>12月</b>！</div>
   <p>333GYMで体を鍛えると、<br>アプリの中で <em>お野菜十勇士</em> との<br>冒険が始まる！</p>
   <div class="cta"><div class="online">💻 体験も入会も <b>オンラインでOK！</b><small>ご自宅からスマホ・パソコンで参加できます</small></div><a class="btn red" href="#yoyaku">🥕 無料体験を予約する<small>癒しフェア参加の方・11月中のご予約で 体験無料</small></a></div>
@@ -253,31 +227,9 @@ dialog.hs::backdrop{background:rgba(30,40,10,.55)}
 
 <section class="sec">
   <h2><span class="no">アプリ</span>アプリでできること</h2>
-  <p class="lead">ジムに通うのが、毎日の楽しみになる仕掛けがいっぱい！（✨＝これから登場）</p>
   <p class="lead">📱 キタエル・クエストのアプリは <b style="color:var(--tomato)">12月に正式スタート</b> します。</p>
   <div class="feat" id="feat"></div>
   <div class="cinema" style="margin-top:12px"><img src="img/midoriza.png" alt="絵本映画館 ミドリ座" width="844" height="474"><div><b>🎬 絵本映画館 ミドリ座</b><p>アプリの中の映画館で、十勇士の絵本「畑の国の お野菜十勇士」全10話が観られます。皆で観る上映会も！</p></div></div>
-</section>
-
-<section class="sec gymsec">
-  <h2 class="gh">じつはここ、<em>ジム</em>なんです。</h2>
-  <p class="glead">十勇士は 333GYM の会員さん専用アプリの仲間たち。<br>体を動かすと、<b>あなたのキャラが育ちます</b>。</p>
-  <div class="gwrap">
-    <div class="phone"><div class="ph-h">キタエル・クエスト</div><div class="ph-t">今日のトレーニングを記録</div>
-      <div class="ph-tabs"><span>加圧</span><span class="on">YOGA</span><span>食事</span><span>カパラ</span></div>
-      <div class="ph-f"><b>木のポーズ</b><small>ぐらつかないバランス力</small></div>
-      <div class="ph-r"><span>時間</span><span>15分</span></div><div class="ph-x">技 <b>+30</b> EXP</div>
-      <div class="ph-b">記録してEXPをもらう</div>
-      <div class="ph-toast"><span data-k="cabbage"></span>いい呼吸だったわ！<br>また来てね💗</div></div>
-    <ol class="pts"><li><i>1</i>記録はタップ3回だけ</li><li><i>2</i>15分のYOGAでも経験値<br>トレーナーがそばで応援</li><li><i>3</i>🩺 看護師常駐の健康管理室<br>体調の相談もいつでもOK</li></ol>
-  </div>
-  <p class="easy">頑張りすぎなくて大丈夫。<br><b>気持ち良く、楽しく続く。</b></p>
-  <div class="gprog"><span class="gp"><span data-k="tomato"></span>加圧トレーニング</span><span class="gp"><span data-k="cabbage"></span>YOGA</span><span class="gp"><span data-k="carrot"></span>食事セラピー</span><span class="gp"><span data-k="shoga"></span>カパラバティ</span><span class="gp"><span data-k="broccoli"></span>マシントレーニング</span></div>
-</section>
-
-<section class="sec">
-  <h2><span class="no">トレーナー</span>333GYMのトレーナー</h2>
-  <div class="trs" id="trs"></div>
 </section>
 
 <div class="sec"><section class="care">
@@ -296,8 +248,6 @@ dialog.hs::backdrop{background:rgba(30,40,10,.55)}
   <div class="online">💻 体験も入会も <b>オンラインでOK！</b><small>ご自宅からスマホ・パソコンで参加できます</small></div>
   <a class="btn red" href="https://www.333gym.design/inqiry.html#/" target="_blank" rel="noopener">🥕 無料体験を予約する<small>333GYM 公式の予約フォームが開きます</small></a>
 </section>
-
-<a class="btn green" style="margin-top:14px" href="https://www.333gym.design/" target="_blank" rel="noopener">🏠 333GYM ホームページ ↗<small>体験レッスン受付中</small></a>
 
 <section class="info">
     <img class="ilogo" src="img/333gym-logo.png" alt="333GYM" width="360" height="360"><h3>333GYM（神楽坂）</h3>
@@ -725,26 +675,8 @@ const PL=['g','dog','cat','sheep','giraffe','hamster','m','f'];
 document.querySelectorAll('.mpar').forEach((d,bi)=>{const n=+d.dataset.n;const mk=()=>{const r=document.createElement('div');r.className='mpr';for(let i=0;i<n;i++){const k=bi*31+i,l=PL[(k*5)%8],st=l==='g'?[0,3,5,6,12,15,16][k%7]:(k*7)%21;const w=document.createElement('span');w.className='mpw';w.style.animationDelay=(-(i%4)*.18)+'s';w.appendChild(avc(l,st,SH[k%7]));r.appendChild(w)}return r};
   const r=mk();r.querySelectorAll('.mpw').forEach(w=>{const c=w.cloneNode(true);c.firstChild.getContext('2d').drawImage(w.firstChild,0,0);r.appendChild(c)});d.appendChild(r);
   const s=document.createElement('div');s.className='msun';s.appendChild(avc('g',20));s.insertAdjacentHTML('beforeend','<small>天照大神</small>');d.appendChild(s)});
-const F=[['shoga','絵本映画館 ミドリ座','絵本10話＆上映会'],['pumpkin','キタエル写真館','相棒と記念撮影'],['tomato','パワー図鑑','食べた野菜を集める'],['daikon','冒険の地図','来るたび1マス進む',1],
-['broccoli','キャラが育って進化','最後は八百万の神様に'],['carrot','相棒が毎日ひとこと','十勇士から相棒を選ぶ'],['imo','チーム対抗戦','毎週土曜に発表＆ご褒美'],['cabbage','宿題と花マル','トレーナーからのミッション'],
-['daikon','アプリで簡単予約','予約も変更もスマホで'],['piman','キタエル掲示板','頑張りにエールを送り合う'],['shoga','週刊ミドリ座','毎週、声付きの新作アニメ',1],['tomato','通いのリズム','週2で実🍅 週3で金の実',1],
-['cabbage','ヨガの森への招待状','相棒から体験のお誘い',1],['piman','畑の仲間','4人組で一緒に続ける',1],['imo','ミドリ村祭り','月1回のリアルイベント',1],['onion','冒険の書','毎月の成長レポート',1]];
-$('feat').innerHTML=F.map(f=>`<div class="ft${f[3]?' soon':''}"><span data-k="${f[0]}"></span><div><b>${f[1]}</b><small>${f[2]}</small></div></div>`).join('');
-const TR=[['川満由希夫','short','#3a2a1e','#e8452c',0],['石井麻美','long','#5a3a24','#f39a1e',0],['佐々木美香','bob','#2a2020','#9b2f5e',0],['垣花 豊','spiky','#1f1a14','#4f7d2a',0],['佐藤みやこ','pony','#7a4a2a','#d6a800',0],['團野有花','bun','#3a2418','#5fa8d8',1],['前田悟','side','#2a2420','#33501a',0]];
-const tav=(t,i)=>{const c=document.createElement('canvas');c.width=20;c.height=20;c.className='tav';const x=c.getContext('2d');const q=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
- const bgs=['#fff3a0','#ffe0cc','#f3d8e8','#dff2c0','#fff0b0','#d8eef8','#e6f4c8'];q(0,0,20,20,bgs[i%7]);const H=t[2],S=t[3],skin='#f6c9a0',sk2='#e8a880',h=t[1];
- if(h==='long'||h==='pony')q(4,6,12,10,H);q(3,16,14,4,S);q(5,15,10,2,S);q(8,15,4,2,skin);
- if(t[4]){q(3,16,14,4,'#ffffff');q(9,17,2,1,'#e8452c');q(9,16,1,3,'#e8452c');q(6,16,1,4,'#5fa8d8');q(13,16,1,4,'#5fa8d8')}
- q(6,6,8,9,skin);q(5,8,10,6,skin);q(7,15,6,1,sk2);
- ({short:()=>{q(5,4,10,3,H);q(5,6,2,3,H);q(13,6,2,3,H);q(7,6,3,1,H)},long:()=>{q(5,4,10,3,H);q(5,6,2,4,H);q(13,6,2,4,H);q(4,7,2,8,H);q(14,7,2,8,H);q(9,6,5,1,H)},
-  bob:()=>{q(5,4,10,3,H);q(4,6,3,7,H);q(13,6,3,7,H);q(6,6,8,2,H)},spiky:()=>{q(5,4,10,3,H);[5,8,11,14].forEach(a=>q(a,3,1,1,H));q(5,6,1,2,H);q(14,6,1,2,H);q(6,6,2,1,H);q(11,6,2,1,H)},
-  pony:()=>{q(5,4,10,3,H);q(5,6,2,3,H);q(13,6,2,3,H);q(15,5,2,7,H);q(15,5,1,1,'#e8452c');q(7,6,2,1,H)},
-  bun:()=>{q(5,4,10,3,H);q(8,1,4,3,H);q(5,6,2,3,H);q(13,6,2,3,H);q(6,6,8,1,H);if(t[4]){q(7,3,6,2,'#ffffff');q(9,3,2,2,'#e8452c')}},
-  side:()=>{q(5,4,10,3,H);q(5,6,6,2,H);q(5,8,1,2,H);q(14,6,1,3,H)}})[h]();
- q(7,10,1,2,'#1f1a14');q(12,10,1,2,'#1f1a14');q(6,12,2,1,'#ff9aa8');q(12,12,2,1,'#ff9aa8');q(9,13,2,1,'#c84a3a');return c};
-$('trs').innerHTML=TR.map((t,i)=>`<div class="trc">${t[4]?'<em>看護師</em>':''}<span data-i="${i}"></span><b>${t[0]}</b></div>`).join('');
-$('trs').querySelectorAll('[data-i]').forEach(s=>s.replaceWith(tav(TR[+s.dataset.i],+s.dataset.i)));
-document.querySelectorAll('.gymsec [data-k]').forEach(s=>s.replaceWith(cvs(s.dataset.k)));
+const F=[['broccoli','キャラが育って進化','最後は八百万の神様に'],['carrot','相棒が毎日ひとこと','十勇士から相棒を選ぶ'],['imo','チーム対抗戦','毎週土曜に発表＆ご褒美'],['cabbage','宿題と花マル','トレーナーからのミッション'],['daikon','アプリで予約','予約も変更もスマホで'],['piman','キタエル掲示板','頑張りにエールを送り合う'],['tomato','パワー図鑑','食べたお野菜を集めよう'],['pumpkin','キタエル写真館','相棒と記念撮影']];
+$('feat').innerHTML=F.map(f=>`<div class="ft"><span data-k="${f[0]}"></span><div><b>${f[1]}</b><small>${f[2]}</small></div></div>`).join('');
 $('feat').querySelectorAll('[data-k]').forEach(s=>s.replaceWith(cvs(s.dataset.k)));
 })();
 </script>
