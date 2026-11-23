@@ -1,4 +1,4 @@
-// ===== キタエル・クエスト v191：📹 フォームの成長記録（MITSUさん 2026-11-23）=====
+// ===== キタエル・クエスト v191：📹 フォーム美人（フォームの成長記録、MITSUさん 2026-11-23 命名）=====
 // ヨガ・加圧トレ・マシントレのフォームを写真か動画で撮る → ブラウザの中のAI（MediaPipe Pose、無料）が
 // 体の関節の位置を読みとり、ひじ・ひざ・股関節などの角度を測る → 日付ごとにならべて／重ねてくらべ、
 // 「お手本に近い度」「左右バランス」「自信度」のグラフで上達が見える。
@@ -135,7 +135,7 @@ function gTitle(f){const k=KN(f.k);return `${k[2]} ${k[1]}｜${E(f.ex)}<small>�
 function trendTxt(a,list){const sc=a.map(f=>scoreOf(f,list)),ss=sc.map(s=>s.sim).filter(v=>v!=null),bs=sc.map(s=>s.bal).filter(v=>v!=null);
   const t=(lab,v)=>v.length>=2?`${lab} ${v[0]}% → <b>${v[v.length-1]}%</b>${v[v.length-1]-v[0]>0?` <span class="fmup">▲${v[v.length-1]-v[0]}</span>`:v[v.length-1]-v[0]<0?` <span class="fmdn">▼${v[0]-v[v.length-1]}</span>`:''}`:v.length?`${lab} <b>${v[0]}%</b>`:'';
   return [t('お手本に近い度',ss),t('左右バランス',bs)].filter(Boolean).join('　')||(modelOf(list,gkey(a[0]))?'':'⭐お手本を決めると「お手本に近い度」が出ます')}
-function newBox(m){const ks=kindsOf(m);if(!ks.length)return '<div class="fmcard"><p>フォーム記録は、加圧トレ・マシントレ・YOGA の会員さんが使えます。</p></div>';
+function newBox(m){const ks=kindsOf(m);if(!ks.length)return '<div class="fmcard"><p>フォーム美人は、加圧トレ・マシントレ・YOGA の会員さんが使えます。</p></div>';
   if(!ST.k||!ks.some(x=>x[0]===ST.k))ST.k=ks[0][0];const G=exList(ST.k);if(!ST.ex)ST.ex=(G[0]&&G[0][1][0])||'__other';
   return `<div class="fmcard fmnew"><h3>＋ 新しくフォームを撮る</h3>
   ${ks.length>1?`<div class="fmseg">${ks.map(([k,l,i])=>`<button type="button" data-fk="${k}" class="${k===ST.k?'on':''}">${i} ${l}</button>`).join('')}</div>`:`<div class="fmone">${ks[0][2]} ${ks[0][1]}</div>`}
@@ -154,12 +154,12 @@ function listHTML(m){const list=FS(m),gs=groups(list);
     <div class="fmtr">${(()=>{const p=fpt(scoreOf(l,list));return p!=null?`最新 ${rkTag(p)} `:''})()}${trendTxt(a,list)}</div>
     <button type="button" class="fmbtn" data-cmp="${E(gkey(l))}">📊 くらべる・グラフを見る</button></div>`}).join(''):'<p class="fmempty">まだ記録がありません。上の「📷 写真で撮る」から、最初の1枚を撮ってみましょう！<br>最初の1枚が、成長のスタート地点になります。</p>')}
 function remoteHTML(){if(!(ADMIN&&window.AUTH&&AUTH.on&&AUTH.role==='trainer'))return '';
-  if(!RS)return `<div class="fmcard fmrem"><h3>👥 ゲストのフォーム記録</h3><p class="fmhint">${RSload?'読みこみ中…':''}</p></div>`;
-  return `<div class="fmcard fmrem"><h3>👥 ゲストのフォーム記録 <small>（全トレーナーが見られます）</small></h3>
+  if(!RS)return `<div class="fmcard fmrem"><h3>👥 ゲストのフォーム美人</h3><p class="fmhint">${RSload?'読みこみ中…':''}</p></div>`;
+  return `<div class="fmcard fmrem"><h3>👥 ゲストのフォーム美人 <small>（全トレーナーが見られます）</small></h3>
   <p class="fmhint">ゲストのスマホから「骨組みの線」と「角度の数値」だけが届きます（写真・動画はゲストのスマホの中だけ）。</p>
   ${RS.length?`<div class="fmrl">${RS.map((g,i)=>`<button type="button" data-rg="${i}">${E(g.name)}<small>${g.forms.length}回・${dshort(g.forms[g.forms.length-1].t)}</small></button>`).join('')}</div>`:'<p>まだ届いた記録はありません。</p>'}</div>`}
 function remoteGuestHTML(){const R=ST.remote,gs=groups(R.forms);
-  return `<div class="fmcard"><h3>👤 ${E(R.name)}さんのフォーム記録</h3><p class="fmhint">写真はゲストのスマホの中だけなので、骨組みの線で表示しています。</p></div>`+gs.map(a=>{const l=a[a.length-1];
+  return `<div class="fmcard"><h3>👤 ${E(R.name)}さんのフォーム美人</h3><p class="fmhint">写真はゲストのスマホの中だけなので、骨組みの線で表示しています。</p></div>`+gs.map(a=>{const l=a[a.length-1];
     return `<div class="fmcard fmgrp"><div class="fmgt">${gTitle(l)}<span class="fmcnt">${a.length}回</span></div>
     <div class="fmths">${a.slice(-6).map(f=>`<figure><canvas data-th="${f.id}" data-noimg="1"></canvas><figcaption>${dshort(f.t)}${f.model?' ⭐':''}</figcaption></figure>`).join('')}</div>
     <div class="fmtr">${trendTxt(a,R.forms)}</div><button type="button" class="fmbtn" data-cmp="${E(gkey(l))}">📊 くらべる・グラフを見る</button></div>`}).join('')+
@@ -220,7 +220,7 @@ async function saveDraft(){const m=me(),d=ST.draft;if(!d||!d.blob)return;const i
   list.push(f);if(list.length>150){const old=list.splice(0,list.length-150);old.forEach(o=>{idbDel('img:'+o.id);idbDel('vid:'+o.id)})}
   IMC.set(id,Promise.resolve(d.img));
   const X=formXp(m,f,list),tot=X.shot+X.up+X.rank;f.xp={shot:X.shot,up:X.up,rank:X.rank};
-  if(tot){try{gain(m,'tec',tot,`📹 ${KN(d.k)[1]}のフォーム記録「${d.ex}」${X.pt!=null?` ${X.pt}点（${RANKS[rk(X.pt)][0]}）`:''}${X.up||X.rank?' 上達ボーナス！':''}`)}catch(e){console.warn(e)}}
+  if(tot){try{gain(m,'tec',tot,`📹 ${KN(d.k)[1]}のフォーム美人「${d.ex}」${X.pt!=null?` ${X.pt}点（${RANKS[rk(X.pt)][0]}）`:''}${X.up||X.rank?' 上達ボーナス！':''}`)}catch(e){console.warn(e)}}
   ST.lastXp=Object.assign({tot,id},X);
   save();if(d.vurl)URL.revokeObjectURL(d.vurl);ST.draft=null;
   const n=list.filter(x=>gkey(x)===gkey(f)).length;ST.cmp=n>=2?{g:gkey(f),a:null,b:f.id,mode:'side'}:null;ST.step=n>=2?'cmp':'list';drawPage();
@@ -272,12 +272,12 @@ async function cmpDraw(){const list=srcList(),C=ST.cmp,A=list.find(f=>f.id===C.a
   for(const [id,f] of [['fmcA',A],['fmcB',B]]){const c=document.getElementById(id);if(!c)continue;const w=Math.min(600,(c.parentElement.clientWidth||160)*2);sizeCv(c,f.r,w);await paint(c,f,{noImg,labels:true})}}
 async function shareCmp(){const list=srcList(),C=ST.cmp,A=list.find(f=>f.id===C.a),B=list.find(f=>f.id===C.b);if(!A||!B)return;
   const w=540,hA=w/A.r,hB=w/B.r,H=Math.max(hA,hB),c=document.createElement('canvas');c.width=w*2+30;c.height=H+120;const x=c.getContext('2d');
-  x.fillStyle='#f3f9dc';x.fillRect(0,0,c.width,c.height);x.fillStyle='#33501a';x.font='900 30px "Zen Maru Gothic",sans-serif';x.fillText(`📹 ${A.ex}（${VN(A.view)}）`,14,42);
+  x.fillStyle='#f3f9dc';x.fillRect(0,0,c.width,c.height);x.fillStyle='#33501a';x.font='900 30px "Zen Maru Gothic",sans-serif';x.fillText(`📹 フォーム美人｜${A.ex}（${VN(A.view)}）`,14,42);
   const ca=document.createElement('canvas');sizeCv(ca,A.r,w);await paint(ca,A,{labels:true});const cb=document.createElement('canvas');sizeCv(cb,B.r,w);await paint(cb,B,{labels:true});
   x.drawImage(ca,10,62);x.drawImage(cb,w+20,62);x.font='900 26px "Zen Maru Gothic",sans-serif';x.fillText('前 '+dstr(A.t),14,H+100);x.fillText('後 '+dstr(B.t),w+24,H+100);
   x.font='700 20px "Zen Maru Gothic",sans-serif';x.fillStyle='#9b2f5e';x.textAlign='right';x.fillText('キタエル・クエスト',c.width-14,42);
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9)),file=new File([blob],'kitaeru-form.jpg',{type:'image/jpeg'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:`フォームの成長 ${dstr(A.t)} → ${dstr(B.t)} #キタエルクエスト`});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:`フォーム美人 ${dstr(A.t)} → ${dstr(B.t)} #キタエルクエスト`});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kitaeru-form.jpg';document.body.appendChild(a);a.click();a.remove();say('画像を保存しました')}
 async function playBoth(){const list=srcList(),C=ST.cmp,box=document.getElementById('fmvv');if(!box)return;const [va,vb]=await Promise.all([idbGet('vid:'+C.a),idbGet('vid:'+C.b)]);
   if(!va||!vb){say('動画が見つかりませんでした');return}box.className='fmtwo';box.innerHTML=[va,vb].map((v,i)=>`<figure><video playsinline muted controls src="${URL.createObjectURL(v)}"></video><figcaption>${i?'後':'前'}</figcaption></figure>`).join('');
@@ -301,8 +301,8 @@ function fbHTML(f){const L=fbOf(f);if(!L.length)return '';const guest=!canSend()
   return `<div class="fmfb">${L.map(o=>`<div class="fmfbi"><span>${fbLabel(o)}${o.kind!=='cmt'&&o.text?` 「${E(o.text)}」`:''}<small>${E(o.from)}トレーナー・${dshort(o.t)}</small></span>${o.thx?'<em>💗ありがとう</em>':guest?`<button type="button" data-thx="${E(o._id||o.lid)}">💗ありがとう</button>`:''}</div>`).join('')}</div>`}
 function applyGift(m,o){const key=o._id||o.lid;m.fbGot=m.fbGot||{};if(m.fbGot[key])return;let ck='';
   if(o.kind==='gift'){if(o.val==='card'){const ks=Object.keys(FOODS).filter(k=>FOODS[k].cat!=='yoga');ck=ks[Math.floor(Math.random()*ks.length)];try{giveFood(m,ck)}catch(e){}o.card=ck;
-      try{gain(m,'grit',5,`🎁 ${o.from}トレーナーから、フォーム記録に「${FOODS[ck].name}」カードのプレゼント`,{by:o.from})}catch(e){}}
-    else{const xp=o.val==='exp50'?50:30;try{gain(m,'grit',xp,`🎁 ${o.from}トレーナーから、フォーム記録にプレゼント +${xp}EXP`,{by:o.from})}catch(e){}}}
+      try{gain(m,'grit',5,`🎁 ${o.from}トレーナーから、フォーム美人の記録に「${FOODS[ck].name}」カードのプレゼント`,{by:o.from})}catch(e){}}
+    else{const xp=o.val==='exp50'?50:30;try{gain(m,'grit',xp,`🎁 ${o.from}トレーナーから、フォーム美人の記録にプレゼント +${xp}EXP`,{by:o.from})}catch(e){}}}
   else if(o.kind==='stamp'){m.stats.grit+=5}
   m.fbGot[key]=ck||1;const ks=Object.keys(m.fbGot);if(ks.length>400)delete m.fbGot[ks[0]]}
 async function sendFb(f,kind,val,text){const o={fid:f.id,ex:f.ex,ft:f.t,kind,val:val||'',text:(text||'').trim().slice(0,300),from:(typeof TN==='function'&&TN())||'トレーナー',t:Date.now(),seen:false,got:false,thx:false};
@@ -315,12 +315,12 @@ let pulling=false;
 async function pullFb(){if(pulling||!fsOK()||isTr()||ADMIN)return;let m;try{m=me()}catch(e){return}if(!m||m.tr)return;pulling=true;
   try{const q=await firebase.firestore().collection('formFb').where('uid','==',AUTH.user.uid).get();const L=[];q.forEach(d=>L.push(Object.assign({},d.data(),{_id:d.id})));FB=L;
     let got=0;for(const o of FB){if(o.kind!=='cmt'&&!(m.fbGot||{})[o._id]){applyGift(m,o);got++;firebase.firestore().doc('formFb/'+o._id).update({got:true}).catch(()=>{})}}
-    if(got){save();say('📹 フォーム記録に、トレーナーから届きものがあります！')}}catch(e){console.warn('formFb',e)}
+    if(got){save();say('📹 フォーム美人に、トレーナーから届きものがあります！')}}catch(e){console.warn('formFb',e)}
   pulling=false;try{badge()}catch(e){}}
 const unseen=()=>FB.filter(o=>!o.seen).length;
 function markSeen(){const L=FB.filter(o=>!o.seen);if(!L.length||!fsOK())return;L.forEach(o=>{o.seen=true;firebase.firestore().doc('formFb/'+o._id).update({seen:true}).catch(()=>{})})}
 function badge(){const n=unseen();document.querySelectorAll('.fment').forEach(b=>{let i=b.querySelector('.fmnew1');if(n&&!i){i=document.createElement('em');i.className='fmnew1';b.appendChild(i)}if(i){if(n)i.textContent=`新着${n}`;else i.remove()}});
-  const v=document.getElementById('view');if(n&&tab==='hero'&&v&&!document.getElementById('fmheronote')){const sc=v.querySelector('.scene');if(sc){sc.insertAdjacentHTML('afterend',`<button type="button" class="fment fmheronote" id="fmheronote">📬<span><b>フォーム記録に、トレーナーから届きものがあります</b><small>コメント・スタンプ・プレゼント ${n}件</small></span><i>›</i></button>`);document.getElementById('fmheronote').onclick=()=>{ST.step='list';ST.remote=null;go('form')}}}}
+  const v=document.getElementById('view');if(n&&tab==='hero'&&v&&!document.getElementById('fmheronote')){const sc=v.querySelector('.scene');if(sc){sc.insertAdjacentHTML('afterend',`<button type="button" class="fment fmheronote" id="fmheronote">📬<span><b>フォーム美人に、トレーナーから届きものがあります</b><small>コメント・スタンプ・プレゼント ${n}件</small></span><i>›</i></button>`);document.getElementById('fmheronote').onclick=()=>{ST.step='list';ST.remote=null;go('form')}}}}
 function inboxHTML(){if(canSend())return '';const list=FS(me()),L=FB.slice().sort((a,b)=>b.t-a.t).slice(0,6);if(!L.length)return '';
   return `<div class="fmcard fminbox"><h3>📬 トレーナーから届いたもの</h3>${L.map(o=>{const f=list.find(x=>x.id===o.fid);return `<div class="fmfbi ${o.seen?'':'fmunr'}"><span>${fbLabel(o)}${o.kind!=='cmt'&&o.text?` 「${E(o.text)}」`:''}<small>${E(o.from)}トレーナー・${E(o.ex)}（${dshort(o.ft)}の記録）</small></span>${f?`<button type="button" data-openf="${f.id}">見る</button>`:''}</div>`}).join('')}</div>`}
 function sendHTML(B){if(!canSend())return '';return `<div class="fmcard fmsend"><h3>💌 ${dstr(B.t)}の記録に送る <small>（担当でなくても送れます）</small></h3>
@@ -336,7 +336,7 @@ function drawPage(){const v=document.getElementById('view');if(!v)return;const m
   if(ST.step==='edit'&&!ST.draft)ST.step='list';if(ST.step==='cmp'&&!ST.cmp)ST.step='list';
   const body=ST.step==='edit'?editHTML():ST.step==='cmp'?cmpHTML():ST.remote?remoteGuestHTML():(remoteHTML()+(ADMIN&&window.AUTH&&AUTH.on&&AUTH.role==='trainer'?`<h3 class="fmh">📷 いま選んでいる会員（${E(m.name)}）のフォーム</h3>`:'')+listHTML(m));
   v.innerHTML=`<div class="fmpage" id="fmpage"><button type="button" class="subback" id="fmback">‹ もどる</button>
-  <h2 class="fmtitle">📹 フォームの成長記録</h2>
+  <h2 class="fmtitle">📹 フォーム美人 <small>フォームの成長記録</small></h2>
   ${ST.step==='list'&&!ST.remote?`<p class="fmlead">写真か動画でフォームを撮ると、AIがひじ・ひざ・股関節などの<b>角度</b>を測ります。日付ごとに<b>ならべたり重ねたり</b>して、上達が目で見えます。<br><small>📱 写真・動画はこのスマホの中だけに保存されます。トレーナーには「骨組みの線と角度の数値」だけが届きます。</small></p>`:''}
   ${ST.kk?'<div class="fmkk">🩺 健康管理室から見ています。体の使い方の変化（角度・左右バランス）を、体調の相談にお使いください。</div>':''}
   ${body}</div>`;
@@ -391,9 +391,9 @@ function expand(f){const kp=Array(33).fill(null);if(Array.isArray(f.kp))PTS.forE
 window.kqFormSum=m=>(m&&m.forms||[]).filter(f=>f.kp).slice(-60).map(f=>({id:f.id,t:f.t,k:f.k,ex:f.ex,view:f.view,r:f.r,kp:flat(f.kp),ang:f.ang||{},bal:f.bal==null?null:f.bal,self:f.self==null?null:f.self,memo:f.memo||'',model:!!f.model}));
 
 // ---------- 入口（記録・マイページ・管理）----------
-function entBtn(id,sub){return `<button type="button" class="fment" id="${id}" data-goform="1">📹<span><b>フォームを撮って、上達をくらべる</b><small>${sub}</small></span><i>›</i></button>`}
+function entBtn(id,sub){return `<button type="button" class="fment" id="${id}" data-goform="1">📹<span><b>フォーム美人</b><small>${sub}</small></span><i>›</i></button>`}
 function inject(){const v=document.getElementById('view');if(!v||tab==='form')return;let m;try{m=me()}catch(e){return}if(!m)return;
-  const n=FS(m).length,sub=n?`AIが体の角度を測ります・これまで${n}回`:'AIが体の角度を測ります・写真か動画で';
+  const n=FS(m).length,sub=n?`フォームを撮って上達をくらべる・これまで${n}回`:'フォームを撮ると、AIが体の角度を測ります';
   if(tab==='log'&&!document.getElementById('fmentlog')&&['lift','machine','yoga'].includes(logType)&&okK(m,logType)){const c=v.querySelector('.card.stack');if(c){c.insertAdjacentHTML('afterend',entBtn('fmentlog',sub));v.querySelector('#fmentlog').onclick=()=>{ST.k=logType;ST.ex=null;ST.step='list';ST.remote=null;go('form')}}}
   if(tab==='mypage'&&!ADMIN&&!document.getElementById('fmentmy')&&kindsOf(m).length){const h=v.querySelector('h2');const w=document.createElement('div');w.innerHTML=entBtn('fmentmy',sub);if(h)h.after(w.firstChild);else v.prepend(w.firstChild);
     v.querySelector('#fmentmy').onclick=()=>{ST.step='list';ST.remote=null;go('form')}}
@@ -401,7 +401,7 @@ function inject(){const v=document.getElementById('view');if(!v||tab==='form')re
     if(a)a.after(w.firstChild);else v.prepend(w.firstChild);v.querySelector('#fmentadm').onclick=()=>{ST.step='list';ST.remote=null;go('form')}}
   if(!canSend())badge()}
 const st=document.createElement('style');st.textContent=`
-.fmpage{display:grid;gap:12px}.fmtitle{margin:4px 0 0}.fmlead{margin:0;background:#fff;border:3px solid #d6ec6e;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.7}.fmlead small{color:#7a8460}
+.fmpage{display:grid;gap:12px}.fmtitle{margin:4px 0 0}.fmtitle small{font-size:13px;opacity:.85;margin-left:6px}.fmlead{margin:0;background:#fff;border:3px solid #d6ec6e;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.7}.fmlead small{color:#7a8460}
 .fmcard{background:#fff;border:3px solid #d6ec6e;border-radius:18px;padding:12px;display:grid;gap:9px}.fmcard h3{margin:0;color:#33501a;font-size:17px}.fmcard h3 small{font-size:12px;color:#7a8460}
 .fmh{margin:6px 0 -2px;color:#33501a;font-size:16px}
 .fmseg{display:flex;gap:6px;flex-wrap:wrap}.fmseg button{flex:1 1 0;min-width:0;border:2px solid #d6ec6e;background:#f3f9dc;color:#33501a;border-radius:12px;padding:8px 6px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}.fmseg button.on{background:#4f7d2a;border-color:#33501a;color:#fff}
@@ -446,7 +446,7 @@ const _rf=render;render=function(){if(tab==='form'){if(document.getElementById('
 const vw=document.getElementById('view');if(vw)new MutationObserver(()=>{try{inject()}catch(e){console.warn(e)}}).observe(vw,{childList:true});
 try{inject()}catch(e){}
 // 🩺 健康管理室のパネルにも入口
-let kkT=0;if(vw)new MutationObserver(()=>{if(kkT)return;kkT=requestAnimationFrame(()=>{kkT=0;try{const tb=document.querySelector('#kenko .kktabs');if(tb&&!document.getElementById('fmkkbtn')){tb.insertAdjacentHTML('afterend','<button type="button" class="fment" id="fmkkbtn">📹<span><b>ゲストのフォーム記録を見る</b><small>体の角度・左右バランスの変化（写真なし・骨組みと数値）</small></span><i>›</i></button>');document.getElementById('fmkkbtn').onclick=()=>{ST.kk=true;ST.step='list';ST.remote=null;go('form')}}}catch(e){}})}).observe(vw,{childList:true,subtree:true});
+let kkT=0;if(vw)new MutationObserver(()=>{if(kkT)return;kkT=requestAnimationFrame(()=>{kkT=0;try{const tb=document.querySelector('#kenko .kktabs');if(tb&&!document.getElementById('fmkkbtn')){tb.insertAdjacentHTML('afterend','<button type="button" class="fment" id="fmkkbtn">📹<span><b>ゲストのフォーム美人を見る</b><small>体の角度・左右バランスの変化（写真なし・骨組みと数値）</small></span><i>›</i></button>');document.getElementById('fmkkbtn').onclick=()=>{ST.kk=true;ST.step='list';ST.remote=null;go('form')}}}catch(e){}})}).observe(vw,{childList:true,subtree:true});
 // ゲスト：トレーナーからの届きものを受けとる（2分ごと）
 setTimeout(pullFb,6000);setTimeout(pullFb,20000);setInterval(pullFb,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullFb()});
 window.KQform={angs,bal,sim,alignKp,ST,drawPage,go,expand};
