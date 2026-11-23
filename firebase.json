@@ -88,6 +88,10 @@
       {
         "source": "/farm",
         "destination": "/index.html"
+      },
+      {
+        "source": "/in",
+        "destination": "/index.html"
       }
     ]
   }

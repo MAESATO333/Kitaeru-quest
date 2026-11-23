@@ -2201,7 +2201,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.s
 <div class="gn">はじめての方は「Googleでログイン」か、メールとパスワードを入れて「新しく登録する」を押して、入会を申しこんでください。トレーナーが承認すると使えるようになります。<br>※トレーナーのアカウントは、ジムが登録したものだけです。</div>
 </form></div><script>
 (function(){
-const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);ON=ON||JOIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
+const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);let QRIN=/^\/in\/?$/.test(location.pathname);try{QRIN=QRIN||!!sessionStorage.getItem('kq-qrin')}catch(e){}ON=ON||JOIN||QRIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
 window.AUTH={on:ON,user:null,role:null};
 if(!ON)return;
 document.body.classList.add('locked','authwait');setTimeout(()=>document.body.classList.remove('authwait'),8000);if(ADMIN){const gs=document.querySelector('#gate .gs');if(gs)gs.textContent='トレーナー専用 管理ページ';const su=document.getElementById('gsignup');if(su)su.hidden=true;const gn=document.querySelector('#gate .gn');if(gn)gn.innerHTML='🔒 管理ページに入れるのは、ジムが<b>トレーナーとして登録したメールアドレス</b>だけです。<br>登録したGoogleアカウントで「Googleでログイン」を押してください。';}
@@ -3197,6 +3197,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="body.js"></script>
 <script src="iwai.js"></script>
 <script src="report.js"></script>
+<script src="board.js"></script>
 <script>
 // ===== 💌 メッセージ v159（MITSUさん 2026-11-21）=====
 // トレーナー⇄トレーナー・前里光秀（Firestore trMsgs）、トレーナー⇄ゲスト（Firestore gMsgs）。送った本人は24時間以内なら「送信取消」→直して送り直せる。
