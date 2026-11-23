@@ -1,15 +1,17 @@
-// ===== キタエル・クエスト v198：📋 今日の予定ボード ＋ 📱 QRコード入室（MITSUさん 2026-11-23）=====
+// ===== キタエル・クエスト v198〜v201：📋 今日の予定ボード ＋ 📱 QRコード入室（MITSUさん 2026-11-23）=====
 // ■ 今日の予定ボード（管理ページ）：今日来るゲスト（トレーニング予約＋入室した人）を時間順に1画面で。
 //   担当・前回の記録・宿題・🌸花マル・💖カロリー美人・📹フォーム美人・🔐記録簿（担当だけ）・🩺体調（健康管理室の團野さんだけ）
 // ■ QRコード入室：受付のQRをゲストがスマホで読む → ログイン中のゲストが入室（トレーナーの🚪入室と同じ：根性+20）
 //   Firestore qrcode/today {code,date,fixed,by,t}（トレーナーだけ読める。ゲストは読めない）
-//   Firestore checkins/{YYYY-MM-DD_uid} {uid,name,date,t,via:'qr'|'tr',code?,by?,bid?}
+//   Firestore checkins/{YYYY-MM-DD_uid} {uid,name,date,t,via:'qr'|'online'|'tr',code?,by?,bid?}
+// ■ v201 オンライン（Zoom）参加：トレーナーが合言葉＋QR（qrcode/online、4時間有効）をZoomで画面共有 → ゲストが入力 or 読みとり
 //   ・ゲストは「今日のQRの合言葉」が合っている時だけ、自分の分を1日1回だけ作れる（ルールで確認）
 //   ・トレーナーが予定ボードで「入室」を押しても同じ所に記録 → ゲストのアプリにも反映（根性+20）
 (function(){
 if(typeof S==='undefined'||typeof render!=='function')return;
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P2=n=>String(n).padStart(2,'0');
+const ONL=n=>window.kqOnline?kqOnline(n):/オンライン|Zoom/i.test(n||''),KIND=p=>window.kqKind?kqKind(p):(/YOGA|ヨガ|食事/.test(p||'')?'レッスン':'トレーニング');
 const dkey=t=>{const d=new Date(t);return `${d.getFullYear()}-${P2(d.getMonth()+1)}-${P2(d.getDate())}`};
 const today=()=>dkey(Date.now()+((S.dayShift||0)*864e5));
 const hmOf=t=>{const d=new Date(t);return `${d.getHours()}:${P2(d.getMinutes())}`};
@@ -78,6 +80,29 @@ async function showQR(){if(!isTr()){alert('受付のQRは、トレーナーの�
   try{await draw(await qrDoc())}catch(e){ov.firstChild.innerHTML=`<button type="button" class="x">✕</button><p>QRコードを出せませんでした。<br><small>［${E(e.code||e.message||e)}］${e.code==='permission-denied'?'Firestoreのルール（qrcode）の貼りかえが必要です。':'通信を確認して、もう一度ためしてください。'}</small></p>`;ov.querySelector('.x').onclick=close;return}
   // 毎日かわるモード：日付が変わったら自動で新しいQRに
   tm=setInterval(async()=>{if(!document.body.contains(ov)){clearInterval(tm);return}if(cur&&!cur.fixed&&cur.date!==today()){try{await draw(await qrDoc())}catch(e){}}},60000)}
+
+// ---------- 💻 オンライン（Zoom）参加の合言葉 v201 ----------
+// トレーナーがZoomの画面共有でこの画面を見せる → ゲストはスマホでQRを読むか、アプリに合言葉（6文字）を入れる。
+// Firestore qrcode/online {code,t,by}：開いた時に4時間より古ければ新しくする（ルールで4時間だけ有効）
+const ONLINE_H=4;
+const rnd6=()=>{const a=new Uint8Array(6);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('')};
+const showCode=c=>String(c).toUpperCase().replace(/^(...)(...)$/,'$1-$2');
+const normCode=c=>String(c||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+async function onDoc(renew){const r=db().doc('qrcode/online');let x=null;if(!renew){const d=await r.get();x=d.exists?d.data():null}
+  if(!x||!x.code||Date.now()-(x.t||0)>(ONLINE_H-0.5)*36e5){x={code:rnd6(),t:Date.now(),by:TNm()};await r.set(x)}return x}
+async function showOnline(){if(!isTr()){alert('オンライン参加の合言葉は、トレーナーのアカウントでログインした時に出せます。');return}
+  const ov=document.createElement('div');ov.className='kqov';ov.innerHTML='<div class="kqbox"><p>合言葉を用意しています…</p></div>';document.body.appendChild(ov);const close=()=>ov.remove();
+  async function draw(x){const svg=await qrImg(QR_URL(x.code)+'&o=1'),until=new Date((x.t||Date.now())+ONLINE_H*36e5);
+    ov.firstChild.innerHTML=`<button type="button" class="x" aria-label="閉じる">✕</button>
+     <div style="font-size:13px;color:#6b7550">333GYM ・ キタエル・クエスト</div><h3>💻 オンライン参加</h3>
+     <div class="qr" style="border-color:#2f8fb0">${svg}</div>
+     <p style="margin:2px 0">合言葉</p><div style="font-size:42px;font-weight:900;letter-spacing:6px;color:#2f8fb0;line-height:1.1">${E(showCode(x.code))}</div>
+     <p><b>スマホのカメラでQRを読むか、<br>アプリの「💻 オンラインで参加」に合言葉を入れてね！</b><br><small>参加が記録されます（根性＋20）</small></p>
+     <p style="font-size:12px;color:#7a8460">⏰ ${hmOf(until.getTime())} まで使えます（${ONLINE_H}時間）</p>
+     <div class="row"><button type="button" data-new>🔄 新しい合言葉にする</button></div>
+     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">Zoomの<b>画面共有</b>でこの画面をゲストに見せてください。<br>トレーニング・レッスンが終わったら閉じてOK。合言葉は${ONLINE_H}時間で使えなくなります。</p>`;
+    ov.querySelector('.x').onclick=close;ov.querySelector('[data-new]').onclick=async()=>{if(!confirm('新しい合言葉にしますか？\n今の合言葉は使えなくなります。'))return;try{draw(await onDoc(true))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}}
+  try{await draw(await onDoc(false))}catch(e){ov.firstChild.innerHTML=`<button type="button" class="x">✕</button><p>合言葉を出せませんでした。<br><small>［${E(e.code||e.message||e)}］${e.code==='permission-denied'?'Firestoreのルールの貼りかえが必要です。':'通信を確認して、もう一度ためしてください。'}</small></p>`;ov.querySelector('.x').onclick=close}}
 
 // =====================================================================
 // 📋 今日の予定ボード（トレーナー）
@@ -149,80 +174,92 @@ function drawBoard(){const v=document.getElementById('view');if(!v)return;const 
   let R=rows();const me0=TNm();if(BD.f==='mine')R=R.filter(r=>r.coach===me0);
   const all=rows(),nIn=all.filter(r=>r.ci).length;
   v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="kd">
-   <h2>📋 今日の予定ボード</h2><div class="kdsub">${jpDay(td)}　今日来るゲストと、トレーニング前に見ておきたいこと</div>
+   <h2>📋 今日の予定ボード</h2><div class="kdsub">${jpDay(td)}　今日のゲストと、トレーニング・レッスンの前に見ておきたいこと</div>
    <div class="kdsum"><div><b>${BD.bk.length}</b>今日の予約</div><div><b>${nIn}</b>入室した人</div><div><b>${all.filter(r=>r.b&&!r.ci&&r.b.st!=='fu').length}</b>まだ来ていない</div></div>
-   <div class="kdbar"><button type="button" data-f="all" class="${BD.f==='all'?'on':''}">みんな（${all.length}）</button><button type="button" data-f="mine" class="${BD.f==='mine'?'on':''}">⭐ わたしの担当（${all.filter(r=>r.coach===me0).length}）</button><button type="button" id="kdre">🔄 更新</button><button type="button" class="kdqr" id="kdqr">📱 受付の入室QR</button></div>
+   <div class="kdbar"><button type="button" data-f="all" class="${BD.f==='all'?'on':''}">みんな（${all.length}）</button><button type="button" data-f="mine" class="${BD.f==='mine'?'on':''}">⭐ わたしの担当（${all.filter(r=>r.coach===me0).length}）</button><button type="button" id="kdre">🔄 更新</button><button type="button" class="kdqr" id="kdqr">📱 受付の入室QR</button><button type="button" class="kdqr" id="kdon" style="background:#2f8fb0;border-color:#2f8fb0">💻 オンライン参加の合言葉</button></div>
    ${!isTr()?'<div class="kdempty">📋 予定ボードは、トレーナーのアカウントでログインすると、予約と入室がそろって表示されます。<br>（いまはこの端末の「🚪今日の入室」だけを表示しています）</div>':''}
    ${BD.err?`<div class="kdnote">⚠ 一部読みこめませんでした（${E(BD.err)}）。Firestoreのルールの貼りかえが必要かもしれません。</div>`:''}
    ${R.length?R.map(r=>{const b=r.b,sl=b&&ST_L[b.st]||null,ci=r.ci,mine=r.coach&&r.coach===me0;
      return `<div class="kdc${ci?' in':''}${mine?' mine':''}">
-      <div class="kdh">${b?`<div class="kdt">${E(b.time)}<small>〜${E(addMin(b.time,b.min))}</small></div>`:`<div class="kdt walk">${ci?hmOf(ci.t):''}<small>予約なし</small></div>`}
+      <div class="kdh">${b?`<div class="kdt">${E(b.time)}<small>〜${E(addMin(b.time,b.min))}</small></div>`:`<div class="kdt walk"${ci&&ci.via==='online'?' style="background:#2f8fb0"':''}>${ci?hmOf(ci.t):''}<small>${ci&&ci.via==='online'?'💻オンライン':'予約なし'}</small></div>`}
        <div class="kdn"><b>${E(r.name)}さん</b>${sl?`<span class="kdbadge" style="background:${sl[2]}">${sl[0]}</span>`:''}
-        <div class="kdm">${b?`${E(b.studio||'')}・${E(b.prog||'')}${b.min?`・${b.min}分`:''}<br>`:''}担当：<b>${E(r.coach||'未設定')}</b>${mine?' ⭐':''}${b&&b.memo?`<br>📌 ${E(String(b.memo).slice(0,60))}`:''}</div></div>
-       <div class="kdin">${ci?`<span class="ok">✅ ${hmOf(ci.t)} 入室</span><small style="font-size:11px;color:#7a8460">${ci.via==='qr'?'📱QRで':ci.via==='local'?'🚪この端末':`🚪${E(ci.by||'トレーナー')}`}</small>`:(b&&r.uid&&isTr()?`<button type="button" data-kin="${E(b.id)}">入室</button>`:'')}</div></div>
+        <div class="kdm">${b?`${ONL(b.studio)?'💻 ':''}${E(b.studio||'')}・${E(b.prog||'')}（${KIND(b.prog)}）${b.min?`・${b.min}分`:''}<br>`:''}担当：<b>${E(r.coach||'未設定')}</b>${mine?' ⭐':''}${b&&b.memo?`<br>📌 ${E(String(b.memo).slice(0,60))}`:''}</div></div>
+       <div class="kdin">${ci?`<span class="ok">✅ ${hmOf(ci.t)} ${ci.via==='online'||(b&&ONL(b.studio))?'参加':'入室'}</span><small style="font-size:11px;color:#7a8460">${ci.via==='online'?'💻オンライン':ci.via==='qr'?'📱QRで':ci.via==='local'?'🚪この端末':`🚪${E(ci.by||'トレーナー')}`}</small>`:(b&&r.uid&&isTr()?`<button type="button" data-kin="${E(b.id)}">${ONL(b.studio)?'参加':'入室'}</button>`:'')}</div></div>
       <ul class="kdl">${detail(r).map(x=>`<li><i>${x[0]}</i><span>${x[1]}</span></li>`).join('')}</ul></div>`}).join('')
     :`<div class="kdempty">${BD.f==='mine'?'今日の担当ゲストの予約・入室はまだありません。':'今日の予約・入室はまだありません。<br>トレーニング予約が入るか、ゲストが入室すると、ここに並びます。'}</div>`}
    <p class="kdnote">・予約は「📅トレーニング予約」、入室は「📱QR」または「入室」ボタンの記録です。1分ごとに自動で更新します。<br>・🔐記録簿は担当トレーナーだけ、🩺体調は健康管理室（團野さん）だけに表示されます。<br>・宿題は、この端末で出した宿題が表示されます。</p></div>`;
   v.querySelector('#subback').onclick=()=>{tab='guild';render();window.scrollTo(0,0)};
   v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{BD.f=b.dataset.f;drawBoard()});
   v.querySelector('#kdre').onclick=async()=>{await loadBoard(1);drawBoard();sayT('🔄 更新しました')};
-  v.querySelector('#kdqr').onclick=showQR;
+  v.querySelector('#kdqr').onclick=showQR;v.querySelector('#kdon').onclick=showOnline;
   v.querySelectorAll('[data-kin]').forEach(bt=>bt.onclick=async()=>{const b=BD.bk.find(x=>x.id===bt.dataset.kin);if(!b)return;bt.disabled=true;
     try{const t=Date.now();await db().doc(`checkins/${td}_${b.uid}`).set({uid:b.uid,name:b.gname||'',date:td,t,via:'tr',by:TNm(),bid:b.id});
       if(['kaku','gok','kari','hen'].includes(b.st))await db().doc('bookings/'+b.id).update({st:'rai',inAt:t,inBy:TNm()}).catch(e=>console.warn(e));
       const lm=localOf(b.gname);if(lm&&!(lm.visits||[]).includes(ymd(new Date()))&&typeof doCheckin==='function'){const sc=S.current;doCheckin(lm);S.current=sc;save()}
-      sayT(`🚪 ${b.gname}さん 入室しました`)}catch(e){alert('入室を記録できませんでした：'+(e.code||e.message||e));bt.disabled=false;return}
+      sayT(ONL(b.studio)?`💻 ${b.gname}さん オンライン参加を記録しました`:`🚪 ${b.gname}さん 入室しました`)}catch(e){alert('入室を記録できませんでした：'+(e.code||e.message||e));bt.disabled=false;return}
     await loadBoard(1);drawBoard()})}
 let bdTimer=0;
 function openBoard(){tab='kqday';render();window.scrollTo(0,0)}
-window.KQ_BOARD={open:openBoard,qr:showQR};
+window.KQ_BOARD={open:openBoard,qr:showQR,online:showOnline};
 // 管理タブの一番上に入口
 function placeGo(){if(!ADMIN||tab!=='guild')return;const v=document.getElementById('view');if(!v||document.getElementById('kdgo'))return;
   const b=document.createElement('button');b.type='button';b.id='kdgo';b.className='kdgo';
   const n=isTr()&&BD.at?rows().length:null;
-  b.innerHTML=`📋<span><b>今日の予定ボード${n!=null?`（${n}人）`:''}</b><small>今日来るゲスト・担当・前回の記録・宿題・カロリー美人/フォーム美人/からだ美人・📱受付の入室QR</small></span><i>›</i>`;
+  b.innerHTML=`📋<span><b>今日の予定ボード${n!=null?`（${n}人）`:''}</b><small>今日のゲスト・担当・前回の記録・宿題・カロリー美人/フォーム美人/からだ美人・📱入室QR・💻オンライン参加</small></span><i>›</i>`;
   b.onclick=openBoard;v.insertBefore(b,v.firstChild)}
 
 // =====================================================================
 // 📱 ゲスト：QRで入室
 // =====================================================================
 const QRIN=/^\/in\/?$/.test(location.pathname);
-let pend=null;try{pend=new URLSearchParams(location.search).get('c')||null;if(pend)sessionStorage.setItem('kq-qrin',pend);else pend=sessionStorage.getItem('kq-qrin')}catch(e){}
+let pend=null;try{const q=new URLSearchParams(location.search);pend=q.get('c')?(q.get('o')?'o:':'')+q.get('c'):null;if(pend)sessionStorage.setItem('kq-qrin',pend);else pend=sessionStorage.getItem('kq-qrin')}catch(e){}
 const clean=()=>{try{if(/^\/in\/?$/.test(location.pathname))history.replaceState(null,'','/')}catch(e){}};
 function localIn(m){return !!m&&typeof ymd==='function'&&(m.visits||[]).includes(ymd(new Date()))}
-function celebrate(name,already){const ov=document.createElement('div');ov.className='kqov';
-  ov.innerHTML=`<div class="kqbox"><div class="kqbig">${already?'✅':'🚪✨'}</div><h3>${already?'今日はもう入室しています':'入室しました！'}</h3>
-   <p>${E(name||'')}さん、${already?'今日も来てくれてありがとう！':'ようこそ333GYMへ！<br><b>根性＋20</b>'}</p><p style="font-size:13px;color:#6b7550">相棒たちが待ってたよ。今日もいっしょに鍛えよう 🥕🫑🧅</p>
+function celebrate(name,already,on){const ov=document.createElement('div');ov.className='kqov';
+  ov.innerHTML=`<div class="kqbox"><div class="kqbig">${already?'✅':on?'💻✨':'🚪✨'}</div><h3>${already?'今日はもう記録ずみです':on?'オンラインで参加しました！':'入室しました！'}</h3>
+   <p>${E(name||'')}さん、${already?'今日も来てくれてありがとう！':on?'おうちからの参加、ありがとう！<br><b>根性＋20</b>':'ようこそ333GYMへ！<br><b>根性＋20</b>'}</p><p style="font-size:13px;color:#6b7550">相棒たちが待ってたよ。今日もいっしょに鍛えよう 🥕🫑🧅</p>
    <div class="row"><button type="button" class="on">はじめる</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('button').onclick=()=>{ov.remove();try{tab='hero';render()}catch(e){}}}
-async function doQrIn(code){const m=me();if(!m)return;const td=today(),uid=AUTH.user.uid,ref=db().doc(`checkins/${td}_${uid}`);
-  try{const d=await ref.get();if(d.exists){applyLocal(m);celebrate(m.name,true);return}}catch(e){}
-  try{await ref.set({uid,name:m.name||AUTH.name||'',date:td,t:Date.now(),via:'qr',code:String(code)});applyLocal(m,1);celebrate(m.name,false)}
-  catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）':'入室を記録できませんでした：'+(e.code||e.message||e))}}
-function applyLocal(m,toastIt){if(localIn(m))return;if(typeof doCheckin!=='function')return;doCheckin(m);try{save();render()}catch(e){}if(toastIt)sayT('🚪 入室しました　根性+20')}
+async function doQrIn(code,on){const m=me();if(!m)return false;const td=today(),uid=AUTH.user.uid,ref=db().doc(`checkins/${td}_${uid}`);
+  try{const d=await ref.get();if(d.exists){applyLocal(m);celebrate(m.name,true,on);return true}}catch(e){}
+  try{await ref.set({uid,name:m.name||AUTH.name||'',date:td,t:Date.now(),via:on?'online':'qr',code:on?normCode(code):String(code)});applyLocal(m,1,on);celebrate(m.name,false,on);return true}
+  catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?(on?'この合言葉は使えません。\nトレーナーがZoomで見せている合言葉を、もう一度たしかめてください。':'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）'):'入室を記録できませんでした：'+(e.code||e.message||e))}}
+function applyLocal(m,toastIt,on){if(localIn(m))return;if(typeof doCheckin!=='function')return;doCheckin(m);try{save();render()}catch(e){}if(toastIt)sayT(on?'💻 オンラインで参加しました　根性+20':'🚪 入室しました　根性+20')}
 // トレーナーが入室を押した時も、ゲストのアプリに反映
 let syncedDay='';async function syncIn(){if(!isGuest())return;const m=me();if(!m||m.tr)return;const td=today();if(syncedDay===td)return;
-  try{const d=await db().doc(`checkins/${td}_${AUTH.user.uid}`).get();if(d.exists){syncedDay=td;if(!localIn(m)){applyLocal(m);sayT('🚪 トレーナーが入室を記録しました　根性+20')}}}catch(e){}}
+  try{const d=await db().doc(`checkins/${td}_${AUTH.user.uid}`).get();if(d.exists){syncedDay=td;if(!localIn(m)){applyLocal(m);sayT(d.data().via==='online'?'💻 オンライン参加を記録しました　根性+20':'🚪 トレーナーが入室を記録しました　根性+20')}}}catch(e){}}
 // 📷 アプリの中でQRを読む
 async function scan(){const ov=document.createElement('div');ov.className='kqov';
-  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><h3>📷 QRで入室</h3><p>受付の「入室QRコード」をカメラに写してね</p><video playsinline muted></video><p class="msg" style="font-size:12px;color:#7a8460">カメラを起動しています…</p></div>`;
+  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><h3>📷 QRを読む</h3><p>受付の「入室QRコード」か、Zoomに出ているQRをカメラに写してね</p><video playsinline muted></video><p class="msg" style="font-size:12px;color:#7a8460">カメラを起動しています…</p></div>`;
   document.body.appendChild(ov);const vd=ov.querySelector('video'),msg=ov.querySelector('.msg');let stream=null,run=true;
   const stop=()=>{run=false;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove()};ov.querySelector('.x').onclick=stop;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});vd.srcObject=stream;await vd.play()}catch(e){msg.innerHTML='カメラが使えませんでした。<br>スマホのカメラアプリで受付のQRを読みとっても入室できます。';return}
   let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
   if(!det){try{await loadLib('/lib/jsQR.js',()=>typeof window.jsQR==='function')}catch(e){msg.textContent='読みとりの準備ができませんでした。スマホのカメラアプリで読みとってください。';return}}
   msg.textContent='QRコードをさがしています…';const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  const found=txt=>{let c=null;try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname))c=u.searchParams.get('c')}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付のQRを写してね。';return false}stop();doQrIn(c);return true};
+  const found=txt=>{let c=null,o=false;try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname)){c=u.searchParams.get('c');o=!!u.searchParams.get('o')}}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付かZoomのQRを写してね。';return false}stop();doQrIn(c,o);return true};
   const tick=async()=>{if(!run)return;if(vd.readyState>=2){try{if(det){const r=await det.detect(vd);if(r&&r[0]&&found(r[0].rawValue))return}else{const w=vd.videoWidth,h=vd.videoHeight;if(w){const sc=Math.min(1,640/Math.max(w,h));cv.width=w*sc;cv.height=h*sc;cx.drawImage(vd,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r&&r.data&&found(r.data))return}}}catch(e){}}setTimeout(tick,250)};tick()}
 function placeScan(){if(ADMIN||tab!=='hero'||!isGuest())return;const v=document.getElementById('view');if(!v||document.getElementById('kqin'))return;const m=me();if(!m||m.tr)return;
   const done=localIn(m),b=document.createElement('button');b.type='button';b.id='kqin';b.className='kqin'+(done?' done':'');
-  b.innerHTML=done?'✅<span><b>今日は入室ずみ</b><small>今日も来てくれてありがとう！</small></span>':'📷<span><b>QRで入室</b><small>受付のQRコードを読みとると入室できます（根性＋20）</small></span><i style="font-style:normal">›</i>';
-  if(!done)b.onclick=scan;const at=document.getElementById('gyoy');if(at)at.before(b);else v.insertBefore(b,v.firstChild)}
-window.KQ_QRIN={scan,doQrIn};
+  b.innerHTML=done?'✅<span><b>今日は入室ずみ</b><small>今日も来てくれてありがとう！</small></span>':'📷<span><b>QRで入室（スタジオ）</b><small>受付のQRコードを読みとると入室できます（根性＋20）</small></span><i style="font-style:normal">›</i>';
+  if(!done)b.onclick=scan;const at=document.getElementById('gyoy');if(at)at.before(b);else v.insertBefore(b,v.firstChild);
+  if(!done){const o=document.createElement('button');o.type='button';o.id='kqon';o.className='kqin';o.style.cssText='border-color:#2f8fb0;background:#eef8fc;box-shadow:0 3px 0 #1f6a86;margin-top:-4px';
+    o.innerHTML='💻<span><b>オンラインで参加（Zoom）</b><small>トレーナーがZoomで見せる合言葉を入れます（根性＋20）</small></span><i style="font-style:normal">›</i>';o.onclick=codeIn;b.after(o)}}
+// 💻 合言葉を入れてオンライン参加
+function codeIn(){const ov=document.createElement('div');ov.className='kqov';
+  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><div class="kqbig">💻</div><h3>オンラインで参加</h3>
+   <p>Zoomの画面に出ている<b>合言葉</b>（6文字）を入れてね</p>
+   <input id="kqcode" inputmode="latin" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="ABC-123" style="font:inherit;font-size:30px;font-weight:900;letter-spacing:5px;text-align:center;width:100%;max-width:260px;border:3px solid #2f8fb0;border-radius:14px;padding:8px;text-transform:uppercase">
+   <div class="row"><button type="button" class="on" id="kqgo">参加する</button><button type="button" id="kqsc">📷 QRを読む</button></div>
+   <p style="font-size:12px;color:#7a8460">スタジオに来た時は「📷 QRで入室」を使ってね。</p></div>`;
+  document.body.appendChild(ov);const close=()=>ov.remove();ov.querySelector('.x').onclick=close;const inp=ov.querySelector('#kqcode');setTimeout(()=>inp.focus(),50);
+  const go=async()=>{const c=normCode(inp.value);if(c.length<6){sayT('合言葉は6文字です');return}const bt=ov.querySelector('#kqgo');bt.disabled=true;close();await doQrIn(c,true)};
+  ov.querySelector('#kqgo').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};ov.querySelector('#kqsc').onclick=()=>{close();scan()}}
+window.KQ_QRIN={scan,doQrIn,codeIn};
 // ログインを待って、QRの入室を実行
 let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&AUTH.user&&AUTH.role){clearInterval(w);
    if(pend){const c=pend;pend=null;const fin=()=>{try{sessionStorage.removeItem('kq-qrin')}catch(e){}clean()};
-     if(AUTH.role==='member'&&!ADMIN)doQrIn(c).then(fin,fin);else if(AUTH.role==='trainer'){fin();alert('これはトレーナーのアカウントです。\nゲストのスマホで読みとると、そのゲストの入室になります。')}else fin()}
+     if(AUTH.role==='member'&&!ADMIN)doQrIn(c.replace(/^o:/,''),/^o:/.test(c)).then(fin,fin);else if(AUTH.role==='trainer'){fin();alert('これはトレーナーのアカウントです。\nゲストのスマホで読みとると、そのゲストの入室になります。')}else fin()}
    syncIn()}
   if(tries>240)clearInterval(w)},500);
 setInterval(syncIn,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncedDay='';syncIn()}});

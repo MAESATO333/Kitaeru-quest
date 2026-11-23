@@ -2882,7 +2882,9 @@ render();
 </script><script>
 // ===== トレーニング予約（v133）：①トレーナーが仮予約 → ②ゲストが1件ずつ承認 → ③トレーナーが1件ずつ最終承認で本予約 =====
 (function(){
-const SD=[['3Bスタジオ',2],['第一スタジオ',2],['4Fスタジオ',1]],cap=n=>(SD.find(x=>x[0]===n)||[0,1])[1];
+const SD=[['3Bスタジオ',2],['第一スタジオ',2],['4Fスタジオ',1],['オンライン（Zoom）',9]],cap=n=>(SD.find(x=>x[0]===n)||[0,1])[1];
+// v201 MITSUさん：加圧・カパラバティ（・マシン・有酸素）＝「トレーニング」、ヨガ・食事セラピー＝「レッスン」。オンラインはZoom
+const ONL=n=>/オンライン|Zoom/i.test(n||''),KIND=p=>/YOGA|ヨガ|食事/.test(p||'')?'レッスン':'トレーニング',menL=n=>ONL(n)?'Zoom':cap(n)+'面',WHERE=r=>ONL(r.studio)?'Zoomでお待ちしています！（Zoomの案内は担当トレーナーから届きます）':`${r.studio}でお待ちしています！`;window.kqKind=KIND;window.kqOnline=ONL;
 const PRG=['加圧トレ','マシントレーニング','YOGA','食事セラピー','カパラバティ','有酸素'];
 const WD='日月火水木金土',CLOSE='22:00',LIVE=['kari','gok','kaku','hen','cxl'];
 const SLOTS=(()=>{const a=[];for(let m=9*60;m<22*60;m+=15)a.push(`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`);return a})();
@@ -2906,7 +2908,7 @@ const calT=(date,time)=>date.replace(/-/g,'')+'T'+time.replace(':','')+'00';
 const gcalUrl=r=>`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('333GYM '+r.prog)}&dates=${calT(r.date,r.time)}/${calT(r.date,end(r.time,r.min))}&ctz=Asia/Tokyo&details=${encodeURIComponent(`${r.studio}・担当 ${r.tr}トレーナー\nキタエル・クエスト https://kitaeru-quest.web.app/\n来られなくなったら、アプリの「キャンセル申請」からお知らせください。`)}&location=${encodeURIComponent('333GYM '+r.studio)}`;
 function icsOf(r){const z=t=>t.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),st=new Date(r.date+'T'+r.time+':00+09:00'),al=[];
   (RMC.days||[]).forEach(n=>{let t;if(n===0)t=new Date(st.getTime()-(RMC.hb||2)*36e5);else{t=new Date(r.date+'T'+(RMC.at||'20:00')+':00+09:00');t.setDate(t.getDate()-n)}
-    if(t>new Date())al.push(`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${whenAl(n)} ${r.time}〜 333GYMでトレーニングです\r\nTRIGGER;VALUE=DATE-TIME:${z(t)}\r\nEND:VALARM`)});
+    if(t>new Date())al.push(`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${whenAl(n)} ${r.time}〜 333GYMの${KIND(r.prog)}です\r\nTRIGGER;VALUE=DATE-TIME:${z(t)}\r\nEND:VALARM`)});
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//kitaeru-quest//JP','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',`UID:${r.id}@kitaeru-quest.web.app`,`DTSTAMP:${z(new Date())}`,`DTSTART:${z(st)}`,`DTEND:${z(new Date(st.getTime()+r.min*6e4))}`,
     `SUMMARY:333GYM ${r.prog}（${r.studio}）`,`LOCATION:333GYM ${r.studio}`,`DESCRIPTION:担当 ${r.tr}トレーナー\\n来られなくなったら、アプリの「キャンセル申請」からお知らせください。`].concat(al).concat(['END:VEVENT','END:VCALENDAR']).join('\r\n')}
 const whenAl=n=>n===0?'今日':n===1?'明日':n+'日後';
@@ -2917,7 +2919,7 @@ function calBox(box,r){box.hidden=!box.hidden;if(box.hidden)return;
    <small class="muted">通知：${RMC.on?(RMC.days||[]).slice().sort((a,b)=>b-a).map(n=>n===0?`当日の${RMC.hb||2}時間前`:`${DAYL[n]}の${RMC.at||'20:00'}`).join('・'):'なし'}（iPhone・スマホのカレンダーの場合。Googleカレンダーはふだんの通知設定になります）</small></div>`;
   box.querySelector('[data-ics]').onclick=()=>{try{const b=new Blob([icsOf(r)],{type:'text/calendar;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`333gym-${r.date}.ics`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);say('📅 カレンダーのファイルを開きます')}catch(e){alert('うまくいきませんでした：'+e)}}}
 window.KQ_RM={ics:icsOf,cfg:()=>RMC,remindOn:r=>remindOn(r)};
-const rmText=r=>`${whenTxt(r)} ${r.time}〜${end(r.time,r.min)} はトレーニングです！${r.studio}でお待ちしています！（${r.prog}）`;
+const rmText=r=>`${whenTxt(r)} ${r.time}〜${end(r.time,r.min)} は${KIND(r.prog)}です！${WHERE(r)}（${r.prog}）`;
 const aiLine=r=>{const a=[];if(r.aiT)a.push(`👔 ${E(r.aiT)}トレーナー`);if(r.aiG)a.push(`🙋 ${E(r.gname)}さん`);return a.length?`<div class="yai">💗 愛だね！ ${a.join('・')}</div>`:''};
 const nextOpen=()=>{const d=new Date();d.setDate(d.getDate()+1);while([2,3].includes(d.getDay()))d.setDate(d.getDate()+1);return iso(d)};
 const ov=(r,f)=>r.date===f.date&&LIVE.includes(r.st)&&r.time<end(f.time,f.min)&&f.time<end(r.time,r.min);
@@ -3033,7 +3035,7 @@ function form(){const A=document.getElementById('yform');if(!A)return;const ed=w
   if(!D._back){const f=D,skip=ed&&ed.id,c=BK.find(r=>r.id!==skip&&r.tr===f.tr&&ov(r,f)),me2=BK.find(r=>r.id!==skip&&r.uid===f.uid&&ov(r,f)),fu=BK.filter(r=>r.id!==skip&&r.studio===f.studio&&ov(r,f)),full=fu.length>=cap(f.studio),
       p=new Date(f.date+'T'+f.time)<new Date(),cl=closed(f.date),late=end(f.time,f.min)>CLOSE,bad=c||me2||full||p||cl||late;
     A.innerHTML=`<div class="yconf"><div class="muted">${ed?'✏ 組みなおし（送ると、ゲストの承認からやりなおしです）':'送る前に、もう一度よく見てください'}</div>
-     <div class="ycbig">${E(f.gname)}さん<br>${jp(f.date,f.time)}〜${end(f.time,f.min)}<small>🏠 ${E(f.studio)}（${cap(f.studio)}面）　${E(f.prog)}　担当：${E(f.tr)}${f.memo?'　メモ：'+E(f.memo):''}</small></div>
+     <div class="ycbig">${E(f.gname)}さん<br>${jp(f.date,f.time)}〜${end(f.time,f.min)}<small>${ONL(f.studio)?'💻':'🏠'} ${E(f.studio)}（${menL(f.studio)}）　${E(f.prog)}　担当：${E(f.tr)}${f.memo?'　メモ：'+E(f.memo):''}</small></div>
      ${c?`<div class="ywarn err">⛔ ${E(f.tr)}さんは、この時間に ${E(c.gname)}さんの予約（${c.time}〜${end(c.time,c.min)}）があります。トレーナー1人にゲスト1人がルールです。</div>`:''}
      ${me2?`<div class="ywarn err">⛔ ${E(f.gname)}さんは、この時間に別の予約（${me2.time}〜${end(me2.time,me2.min)}）があります。</div>`:''}
      ${full?`<div class="ywarn err">⛔ ${E(f.studio)}は${cap(f.studio)}面なので、同じ時間は${cap(f.studio)}名までです。もう ${fu.map(r=>E(r.gname)+'さん').join('・')} が入っています。</div>`:''}
@@ -3059,7 +3061,7 @@ function form(){const A=document.getElementById('yform');if(!A)return;const ed=w
   const v=Object.assign({uid:'',date:nextOpen(),time:'10:00',min:60,studio:'3Bスタジオ',prog:'加圧トレ',tr:tnm(),memo:''},D),G=GU||[];
   A.innerHTML=`<div class="yform">${ed?`<div class="ywarn">✏ ${E(v.gname)}さんの予約を組みなおしています${ed.why?'（'+E(ed.why)+'）':''}</div>`:'<b class="yft">＋ 予約を組む</b>'}
    ${ed?'':`<label>ゲスト<input type="search" id="yq" placeholder="🔍 名前でさがす"><select id="yg" size="1"><option value="">ゲストを選んでください</option>${G.map(g=>`<option value="${E(g.uid)}" ${g.uid===v.uid?'selected':''}>${E(g.name)}さん${g.coach?'（担当 '+E(g.coach)+'）':''}</option>`).join('')}</select></label>${G.length?'':'<small class="muted">ログインできるゲスト（在籍）がまだいません。</small>'}`}
-   <label>🏠 スタジオ<select id="ys">${SD.map(x=>`<option value="${x[0]}" ${x[0]===v.studio?'selected':''}>${x[0]}（${x[1]}面・同じ時間${x[1]}名まで）</option>`).join('')}</select></label>
+   <label>🏠 スタジオ<select id="ys">${SD.map(x=>`<option value="${x[0]}" ${x[0]===v.studio?'selected':''}>${x[0]}（${ONL(x[0])?'自宅から参加':x[1]+'面・同じ時間'+x[1]+'名まで'}）</option>`).join('')}</select></label>
    <div class="yg2"><label>日付<input type="date" id="yd" min="${today()}" value="${v.date}"></label><label>開始（15分ごと）<select id="yt">${SLOTS.map(t=>`<option ${t===v.time?'selected':''}>${t}</option>`).join('')}</select></label></div>
    <div class="ydw" id="ydw"></div>
    <div class="yg2"><label>時間の長さ<select id="ym">${Array.from({length:12},(_,i)=>(i+1)*15).map(n=>`<option value="${n}" ${n===v.min?'selected':''}>${n}分</option>`).join('')}</select></label>
