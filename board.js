@@ -1,4 +1,4 @@
-// ===== キタエル・クエスト v197：📋 今日の予定ボード ＋ 📱 QRコード入室（MITSUさん 2026-11-23）=====
+// ===== キタエル・クエスト v198：📋 今日の予定ボード ＋ 📱 QRコード入室（MITSUさん 2026-11-23）=====
 // ■ 今日の予定ボード（管理ページ）：今日来るゲスト（トレーニング予約＋入室した人）を時間順に1画面で。
 //   担当・前回の記録・宿題・🌸花マル・💖カロリー美人・📹フォーム美人・🔐記録簿（担当だけ）・🩺体調（健康管理室の團野さんだけ）
 // ■ QRコード入室：受付のQRをゲストがスマホで読む → ログイン中のゲストが入室（トレーナーの🚪入室と同じ：根性+20）
@@ -82,7 +82,7 @@ async function showQR(){if(!isTr()){alert('受付のQRは、トレーナーの�
 // =====================================================================
 // 📋 今日の予定ボード（トレーナー）
 // =====================================================================
-const BD={bk:[],ci:[],gs:[],stats:{},meals:{},kk:[],lg:{},at:0,err:'',busy:0,f:'all'};
+const BD={bk:[],ci:[],gs:[],stats:{},meals:{},body:{},kk:[],lg:{},at:0,err:'',busy:0,f:'all'};
 async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&Date.now()-BD.at<60000)return;BD.busy=1;BD.err='';const td=today();
   const safe=async(f,label)=>{try{return await f()}catch(e){console.warn(label,e);BD.err=BD.err||`${label}：${e.code||e.message||e}`;return null}};
   await Promise.all([
@@ -91,6 +91,7 @@ async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&Date.now()
    safe(async()=>{const q=await db().collection('guests').get();const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.gs=a;window.KQ_COACH=window.KQ_COACH||{};a.forEach(g=>{if(g.coach)KQ_COACH[nz(g.name)]=g.coach})},'担当ゲスト'),
    safe(async()=>{const q=await db().collection('stats').get();const o={};q.forEach(d=>o[d.id]=d.data());BD.stats=o},'成長カルテ'),
    safe(async()=>{const from=dkey(Date.now()-6*864e5);const q=await db().collection('meals').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();if(!x.uid)return;(o[x.uid]=o[x.uid]||[]).push(x)});BD.meals=o},'カロリー美人'),
+   safe(async()=>{const from=dkey(Date.now()-120*864e5);const q=await db().collection('body').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();const k=x.uid||(x.gid?'r:'+x.gid:'n:'+nz(x.gname));(o[k]=o[k]||[]).push(x)});BD.body=o},'からだ美人'),
    (window.kgMe&&kgMe())?safe(async()=>{const q=await db().collection('kango').get();const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
   ]);
   BD.at=Date.now();BD.busy=0;
@@ -132,6 +133,13 @@ function detail(r){const L=[],s=statsOf(r.uid,r.name),lm=localOf(r.name);
   if(ms&&ms.length){const days=new Set(ms.map(x=>x.d)).size,kc=ms.reduce((a,x)=>a+(x.kcal||0),0),veg=ms.reduce((a,x)=>a+(x.veg||0),0),lastM=ms.slice().sort((a,b)=>(b.t||0)-(a.t||0))[0];
     L.push(['💖',`<b>カロリー美人</b> <small>この7日で${days}日・${ms.length}回記録</small><br>1日平均 約${Math.round(kc/Math.max(1,days))}kcal・野菜 ${Math.round(veg/Math.max(1,days)*10)/10}皿${lastM&&(lastM.items||[]).length?`<br><small>最新：${E((lastM.items||[]).map(i=>i.n).slice(0,4).join('・'))}</small>`:''}`])}
   else L.push(['💖','<span class="none">カロリー美人：この7日の記録なし</span>']);
+  // 💗 からだ美人（最新の測定と前回との差）
+  const bl=(r.uid&&BD.body[r.uid])||(r.g&&BD.body['r:'+r.g.id])||BD.body['n:'+nz(r.name)]||(s&&s.uid&&BD.body[s.uid])||null;
+  if(bl&&bl.length){const L2=bl.slice().sort((a,b)=>String(a.d).localeCompare(String(b.d))||(a.t||0)-(b.t||0)),last=L2[L2.length-1],MK=[['kg','体重','kg'],['fat','体脂肪率','%'],['waist','ウエスト','cm']];
+    const prevOf=k=>{for(let i=L2.length-2;i>=0;i--){const v=(L2[i].v||{})[k];if(v!=null)return v}return null};
+    const parts=MK.filter(x=>(last.v||{})[x[0]]!=null).map(x=>{const v=last.v[x[0]],p=prevOf(x[0]),d=p==null?null:Math.round((v-p)*10)/10;return `${x[1]} ${v}${x[2]}${d?` <small>(${d>0?'+':''}${d})</small>`:''}`});
+    L.push(['💗',`<b>からだ美人</b> <small>${E(String(last.d||'').slice(5).replace('-','/'))} の測定</small><br>${parts.join('・')||'測定あり'}`])}
+  else L.push(['💗','<span class="none">からだ美人：測定の記録なし</span>']);
   // 📹 フォーム美人（最新）
   const fm=s&&(s.forms||[]).slice().sort((a,b)=>b.t-a.t)[0];
   if(fm){const RK=[['たね','🌰',0],['ふたば','🌱',60],['わかば','🌿',70],['つぼみ','🌷',80],['はな','🌸',90]],sc=fm.self!=null?fm.self:fm.bal,ri=sc==null?-1:RK.reduce((a,x,i)=>sc>=x[2]?i:a,0);
@@ -172,7 +180,7 @@ window.KQ_BOARD={open:openBoard,qr:showQR};
 function placeGo(){if(!ADMIN||tab!=='guild')return;const v=document.getElementById('view');if(!v||document.getElementById('kdgo'))return;
   const b=document.createElement('button');b.type='button';b.id='kdgo';b.className='kdgo';
   const n=isTr()&&BD.at?rows().length:null;
-  b.innerHTML=`📋<span><b>今日の予定ボード${n!=null?`（${n}人）`:''}</b><small>今日来るゲスト・担当・前回の記録・宿題・カロリー美人/フォーム美人・📱受付の入室QR</small></span><i>›</i>`;
+  b.innerHTML=`📋<span><b>今日の予定ボード${n!=null?`（${n}人）`:''}</b><small>今日来るゲスト・担当・前回の記録・宿題・カロリー美人/フォーム美人/からだ美人・📱受付の入室QR</small></span><i>›</i>`;
   b.onclick=openBoard;v.insertBefore(b,v.firstChild)}
 
 // =====================================================================

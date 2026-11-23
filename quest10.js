@@ -62,19 +62,19 @@ function invCard(m){const v=m.inv;if(!v||v.st==='no'||v.st==='trial-end')return 
 function trialTick(){const t=now0();S.members.forEach(m=>{const v=m.inv;if(v&&v.st==='trial'&&v.until<t){if(v.added)m.allow=(m.allow||[]).filter(k=>k!==v.k);v.st='trial-end'}})}
 // ================= ③ おかえり作戦 =================
 function okLevel(m){const a=daysAway(m),r=[],s=satList(m).slice(-3);
-  if(a!=null&&a>=14)r.push(['r',`${a}日 来ていません`]);else if(a!=null&&a>=7)r.push(['y',`${a}日 来ていません`]);
+  if(a!=null&&a>=14)r.push(['r',`${a}日 来ていません${window.okaeriPending&&okaeriPending(m)?'（🏠おかえりミッション中）':''}`]);else if(a!=null&&a>=7)r.push(['y',`${a}日 来ていません`]);
   if(s.length>=3&&s[2]<s[1]&&s[1]<s[0])r.push(['y',`満足度が2回つづけて下がりました（${s.join('→')}%）`]);
   const bk=(window._bkf||[]).filter(b=>b.uid===m.uid&&b.st==='tori').length;if(bk>=2)r.push(['y',`予約の取り消しが${bk}回`]);
   return r}
 const PLAN=(m,r)=>r.some(x=>x[0]==='r')?'担当トレーナーから電話かメッセージで一言。責めずに「待ってるよ」。':r.some(x=>/満足度/.test(x[1]))?'健康メモと今日の気持ちを見て、メニューを軽くする相談を。':'30分くらいの短い予約を提案してみる。';
-function letterCard(m){const a=daysAway(m),show=(m.letter&&!m.letter.read)||(a!=null&&a>=7);if(!show)return '';const h=HN(m.buddy||'carrot');const done=m.q10min===dayKey();
+function letterCard(m){const a=daysAway(m),show=(m.letter&&!m.letter.read)||(a!=null&&a>=7);if(!show||(window.okaeriPending&&okaeriPending(m)))return '';const h=HN(m.buddy||'carrot');const done=m.q10min===dayKey();
   return `<section class="q10c okr"><div class="q10h">💌 ${E(h.name)}からのお手紙</div>
    <div class="q10msg"><canvas data-hero="${h.key}" class="q10mini"></canvas><span>「最近いそがしいのかな？ 畑でずっと待ってるよ。今日は10分だけ、いっしょに体を動かさない？ 来られる日が決まったら、また会おうね。」</span></div>
    <div class="q10row"><button type="button" class="q10btn g" data-min ${done?'disabled':''}>${done?'✅ 今日の10分クエスト クリア':'🏠 10分だけクエスト（+30EXP）'}</button><button type="button" class="q10btn w" data-want="okaeri">ジムの予約をしたい</button></div>
    <p class="q10p"><small>10分だけクエスト：足踏み3分 → スクワット10回 → 深呼吸1分 → ストレッチ。家でOK。<br>ひさしぶりにジムに来た日は <b>おかえりの実（+200EXP）</b>！</small></p></section>`}
 // ---- 入室のとき：おかえりの実・通いのリズム ----
 {const _d=doCheckin;doCheckin=function(m){const before=lastVisit(m,true),already=vdays(m).has(todayK());const r=_d.apply(this,arguments);
-  try{if(!already&&before&&now0()-before>=7*D){gain(m,'grit',200,'🏡 おかえりの実！ ひさしぶりの来館');if(m.letter)m.letter.read=true;m.okBack=Date.now()}rhyCheck(m);placeCheck(m)}catch(e){console.warn(e)}return r}}
+  try{if(!already&&before&&now0()-before>=7*D&&!(window.okaeriOn&&okaeriOn()&&Math.round((dOf(todayK()).getTime()-before)/D)>=okaeriDays())){gain(m,'grit',200,'🏡 おかえりの実！ ひさしぶりの来館');if(m.letter)m.letter.read=true;m.okBack=Date.now()}rhyCheck(m);placeCheck(m)}catch(e){console.warn(e)}return r}}
 // ================= ④ 冒険の地図 =================
 const PLACES=[
  ['ミドリ座',0,'carrot','','絵本映画館。ここから村の外への冒険が始まる。'],

@@ -42,6 +42,10 @@
         "destination": "/index.html"
       },
       {
+        "source": "/body",
+        "destination": "/index.html"
+      },
+      {
         "source": "/admin",
         "destination": "/index.html"
       },
