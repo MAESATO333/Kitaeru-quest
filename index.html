@@ -3107,6 +3107,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 })();
 </script>
 <script src="quest10.js"></script>
+<script src="form.js"></script>
 <script>
 // ===== 💌 メッセージ v159（MITSUさん 2026-11-21）=====
 // トレーナー⇄トレーナー・前里光秀（Firestore trMsgs）、トレーナー⇄ゲスト（Firestore gMsgs）。送った本人は24時間以内なら「送信取消」→直して送り直せる。
@@ -3251,11 +3252,11 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
     out[wk]={team,teamName:tName(team),tr:(teamDefs(wk).find(d=>d.k===team)||{}).tr||'',rank:order?order.indexOf(team)+1:null,n:order?order.length:null,xp,win:!!(TH[wk]&&TH[wk].win===team),live:wk===cur}}catch(e){}});return out}
  const hanaOf=m=>(m.homework||[]).filter(h=>h.status==='stamped'&&h.stAt).map(h=>({t:h.stAt,by:h.stT||'',text:h.text||''})).sort((a,b)=>a.t-b.t);
  const logsOf=m=>(S.feed||[]).filter(p=>p.who===m.id||(p.to===m.id&&p.who==='trainer')).slice(0,80).map(p=>({t:p.t,text:String(p.text||'').slice(0,300),xp:p.xp||0,by:p.who==='trainer'?(p.tn||'トレーナー'):''}));
- function localStats(m){snap(m);const tot=total(m);return {name:m.name,total:Math.round(tot),lv:levelOf(tot).lv,weekXp:Math.round(m.weekXp||0),daily:m.daily,weeks:weeksOf(m),hana:hanaOf(m),logs:logsOf(m),t:Date.now(),local:true}}
+ function localStats(m){snap(m);const tot=total(m);return {name:m.name,total:Math.round(tot),lv:levelOf(tot).lv,weekXp:Math.round(m.weekXp||0),daily:m.daily,weeks:weeksOf(m),hana:hanaOf(m),logs:logsOf(m),...(window.kqFormSum?{forms:kqFormSum(m)}:{}),t:Date.now(),local:true}}
  window.kqLocalStats=localStats;
  let lastPush=0,lastSig='';
  function push(force){if(!ready()||AUTH.role!=='member'||ADMIN)return;const m=me();if(!m||m.tr)return;const st=localStats(m);delete st.local;st.uid=AUTH.user.uid;
-  const sig=JSON.stringify([st.total,st.lv,Object.keys(st.daily).length,st.hana.length,Object.keys(st.weeks).length,(st.logs[0]||{}).t||0]);if(!force&&sig===lastSig&&Date.now()-lastPush<30*60000)return;
+  const sig=JSON.stringify([st.total,st.lv,Object.keys(st.daily).length,st.hana.length,Object.keys(st.weeks).length,(st.logs[0]||{}).t||0,JSON.stringify(st.forms||[]).length]);if(!force&&sig===lastSig&&Date.now()-lastPush<30*60000)return;
   lastSig=sig;lastPush=Date.now();try{save()}catch(e){}fs().doc('stats/'+AUTH.user.uid).set(st).catch(e=>{console.warn('stats',e);lastSig=''})}
  setInterval(()=>push(0),60000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push(1)});setTimeout(()=>push(1),8000);
 
