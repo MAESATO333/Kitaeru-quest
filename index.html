@@ -2984,10 +2984,10 @@ function bindNext(s){s.querySelectorAll('[data-nxm]').forEach(b=>b.onclick=()=>{
     let d=new Date(Math.max(Date.now(),new Date((last.date||today())+'T00:00').getTime())+7*864e5);if(last.date&&new Date(last.date+'T00:00')<new Date(Date.now()-864e5))d=new Date(nextOpen()+'T00:00');while([2,3].includes(d.getDay()))d.setDate(d.getDate()+1);
     window._bkEdit=null;window._bkD={_back:1,uid:g.uid,gname:g.name,date:iso(d),time:last.time||'10:00',min:last.min||60,studio:last.studio||'3Bスタジオ',prog:last.prog||'加圧トレ',tr:g.coach&&TRAINERS.includes(g.coach)?g.coach:(last.tr||tnm())};drawAdmin();
     const f=document.getElementById('yform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})})}
-// ---------- v194 お知らせ（リマインド）の設定：運営代表責任者だけ変えられる。ほかのトレーナーは見るだけ ----------
-function rmSetBox(){const own=window.AUTH&&AUTH.owner,dis=own?'':'disabled',H=[];for(let h=7;h<=22;h++)H.push(String(h).padStart(2,'0')+':00');
+// ---------- v200 お知らせ（リマインド）の設定：トレーナーみんなが変えられる（MITSUさん 2026-11-23） ----------
+function rmSetBox(){const own=isTr(),dis=own?'':'disabled',H=[];for(let h=7;h<=22;h++)H.push(String(h).padStart(2,'0')+':00');
   return `<details class="yrmset"><summary>⚙ お知らせ（リマインド）の設定 <small>いま：${RMC.on?rmDays():'お休み中'}</small></summary>
-   ${own?'':'<p class="muted" style="font-size:12px">変えられるのは運営代表責任者（前里光秀）だけです。</p>'}
+   ${own?`<p class="muted" style="font-size:12px">トレーナーならだれでも変えられます。変えるとジム全体に反映され、スタッフニュースに残ります。${RMC.by?`（最後に変えた人：${E(RMC.by)}）`:''}</p>`:''}
    <label class="ychkl"><input type="checkbox" id="rmon" ${RMC.on?'checked':''} ${dis}> 🔔 本予約のお知らせを出す</label>
    <div class="rmdays"><span>お知らせを出す日</span>${[3,2,1,0].map(n=>`<label><input type="checkbox" data-rmd="${n}" ${(RMC.days||[]).includes(n)?'checked':''} ${dis}> ${DAYL[n]}</label>`).join('')}</div>
    <label>📱 スマホのカレンダーの通知（前日・2日前・3日前）の時刻<select id="rmat" ${dis}>${H.map(h=>`<option ${h===(RMC.at||'20:00')?'selected':''}>${h}</option>`).join('')}</select></label>
@@ -2998,7 +2998,7 @@ function rmSetBox(){const own=window.AUTH&&AUTH.owner,dis=own?'':'disabled',H=[]
    ${own?'<button type="button" class="btn-main" id="rmsave">⚙ 設定を保存</button>':''}</details>`}
 function bindRmSet(s){const b=s.querySelector('#rmsave');if(!b)return;b.onclick=async()=>{const days=[...s.querySelectorAll('[data-rmd]')].filter(i=>i.checked).map(i=>+i.dataset.rmd);
   const o={on:s.querySelector('#rmon').checked,days,at:s.querySelector('#rmat').value,hb:+s.querySelector('#rmhb').value,next:s.querySelector('#rmnx').checked,ask:+s.querySelector('#rmask').value,by:tnm(),t:Date.now()};
-  b.disabled=true;try{await db().doc('kqcfg/remind').set(o);RMC=Object.assign({},RMDEF,o);news('booking',`⚙ 予約のお知らせの設定を変えました：${o.on?days.slice().sort((a,b)=>b-a).map(n=>DAYL[n]).join('・')||'なし':'お休み'}（${tnm()}）`);say('⚙ 設定を保存しました');drawAdmin();const d=document.querySelector('.yrmset');if(d)d.open=true}catch(e){alert('保存できませんでした：'+(e.code||e));b.disabled=false}}}
+  b.disabled=true;try{await db().doc('kqcfg/remind').set(o);RMC=Object.assign({},RMDEF,o);news('booking',`⚙ 予約のお知らせの設定を変えました：${o.on?days.slice().sort((a,b)=>b-a).map(n=>DAYL[n]).join('・')||'なし':'お休み'}（${tnm()}）`);say('⚙ 設定を保存しました');drawAdmin();const d=document.querySelector('.yrmset');if(d)d.open=true}catch(e){alert(e&&e.code==='permission-denied'?'保存できませんでした。Firebaseのルールの貼りかえ（kqcfg/remind）が必要です。':'保存できませんでした：'+(e.code||e));b.disabled=false}}}
 function row(r){const[s,c]=ST[r.st]||[r.st,''],act=LIVE.includes(r.st),td=r.date===today();
   return `<li class="yrow ${c}"><div class="yr1"><span class="ypill ${c}">${s}</span><b>${E(r.gname)}さん</b></div>
    <div class="yr2"><b>${jp(r.date,r.time)}〜${end(r.time,r.min)}</b>${td?' <i class="ytd">今日</i>':''}<br>🏠 ${E(r.studio)}・${E(r.prog)}・担当 ${E(r.tr)}${r.memo?`<br><small>メモ：${E(r.memo)}</small>`:''}${r.want?`<br><small class="yreq">🗓 ゲストの希望：${jp(r.want.date,r.want.time)}〜${end(r.want.time,r.min)}</small>`:''}${r.req?`<br><small class="yreq">💬 ゲストより：${E(r.req)}</small>`:''}${r.cwhy?`<br><small class="${r.st==='cxl'?'yreq':''}">${r.st==='cxl'?'キャンセルの理由':'取り消し理由'}：${E(r.cwhy)}</small>`:''}${r.finBy?`<br><small>最終承認：${E(r.finBy)}</small>`:''}</div>
