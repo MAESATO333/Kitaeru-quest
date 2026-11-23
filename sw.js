@@ -1,6 +1,6 @@
 // キタエル・クエスト：アプリ本体をキャッシュしてオフラインでも起動できるようにする
-const CACHE='kitaeru-v193';
-const SHELL=['./','index.html','cinema.js','quest10.js','meal.js','rank.js','form.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const CACHE='kitaeru-v197';
+const SHELL=['./','index.html','cinema.js','quest10.js','meal.js','rank.js','form.js','board.js','lib/qrcode.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
