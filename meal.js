@@ -129,7 +129,7 @@ const wkClr=(m,k,key)=>weekDays(k).some(x=>((DY(m,x).clr||{})[key]));
 function checkGoals(m,k){if(k!==dk(now0()))return;const dd=DY(m,k);dd.clr=dd.clr||{};const R=goalRows(m,k);const nw=R.filter(r=>r.ok&&!(r.week?wkClr(m,k,r.key):dd.clr[r.key]));
   if(!nw.length)return;let xp=0;nw.forEach(r=>{dd.clr[r.key]=1;xp+=r.xp});const D1=R.filter(r=>!r.week);const all=D1.length>=3&&D1.every(r=>dd.clr[r.key]);let t=nw.map(r=>r.ic+r.l.replace(/（.*?）/,'')).join('・');
   if(all&&!dd.clr.all){dd.clr.all=1;xp+=30;t+='　🌟ぜんぶクリア！'}
-  try{window.logType='none'}catch(e){}gain(m,'end',xp,`${isRich(m)?'🥗 食事セラピー':'📓 食事ノート'}の目標クリア：${t}`);
+  try{window.logType='none'}catch(e){}gain(m,'end',xp,`💖 カロリー美人${isRich(m)?'（食事セラピー）':''}の目標クリア：${t}`);
   const top=dd.clr.all&&nw.length?'all':(nw.find(r=>r.key==='kcal')||nw[0]).key,hero=pickHero(m,k+top),text=pick(CHEER[top]||(top.startsWith('w_')?CHEER.week:CHEER.san),k+top+m.id),st=top==='kcal'||top==='all'?'🌸':'🎉';
   addMsg(m,{hero,st,text,xp});save();setTimeout(()=>celebrate(m,{hero,st,title:top==='all'?'🌟 今日の目標 ぜんぶクリア！':top==='kcal'?'🎯 カロリー目標クリア！':top.startsWith('w_')?'📅 今週の目標クリア！':'🏅 目標クリア！',text:text+(nw.length>1?`（${t}）`:''),xp}),350);return true}
 // 自由な目標のテンプレート（トレーナー・ゲストが追加できる）
@@ -226,11 +226,11 @@ function bindRows(box,rows,o,redraw){
 async function adLoad(force){if(!fbOk()||AUTH.role!=='trainer')return;if(AD.busy||(!force&&AD.rows&&Date.now()-AD.t<90000))return;AD.busy=1;
   try{const q=await FS().collection('meals').where('t','>=',Date.now()-14*D).orderBy('t','desc').limit(200).get();AD.rows=[];q.forEach(d=>AD.rows.push(Object.assign({id:d.id},d.data())));AD.t=Date.now();AD.err=''}catch(e){AD.err=e.code||e.message;AD.rows=AD.rows||[]}AD.busy=0;adDraw()}
 function adDraw(){const box=document.getElementById('mnadm');if(!box)return;const me0=TN();
-  if(!fbOk()){box.innerHTML=`<div class="mnh">📓 ゲストの食事ノート</div><div class="mnnote">ログインすると、ゲストが記録した食事ノートが見られます。</div>`;return}
-  if(AD.err&&/permission/i.test(AD.err)){box.innerHTML=`<div class="mnh">📓 ゲストの食事ノート</div><div class="mnnote">⚠ 読みこめませんでした［${E(AD.err)}］。Firestore のルール（meals）を貼りかえると使えるようになります。</div>`;return}
+  if(!fbOk()){box.innerHTML=`<div class="mnh">💖 カロリー美人（ゲストの食事ノート）</div><div class="mnnote">ログインすると、ゲストが記録した食事ノートが見られます。</div>`;return}
+  if(AD.err&&/permission/i.test(AD.err)){box.innerHTML=`<div class="mnh">💖 カロリー美人（ゲストの食事ノート）</div><div class="mnnote">⚠ 読みこめませんでした［${E(AD.err)}］。Firestore のルール（meals）を貼りかえると使えるようになります。</div>`;return}
   const rows=(AD.rows||[]).filter(x=>!AD.only||x.coach===me0);const byG={};rows.forEach(x=>{(byG[x.uid]=byG[x.uid]||{n:x.gname,c:x.coach,a:[]}).a.push(x)});
   const nCm=r=>(r.cm||[]).length;
-  box.innerHTML=`<div class="mnh">📓 ゲストの食事ノート <small>最近14日</small></div>
+  box.innerHTML=`<div class="mnh">💖 カロリー美人（ゲストの食事ノート） <small>最近14日</small></div>
    <div class="mnseg"><button type="button" data-ado="1" class="${AD.only?'on':''}">⭐ 担当ゲスト</button><button type="button" data-ado="0" class="${AD.only?'':'on'}">👥 全員</button><button type="button" data-adr>🔄</button></div>
    ${AD.rows==null?'<div class="mnnote">読みこみ中…</div>':!rows.length?`<div class="mnnote">${AD.only?'担当ゲストの記録はまだありません。「👥 全員」でほかのゲストも見られます。':'記録はまだありません。'}（ゲストがログインして記録すると、ここに出ます）</div>`:''}
    ${Object.entries(byG).map(([uid,g])=>`<details class="mnadg" ${AD.open[uid]?'open':''} data-adg="${E(uid)}"><summary><b>${E(g.n||'ゲスト')}</b> <small>${g.a.length}件${g.a.some(x=>x.rich)?'・🥗食事セラピー':''}${g.c?'・担当 '+E(g.c):''}${g.a.some(x=>!nCm(x))?' <i class="mnnew">反応まだ '+g.a.filter(x=>!nCm(x)).length+'</i>':''}</small></summary>${gEdBox(uid,g.n,g.a.some(x=>x.rich))}${g.a.map(x=>rowHtml(x)).join('')}</details>`).join('')}
@@ -376,7 +376,7 @@ const CSS=`
 `;
 {const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)}
 
-function header(m,rich){return `<h2>📓 ${rich?'食事セラピー ノート<span class="mnbadge">PREMIUM</span>':'食事ノート'}<small>${E(m.name)}</small></h2>`}
+function header(m,rich){return `<h2>💖 カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}<small>${rich?'食事セラピーの食事ノート':'食事ノート'}・</small><small>${E(m.name)}</small></h2>`}
 function dayNav(k){const t=dk(now0());return `<div class="mnc"><div class="mnday"><button type="button" data-mnd="-1">‹ 前の日</button><b>${lbl(k)}${k===t?' 今日':''}</b><button type="button" data-mnd="1" ${k>=t?'disabled':''}>次の日 ›</button></div></div>`}
 function kcalCard(m,k,rich){const rs=dayRec(m,k),s=sumOf(rs),goal=GL(m).kcal||0;
   const pct=goal?Math.min(100,s.k/goal*100):0;
@@ -488,13 +488,13 @@ function bindAdd(v,m,rich){const a=VIEW.add;const re=()=>{a.memo=(v.querySelecto
     const wp=m.mnote.filter(x=>x.ph).sort((x,y)=>x.t-y.t);while(wp.length>120){const o=wp.shift();delete o.ph;IDB.del(o.id).catch(()=>{})}
     if(m.mnote.length>1500)m.mnote.splice(0,m.mnote.length-1500);
     // 1日1回だけ EXP（キタ酒場にはカロリーや写真は出さない）
-    const dd=DY(m,VIEW.d);if(!dd.xp&&VIEW.d===dk(now0())){dd.xp=1;const lt=window.logType;try{window.logType='none'}catch(e){}gain(m,'end',rich?15:8,rich?'🥗 食事セラピー：食事ノート📓をつけました':'📓 食事ノートをつけました')}
+    const dd=DY(m,VIEW.d);if(!dd.xp&&VIEW.d===dk(now0())){dd.xp=1;const lt=window.logType;try{window.logType='none'}catch(e){}gain(m,'end',rich?15:8,rich?'🥗 食事セラピー：💖カロリー美人をつけました':'💖 カロリー美人（食事ノート）をつけました')}
     save();const cel=checkGoals(m,VIEW.d);const s=sumOf([r]);VIEW.add=null;
     {const g=GL(m).kcal,tot=sumOf(dayRec(m,VIEW.d)).k,h=HN(pickHero(m,r.id));if(!cel&&g&&VIEW.d===dk(now0())){say(`${h.name}「${tot<=g?CHEER.under[0].replace('{n}',Math.round(g-tot)):pick(CHEER.over,r.id)}」`)}else if(!cel)say(`記録しました（${Math.round(s.k)} kcal）`)}draw();window.scrollTo(0,0)};
   async function runAI(){if(!aiReady()||!a.ph||a.busy)return;a.busy=1;re();try{const res=await window.KQ_MEAL_AI(a.ph);let n=0;(res||[]).forEach(x=>{if(!x||!x.n)return;const mf=matchFood(x.n);a.items.push({n:String(x.n).slice(0,40),k:+x.k||(mf?mf.k:0),p:+x.p||(mf?mf.p:0),f:+x.f||(mf?mf.f:0),c:+x.c||(mf?mf.c:0),cat:x.cat||(mf?mf.cat:''),q:+x.q||1});n++});a.ai=n?1:0;say(n?`🤖 ${n}品みつけました。ちがっていたら✕で消して、リストから追加してください`:'🤖 料理を見つけられませんでした。リストからえらんでください')}catch(e){say('🤖 AI判定ができませんでした。リストからえらんでください')}a.busy=0;re()}}
 
 // ---------- 入口（冒険者・記録・マイページ） ----------
-function entryBtn(m){const rich=isRich(m);const s=sumOf(dayRec(m,dk(now0())));return `<button type="button" class="mnentry ${rich?'rich':''}" data-mngo><span class="ic">📓</span><span><b>${rich?'食事セラピー ノート':'食事ノート'}${rich?'<span class="mnbadge">PREMIUM</span>':''}</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}${s.k?`今日 ${Math.round(s.k)} kcal ・ `:''}📷 写真でカロリーの目安がわかる</small></span></button>`}
+function entryBtn(m){const rich=isRich(m);const s=sumOf(dayRec(m,dk(now0())));return `<button type="button" class="mnentry ${rich?'rich':''}" data-mngo><span class="ic">💖</span><span><b>カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}📓 食事ノート ・ ${s.k?`今日 ${Math.round(s.k)} kcal ・ `:''}📷 写真でカロリーの目安</small></span></button>`}
 function placeEntry(){if(tab==='mnote')return;const m=me();if(!m||(ADMIN&&!m.tr&&false))return;const v=document.getElementById('view');if(!v||v.querySelector('[data-mngo]'))return;
   let at=null;
   if(tab==='hero'&&!ADMIN){at=document.getElementById('bmsg')||v.querySelector('.snapbtn')}
