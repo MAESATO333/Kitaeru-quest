@@ -91,34 +91,75 @@ const DY=(m,k)=>{NB(m);return m.mday[k]=m.mday[k]||{}};
 let VIEW={d:null,add:null};
 
 // ---------- 目標とEXP（1日ごと・クリアした目標ごとに1回だけ） ----------
+// 目標の項目（MITSUさん 2026-11-23：トレーナーがゲストと一緒に決める・項目／頻度／数量）
+// 数の目標（以上）：kcal(以内) veg hin w p fruit ／ 上限の目標（以下・空なら無し）：snk kan fat ／ late=夜○時以降は食べない ／ asa=朝ごはん
 const GDEF=rich=>rich?{kcal:0,veg:5,hin:15,w:6,p:0}:{kcal:0,veg:3,hin:10};
-const GL=m=>{const r=isRich(m),d=GDEF(r),g=Object.assign({},d,m.mgoals||{});if(m.mgoal&&!g.kcal)g.kcal=+m.mgoal;if(!r){delete g.w;delete g.p}return g};
+const GF=[// key, アイコン, ラベル, 単位, 説明, プレミアムだけ, 種類(min=以上 max=以下 on=する)
+ ['kcal','🎯','1日のカロリー（以内）','kcal','例：1600','',''],['veg','🥦','野菜・海藻・きのこ','皿','例：5','',''],['hin','🌈','品目の数（ちがう料理・食品）','品目','例：15','',''],
+ ['asa','🌅','朝ごはんを食べる','','','','on'],['fruit','🍎','くだもの','回','例：1','',''],['snk','🍫','甘いもの・お菓子（まで）','回','例：1（0＝食べない）','','max'],
+ ['kan','🍪','間食（まで）','回','例：1','','max'],['late','🌙','夜○時以降は食べない','時','例：21','','late'],
+ ['w','💧','水分','杯','例：6','1',''],['p','💪','たんぱく質','g','例：60','1',''],['fat','🧈','脂質（まで）','g','例：50','1','max']];
+const GL=m=>{const r=isRich(m),d=GDEF(r),g=Object.assign({},d,m.mgoals||{});if(m.mgoal&&!g.kcal)g.kcal=+m.mgoal;if(!r){delete g.w;delete g.p;delete g.fat}return g};
+const CUS=m=>(m.mcustom||[]).filter(c=>c&&c.l);
 const hinOf=rs=>new Set(rs.flatMap(r=>(r.items||[]).filter(i=>i.n!=='水・お茶').map(i=>i.n.replace(/（≒.*?）/,'')))).size;
-function goalRows(m,k){const g=GL(m),rs=dayRec(m,k),s=sumOf(rs),dd=DY(m,k),sl=new Set(rs.map(r=>r.slot));const R=[];
-  R.push({key:'san',ic:'🍽',l:'朝・昼・夜の3食を記録',now:['asa','hiru','yoru'].filter(x=>sl.has(x)).length,need:3,u:'食',ok:['asa','hiru','yoru'].every(x=>sl.has(x)),xp:10});
-  if(g.kcal)R.push({key:'kcal',ic:'🎯',l:`カロリー ${g.kcal} kcal 以内（3食記録して）`,now:Math.round(s.k),need:g.kcal,u:'kcal',ok:['asa','hiru','yoru'].every(x=>sl.has(x))&&s.k<=g.kcal&&s.k>=g.kcal*0.6,xp:30,cap:1});
+const catCnt=(rs,cat)=>Math.round(rs.reduce((t,r)=>t+(r.items||[]).filter(i=>i.cat===cat).reduce((u,i)=>u+i.q,0),0)*10)/10;
+const mon=k=>{const d=dOf(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return dk(d.getTime()+3600e3)};
+const weekDays=k=>[...Array(7)].map((_,i)=>addDay(mon(k),i));
+const cgOf=(m,k,id)=>((DY(m,k).cg||{})[id])||0;
+const cusDone=(m,k,c)=>cgOf(m,k,c.id)>=(c.n||1);
+const has=v=>v!==undefined&&v!==null&&v!=='';
+function goalRows(m,k){const g=GL(m),rs=dayRec(m,k),s=sumOf(rs),dd=DY(m,k),sl=new Set(rs.map(r=>r.slot));const R=[],three=['asa','hiru','yoru'].every(x=>sl.has(x));
+  R.push({key:'san',ic:'🍽',l:'朝・昼・夜の3食を記録',now:['asa','hiru','yoru'].filter(x=>sl.has(x)).length,need:3,u:'食',ok:three,xp:10});
+  if(g.kcal)R.push({key:'kcal',ic:'🎯',l:`カロリー ${g.kcal} kcal 以内（3食記録して）`,now:Math.round(s.k),need:g.kcal,u:'kcal',ok:three&&s.k<=g.kcal&&s.k>=g.kcal*0.6,xp:30,cap:1});
   if(g.veg)R.push({key:'veg',ic:'🥦',l:`野菜・海藻・きのこ ${g.veg}皿`,now:Math.round(s.veg*10)/10,need:g.veg,u:'皿',ok:s.veg>=g.veg,xp:20});
   if(g.hin)R.push({key:'hin',ic:'🌈',l:`${g.hin}品目を食べる`,now:hinOf(rs),need:g.hin,u:'品目',ok:hinOf(rs)>=g.hin,xp:20});
+  if(g.asa)R.push({key:'asa',ic:'🌅',l:'朝ごはんを食べる',now:sl.has('asa')?1:0,need:1,u:'',ok:sl.has('asa'),xp:10});
+  if(g.fruit)R.push({key:'fruit',ic:'🍎',l:`くだもの ${g.fruit}回`,now:catCnt(rs,'fruit'),need:g.fruit,u:'回',ok:catCnt(rs,'fruit')>=g.fruit,xp:10});
+  if(has(g.snk)){const n=catCnt(rs,'snack');R.push({key:'snk',ic:'🍫',l:g.snk?`甘いもの・お菓子は ${g.snk}回まで（3食記録して）`:'甘いもの・お菓子はおやすみ（3食記録して）',now:n,need:g.snk,u:'回',ok:three&&n<=g.snk,xp:15,max:1})}
+  if(has(g.kan)){const n=rs.filter(r=>r.slot==='kan').length;R.push({key:'kan',ic:'🍪',l:`間食は ${g.kan}回まで（3食記録して）`,now:n,need:g.kan,u:'回',ok:three&&n<=g.kan,xp:10,max:1})}
+  if(g.late){const tms=rs.filter(r=>r.tm).map(r=>r.tm).sort(),last=tms[tms.length-1]||'';R.push({key:'late',ic:'🌙',l:`夜${g.late}時以降は食べない（夜ごはんの時刻を入れて）`,now:last?last:'—',need:g.late+':00',u:'',ok:three&&rs.filter(r=>r.slot==='yoru').some(r=>r.tm)&&last<String(g.late).padStart(2,'0')+':00',xp:15,txt:1})}
   if(g.w)R.push({key:'w',ic:'💧',l:`水分 ${g.w}杯`,now:dd.w||0,need:g.w,u:'杯',ok:(dd.w||0)>=g.w,xp:10});
   if(g.p)R.push({key:'p',ic:'💪',l:`たんぱく質 ${g.p}g`,now:Math.round(s.p),need:g.p,u:'g',ok:s.p>=g.p,xp:20});
+  if(g.fat)R.push({key:'fat',ic:'🧈',l:`脂質 ${g.fat}g まで（3食記録して）`,now:Math.round(s.f),need:g.fat,u:'g',ok:three&&s.f<=g.fat,xp:15,max:1,cap:1});
+  CUS(m).forEach(c=>{const now=cgOf(m,k,c.id),need=c.n||1;
+    if(c.f==='w'){const days=weekDays(k).filter(x=>cusDone(m,x,c)).length,wn=c.wn||3;R.push({key:'w_'+c.id,cid:c.id,cus:c,week:1,ic:c.ic||'⭐',l:`${c.l}（週に${wn}日${need>1?`・1日${need}${c.u||'回'}`:''}）`,now:days,need:wn,u:'日',today:now,ok:days>=wn,xp:c.xp||40})}
+    else R.push({key:'c_'+c.id,cid:c.id,cus:c,ic:c.ic||'⭐',l:`${c.l}${need>1?`（${need}${c.u||'回'}）`:''}`,now,need,u:c.u||'回',ok:now>=need,xp:c.xp||10})});
   return R}
-function checkGoals(m,k){if(k!==dk(now0()))return;const dd=DY(m,k);dd.clr=dd.clr||{};const R=goalRows(m,k);const nw=R.filter(r=>r.ok&&!dd.clr[r.key]);
-  if(!nw.length)return;let xp=0;nw.forEach(r=>{dd.clr[r.key]=1;xp+=r.xp});const all=R.length>=3&&R.every(r=>dd.clr[r.key]);let t=nw.map(r=>r.ic+r.l.replace(/（.*?）/,'')).join('・');
+const wkClr=(m,k,key)=>weekDays(k).some(x=>((DY(m,x).clr||{})[key]));
+function checkGoals(m,k){if(k!==dk(now0()))return;const dd=DY(m,k);dd.clr=dd.clr||{};const R=goalRows(m,k);const nw=R.filter(r=>r.ok&&!(r.week?wkClr(m,k,r.key):dd.clr[r.key]));
+  if(!nw.length)return;let xp=0;nw.forEach(r=>{dd.clr[r.key]=1;xp+=r.xp});const D1=R.filter(r=>!r.week);const all=D1.length>=3&&D1.every(r=>dd.clr[r.key]);let t=nw.map(r=>r.ic+r.l.replace(/（.*?）/,'')).join('・');
   if(all&&!dd.clr.all){dd.clr.all=1;xp+=30;t+='　🌟ぜんぶクリア！'}
   try{window.logType='none'}catch(e){}gain(m,'end',xp,`${isRich(m)?'🥗 食事セラピー':'📓 食事ノート'}の目標クリア：${t}`);
-  const top=dd.clr.all&&nw.length?'all':(nw.find(r=>r.key==='kcal')||nw[0]).key,hero=pickHero(m,k+top),text=pick(CHEER[top]||CHEER.san,k+top+m.id),st=top==='kcal'||top==='all'?'🌸':'🎉';
-  addMsg(m,{hero,st,text,xp});save();setTimeout(()=>celebrate(m,{hero,st,title:top==='all'?'🌟 今日の目標 ぜんぶクリア！':top==='kcal'?'🎯 カロリー目標クリア！':'🏅 目標クリア！',text:text+(nw.length>1?`（${t}）`:''),xp}),350);return true}
-function goalsCard(m,k){const R=goalRows(m,k),dd=DY(m,k),c=dd.clr||{},g=GL(m),rich=isRich(m),today=k===dk(now0());
-  return `<div class="mnc"><div class="mnh">🏅 今日の目標 <small>${R.filter(r=>c[r.key]).length}/${R.length} クリア</small></div>
-  ${R.map(r=>`<div class="mngl ${c[r.key]?'ok':''}"><span>${r.ic}</span><div><b>${E(r.l)}</b><div class="mnbar"><i style="width:${Math.min(100,r.now/r.need*100)}%" class="${r.cap&&r.now>r.need?'over':''}"></i></div><small>${r.now} / ${r.need} ${r.u}</small></div><em>${c[r.key]?'✅ +'+r.xp:'+'+r.xp+'EXP'}</em></div>`).join('')}
-  <div class="mnnote">${today?'クリアするとその場でEXPがもらえます（1日1回ずつ）。ぜんぶクリアでさらに +30 EXP！':'EXPがもらえるのは「今日」の記録だけです。'}${g.kcal?'':' 🎯 カロリー目標を決めると、カロリーの目標も増えます。'}</div>
-  <details class="mngs"><summary>⚙ 目標を変える</summary><div class="mngsb">
-   <label class="mnlab">🎯 1日のカロリー目標（kcal・空なら目標なし）<input class="mnin" type="number" inputmode="numeric" data-mng="kcal" value="${g.kcal||''}" placeholder="例：1600"></label>
-   <label class="mnlab">🥦 野菜・海藻・きのこ（皿）<input class="mnin" type="number" inputmode="numeric" data-mng="veg" value="${g.veg||''}"></label>
-   <label class="mnlab">🌈 品目の数（ちがう料理・食品の数）<input class="mnin" type="number" inputmode="numeric" data-mng="hin" value="${g.hin||''}"></label>
-   ${rich?`<label class="mnlab">💧 水分（杯）<input class="mnin" type="number" inputmode="numeric" data-mng="w" value="${g.w||''}"></label><label class="mnlab">💪 たんぱく質（g・空なら目標なし）<input class="mnin" type="number" inputmode="numeric" data-mng="p" value="${g.p||''}" placeholder="例：60"></label>`:''}
-   <button type="button" class="mnbig g" data-mngsave>目標を保存</button><div class="mnnote">目標は担当トレーナーと相談して決めるのがおすすめです。</div></div></details></div>`}
-
+  const top=dd.clr.all&&nw.length?'all':(nw.find(r=>r.key==='kcal')||nw[0]).key,hero=pickHero(m,k+top),text=pick(CHEER[top]||(top.startsWith('w_')?CHEER.week:CHEER.san),k+top+m.id),st=top==='kcal'||top==='all'?'🌸':'🎉';
+  addMsg(m,{hero,st,text,xp});save();setTimeout(()=>celebrate(m,{hero,st,title:top==='all'?'🌟 今日の目標 ぜんぶクリア！':top==='kcal'?'🎯 カロリー目標クリア！':top.startsWith('w_')?'📅 今週の目標クリア！':'🏅 目標クリア！',text:text+(nw.length>1?`（${t}）`:''),xp}),350);return true}
+// 自由な目標のテンプレート（トレーナー・ゲストが追加できる）
+const CTPL=[['🫙','発酵食品を食べる','',1,'回','d'],['🦷','よく噛む（ひと口30回）','',1,'','d'],['🥗','野菜から先に食べる','',1,'','d'],['🍵','白湯・お茶を飲む','',3,'杯','d'],['🍚','腹八分目でやめる','',1,'','d'],
+ ['⏱','16時間あける（食べない時間）','',1,'','d'],['🌾','玄米・雑穀にする','',1,'回','d'],['🍳','自炊する','',1,'回','w',3],['🚫','お菓子をがまんする','',1,'','w',5],['🐟','お魚を食べる','',1,'回','w',3],['🫘','豆・大豆製品を食べる','',1,'回','d'],['🍺','お酒はおやすみ','',1,'','w',5]];
+function goalEd(g,cus,rich,pfx){return `<div class="mngsb" data-ged="${pfx}">
+  ${GF.filter(f=>rich||!f[5]).map(([k,ic,l,u,ph,,t])=>t==='on'?`<label class="mnchk"><input type="checkbox" data-gk="${k}" ${g[k]?'checked':''}> ${ic} ${l}</label>`
+   :`<label class="mnlab">${ic} ${l}${u?`（${u}）`:''}${t==='max'?' <small>空なら目標なし</small>':''}<input class="mnin" type="number" inputmode="numeric" data-gk="${k}" value="${has(g[k])&&(g[k]||t==='max')?g[k]:''}" placeholder="${ph}"></label>`).join('')}
+  <div class="mnh" style="margin-top:6px">⭐ 自由な目標（項目・回数・頻度）</div>
+  <div class="mncus" data-gcus>${cus.map(c=>cusRow(c)).join('')}</div>
+  <div class="mnchips">${CTPL.map((t,i)=>`<button type="button" data-gtpl="${i}">${t[0]} ${E(t[1])}</button>`).join('')}</div>
+  <button type="button" class="mnadd" data-gnew>＋ 自由に追加する</button></div>`}
+function cusRow(c){return `<div class="mncr" data-cid="${E(c.id)}"><div class="mnrow"><input class="mnin" data-c="ic" value="${E(c.ic||'⭐')}" style="flex:0 0 3.2em;text-align:center" maxlength="2"><input class="mnin" data-c="l" value="${E(c.l||'')}" maxlength="30" placeholder="目標（例：発酵食品を食べる）"><button type="button" class="mnx" data-cdel aria-label="消す">✕</button></div>
+  <div class="mng4"><label class="mnlab">1日の数<input class="mnin" type="number" min="1" data-c="n" value="${c.n||1}"></label><label class="mnlab">単位<input class="mnin" data-c="u" value="${E(c.u||'')}" maxlength="4" placeholder="回・杯"></label>
+  <label class="mnlab">頻度<select class="mnin" data-c="f"><option value="d" ${c.f!=='w'?'selected':''}>毎日</option><option value="w" ${c.f==='w'?'selected':''}>週に○日</option></select></label><label class="mnlab">週に○日<input class="mnin" type="number" min="1" max="7" data-c="wn" value="${c.wn||3}"></label></div></div>`}
+function readEd(root){const g={};root.querySelectorAll('[data-gk]').forEach(i=>{const k=i.dataset.gk,f=GF.find(x=>x[0]===k);if(i.type==='checkbox'){if(i.checked)g[k]=1;return}if(i.value==='')return;const n=parseInt(i.value,10);if(isNaN(n)||n<0)return;if(k==='late'){if(n>=15&&n<=24)g[k]=n;return}if(f[6]==='max'||n>0)g[k]=Math.min(n,9999)});
+  const cus=[...root.querySelectorAll('.mncr')].map(r=>{const v=x=>(r.querySelector(`[data-c="${x}"]`)||{}).value||'';const c={id:r.dataset.cid,ic:v('ic').trim()||'⭐',l:v('l').trim(),n:Math.max(1,Math.min(50,parseInt(v('n'),10)||1)),u:v('u').trim(),f:v('f')==='w'?'w':'d'};if(c.f==='w')c.wn=Math.max(1,Math.min(7,parseInt(v('wn'),10)||3));return c}).filter(c=>c.l);
+  return {g,cus}}
+function bindEd(root){const box=root.querySelector('[data-gcus]');const add=c=>{const w=document.createElement('div');w.innerHTML=cusRow(c);box.appendChild(w.firstElementChild);bindDel()};
+  const bindDel=()=>box.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>b.closest('.mncr').remove());bindDel();
+  const nid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+  root.querySelectorAll('[data-gtpl]').forEach(b=>b.onclick=()=>{const t=CTPL[+b.dataset.gtpl];add({id:nid(),ic:t[0],l:t[1],n:t[3],u:t[4],f:t[5],wn:t[6]||3})});
+  root.querySelector('[data-gnew]').onclick=()=>add({id:nid(),ic:'⭐',l:'',n:1,u:'回',f:'d'})}
+function goalsCard(m,k){const R=goalRows(m,k),dd=DY(m,k),c=dd.clr||{},g=GL(m),rich=isRich(m),today=k===dk(now0());const isC=r=>r.week?wkClr(m,k,r.key):c[r.key];
+  const ctl=r=>!r.cus?'':(r.cus.n||1)>1?`<div class="mncnt sm"><button type="button" data-cg="${E(r.cid)}" data-d="-1">−</button><b>${r.week?r.today:r.now} / ${r.cus.n}</b><button type="button" data-cg="${E(r.cid)}" data-d="1">＋</button></div>`:`<button type="button" class="mndone ${(r.week?r.today:r.now)>=1?'on':''}" data-cg="${E(r.cid)}" data-d="t">${(r.week?r.today:r.now)>=1?'✅ できた':'できた！'}</button>`;
+  return `<div class="mnc"><div class="mnh">🏅 今日の目標 <small>${R.filter(isC).length}/${R.length} クリア</small></div>
+  ${m.mgoalsBy?`<div class="mnby">🤝 ${E(m.mgoalsBy)}${m.mgoalsBy==='本人'?'が決めた目標':'さんと一緒に決めた目標'}</div>`:''}
+  ${R.map(r=>`<div class="mngl ${isC(r)?'ok':''}"><span>${r.ic}</span><div><b>${E(r.l)}</b>${r.txt?'':`<div class="mnbar"><i style="width:${r.max?(r.now<=r.need?100:60):Math.min(100,r.now/(r.need||1)*100)}%" class="${(r.cap||r.max)&&r.now>r.need?'over':''}"></i></div>`}<small>${r.week?`今週 ${r.now} / ${r.need} 日`:r.txt?`最後の食事 ${r.now}`:`${r.now} / ${r.need} ${r.u}`}</small>${ctl(r)}</div><em>${isC(r)?'✅ +'+r.xp:'+'+r.xp+'EXP'}</em></div>`).join('')}
+  <div class="mnnote">${today?'クリアするとその場でEXPがもらえます（毎日の目標は1日1回、週の目標は週1回）。毎日の目標ぜんぶクリアでさらに +30 EXP！':'EXPがもらえるのは「今日」の記録だけです。'}</div>
+  <details class="mngs"><summary>⚙ 目標を変える（トレーナーと一緒に決めよう）</summary>${goalEd(g,CUS(m),rich,'me')}<button type="button" class="mnbig g" data-mngsave style="margin-top:6px;width:100%">目標を保存</button><div class="mnnote">担当トレーナーが管理ページから決めた目標も、ここに届きます。</div></details></div>`}
 // ---------- 写真（IndexedDB） ----------
 const IDB=(()=>{let p=null;const open=()=>p||(p=new Promise((ok,ng)=>{try{const r=indexedDB.open('kq-meal',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}catch(e){ng(e)}}));
   const tx=(mode,fn)=>open().then(db=>new Promise((ok,ng)=>{const t=db.transaction('ph',mode),s=t.objectStore('ph');const q=fn(s);t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
@@ -143,10 +184,15 @@ function thumbOf(dataUrl){return new Promise(ok=>{const im=new Image();im.onload
 async function myCoach(m){if(CL.coach)return CL.coach;try{const d=await FS().doc('roles/'+AUTH.user.uid).get();if(d.exists&&d.data().coach)CL.coach=d.data().coach}catch(e){}if(!CL.coach)try{CL.coach=coachOf(m)||''}catch(e){}return CL.coach}
 async function pushRec(m,r,ph){if(!isGuestLogin())return;try{const s=sumOf([r]);const o={uid:AUTH.user.uid,gname:m.name||'',coach:await myCoach(m),rich:isRich(m)?1:0,d:r.d,slot:r.slot,t:r.t,items:(r.items||[]).map(i=>({n:i.n,k:i.k,p:i.p,f:i.f,c:i.c,cat:i.cat||'',q:i.q})),kcal:Math.round(s.k),p:Math.round(s.p),f:Math.round(s.f),c:Math.round(s.c),veg:Math.round(s.veg*10)/10,memo:r.memo||''};
   ['tm','hb','ha','g','s','sp','mood','ai'].forEach(k=>{if(r[k]!=null)o[k]=r[k]});if(ph)o.ph=await thumbOf(ph);await FS().collection('meals').doc(r.id).set(o,{merge:true});CL.rows[r.id]=Object.assign(CL.rows[r.id]||{},o)}catch(e){console.warn('meals',e)}}
+async function pushGoals(m){if(!isGuestLogin())return;try{await FS().collection('mgoals').doc(AUTH.user.uid).set({g:m.mgoals||{},cus:m.mcustom||[],by:'本人',t:m.mgoalsT||Date.now(),uid:AUTH.user.uid})}catch(e){console.warn('mgoals',e)}}
+async function pullGoals(m){try{const d=await FS().collection('mgoals').doc(AUTH.user.uid).get();if(!d.exists)return false;const x=d.data();if(!(x.t>(m.mgoalsT||0)))return false;
+  m.mgoals=x.g||{};m.mcustom=x.cus||[];m.mgoalsBy=x.by||'';m.mgoalsT=x.t;delete m.mgoal;
+  if(x.by&&x.by!=='本人'){const hero=pickHero(m,'g'+x.t);addMsg(m,{hero,st:'🤝',text:`${x.by}さんと一緒に、新しい食事の目標が決まったよ！ 食事ノートの「今日の目標」を見てね。`,xp:0});say(`🤝 ${x.by}さんが食事ノートの目標を決めました`)}save();return true}catch(e){console.warn('mgoals',e);return false}}
 async function delRec(id){if(!isGuestLogin())return;try{await FS().collection('meals').doc(id).delete()}catch(e){console.warn(e)}delete CL.rows[id]}
 // ゲスト：自分の記録を読みこむ（別の端末の記録も取りこむ・トレーナーのコメントとプレゼントを受けとる）
 async function pullMine(force){if(!isGuestLogin())return;if(!force&&Date.now()-CL.t<120000)return;CL.t=Date.now();const m=me();if(!m)return;
   let rows=[];try{const q=await FS().collection('meals').where('uid','==',AUTH.user.uid).limit(400).get();q.forEach(d=>rows.push(Object.assign({id:d.id},d.data())))}catch(e){console.warn('meals',e);return}
+  const gch=await pullGoals(m);
   NB(m);const have=new Set(m.mnote.map(r=>r.id));let added=0,gifts=[];m.mgot=m.mgot||[];
   rows.forEach(x=>{CL.rows[x.id]=x;if(x.ph)phCache[x.id]=phCache[x.id]||x.ph;
     if(!have.has(x.id)){const r={id:x.id,d:x.d,slot:x.slot,t:x.t,items:x.items||[],memo:x.memo||''};['tm','hb','ha','g','s','sp','mood','ai'].forEach(k=>{if(x[k]!=null)r[k]=x[k]});if(x.ph)r.ph=1;m.mnote.push(r);added++}
@@ -154,7 +200,7 @@ async function pullMine(force){if(!isGuestLogin())return;if(!force&&Date.now()-C
   if(m.mgot.length>500)m.mgot.splice(0,m.mgot.length-500);
   gifts.forEach(c=>{try{window.logType='none'}catch(e){}if(c.st)gain(m,'grit',5,`${c.st} ${c.tn}さんから食事ノートにスタンプ`,{pb:1});const f=c.gift&&FOODS[c.gift];if(!f)return;try{giveFood(m,c.gift)}catch(e){}gain(m,'grit',10,`🎁 ${c.tn}さんから「${f.name}」のプレゼント（食事ノート）`,{pb:1})});
   if(added||gifts.length)save();if(gifts.length)say(`🎁 トレーナーからスタンプ・プレゼントが ${gifts.length}こ とどきました！`);
-  if(added||gifts.length||tab==='mnote'||tab==='hero')render()}
+  if(added||gifts.length||gch||tab==='mnote'||tab==='hero')render()}
 const unreadCm=m=>Object.values(CL.rows).filter(x=>(x.cm||[]).some(c=>c.t>(x.seen||0))).length;
 async function markSeen(ids){if(!isGuestLogin())return;const t=Date.now();for(const id of ids){const x=CL.rows[id];if(!x||!(x.cm||[]).some(c=>c.t>(x.seen||0)))continue;x.seen=t;try{await FS().collection('meals').doc(id).update({seen:t})}catch(e){}}}
 function cmHtml(id){const x=CL.rows[id];if(!x||!(x.cm||[]).length)return '';return cmList(x).replace('<div class="mncm">','<div class="mncm">'+((x.cm||[]).some(c=>c.t>(x.seen||0))?'<i class="mnnew">NEW</i>':''))}
@@ -187,12 +233,24 @@ function adDraw(){const box=document.getElementById('mnadm');if(!box)return;cons
   box.innerHTML=`<div class="mnh">📓 ゲストの食事ノート <small>最近14日</small></div>
    <div class="mnseg"><button type="button" data-ado="1" class="${AD.only?'on':''}">⭐ 担当ゲスト</button><button type="button" data-ado="0" class="${AD.only?'':'on'}">👥 全員</button><button type="button" data-adr>🔄</button></div>
    ${AD.rows==null?'<div class="mnnote">読みこみ中…</div>':!rows.length?`<div class="mnnote">${AD.only?'担当ゲストの記録はまだありません。「👥 全員」でほかのゲストも見られます。':'記録はまだありません。'}（ゲストがログインして記録すると、ここに出ます）</div>`:''}
-   ${Object.entries(byG).map(([uid,g])=>`<details class="mnadg" ${AD.open[uid]?'open':''} data-adg="${E(uid)}"><summary><b>${E(g.n||'ゲスト')}</b> <small>${g.a.length}件${g.a.some(x=>x.rich)?'・🥗食事セラピー':''}${g.c?'・担当 '+E(g.c):''}${g.a.some(x=>!nCm(x))?' <i class="mnnew">反応まだ '+g.a.filter(x=>!nCm(x)).length+'</i>':''}</small></summary>${g.a.map(x=>rowHtml(x)).join('')}</details>`).join('')}
+   ${Object.entries(byG).map(([uid,g])=>`<details class="mnadg" ${AD.open[uid]?'open':''} data-adg="${E(uid)}"><summary><b>${E(g.n||'ゲスト')}</b> <small>${g.a.length}件${g.a.some(x=>x.rich)?'・🥗食事セラピー':''}${g.c?'・担当 '+E(g.c):''}${g.a.some(x=>!nCm(x))?' <i class="mnnew">反応まだ '+g.a.filter(x=>!nCm(x)).length+'</i>':''}</small></summary>${gEdBox(uid,g.n,g.a.some(x=>x.rich))}${g.a.map(x=>rowHtml(x)).join('')}</details>`).join('')}
+   <div class="mnadg"><div class="mnlab">🎯 記録がまだのゲストの目標を決める<div class="mnrow"><select class="mnin" data-adgsel><option value="">（ゲストをえらぶ）</option>${(AD.gs||[]).filter(x=>!byG[x.uid]).map(x=>`<option value="${E(x.uid)}">${E(x.name)}</option>`).join('')}</select></div></div>${AD.ged&&!byG[AD.ged]?gEdBox(AD.ged,((AD.gs||[]).find(x=>x.uid===AD.ged)||{}).name||'ゲスト',true):''}</div>
    <div class="mnnote">💬 コメントは担当トレーナー、🌸 スタンプと 🎁 プレゼントはトレーナーならだれでも送れます。ゲストには スタンプ1つ +5 EXP、プレゼント +10 EXP（パワー図鑑のカードも1枚）。</div>`;
   box.querySelectorAll('[data-ado]').forEach(b=>b.onclick=()=>{AD.only=b.dataset.ado==='1';adDraw()});
   box.querySelector('[data-adr]').onclick=()=>adLoad(1);
   box.querySelectorAll('details[data-adg]').forEach(d=>d.ontoggle=()=>{AD.open[d.dataset.adg]=d.open});
-  bindRows(box,AD.rows||[],null,adDraw)}
+  bindRows(box,AD.rows||[],null,adDraw);bindGEd(box);
+  const gsel=box.querySelector('[data-adgsel]');if(gsel){if(!AD.gs){AD.gs=[];FS().collection('stats').limit(400).get().then(q=>{q.forEach(d=>{const x=d.data();if(x&&x.name)AD.gs.push({uid:d.id,name:x.name})});AD.gs.sort((a,b)=>a.name.localeCompare(b.name,'ja'));adDraw()}).catch(()=>{})}gsel.value=AD.ged&&!byG[AD.ged]?AD.ged:'';gsel.onchange=()=>{if(gsel.value)openGEd(gsel.value)}}}
+function gEdBox(uid,name,rich){if(AD.ged!==uid)return `<button type="button" class="mnadd" data-adgoal="${E(uid)}">🎯 ${E(name||'ゲスト')}さんの目標を一緒に決める</button>`;
+  const d=AD.gdoc;if(d===undefined)return '<div class="mnnote">目標を読みこみ中…</div>';
+  return `<div class="mnged"><div class="mnh">🎯 ${E(name||'ゲスト')}さんの食事の目標 ${d&&d.by?`<small>最後に決めた人：${E(d.by)}</small>`:''}</div>${goalEd((d&&d.g)||GDEF(rich),(d&&d.cus)||[],rich,'ad')}
+   <div class="mnrow"><button type="button" class="mnbig g" data-adgsave="${E(uid)}">この目標を ${E(name||'ゲスト')}さんに届ける</button><button type="button" class="mnbig" style="background:#b0a890;box-shadow:none;flex:0 0 auto" data-adgx>閉じる</button></div>
+   <div class="mnnote">ゲストと話しながら決めてください。保存すると、ゲストが次にアプリを開いたときに目標が切りかわり、お便りでお知らせします。食事セラピー以外のゲストには、水分・たんぱく質・脂質の目標は出ません。</div></div>`}
+async function openGEd(uid){AD.ged=uid;AD.gdoc=undefined;AD.open[uid]=true;adDraw();try{const d=await FS().collection('mgoals').doc(uid).get();AD.gdoc=d.exists?d.data():null}catch(e){AD.gdoc=null;say('目標を読みこめませんでした：'+(e.code||e.message))}adDraw()}
+function bindGEd(box){box.querySelectorAll('[data-adgoal]').forEach(b=>b.onclick=()=>openGEd(b.dataset.adgoal));
+  const ed=box.querySelector('[data-ged="ad"]');if(ed)bindEd(ed);const x=box.querySelector('[data-adgx]');if(x)x.onclick=()=>{AD.ged=null;adDraw()};
+  const sv=box.querySelector('[data-adgsave]');if(sv)sv.onclick=async()=>{const o=readEd(box.querySelector('[data-ged="ad"]')),uid=sv.dataset.adgsave;sv.disabled=true;
+    try{const doc={g:o.g,cus:o.cus,by:TN(),t:Date.now(),uid};await FS().collection('mgoals').doc(uid).set(doc);AD.gdoc=doc;say('🎯 目標を届けました');AD.ged=null;adDraw()}catch(e){sv.disabled=false;alert('保存できませんでした：'+(e.code||e.message)+'\nFirestore のルール（mgoals）の貼りかえが必要かもしれません')}}}
 // 健康管理室（團野有花さん）：えらんだゲストの食事ノート
 async function kenkoBox(host,m){if(!host||!m)return;const el=document.createElement('div');el.className='mnc mnkk';host.appendChild(el);
   if(!m.uid){el.innerHTML=`<div class="mnh">📓 食事ノート</div><div class="mnnote">アプリにログインしているゲストの食事ノートが、ここに出ます。</div>`;return}
@@ -238,7 +296,8 @@ const CHEER={
  yday:['きのうはカロリー目標クリア！ ごほうびを届けにきたよ！','きのうはちょうどいい量で食べられたね！ ごほうびのEXPだよ！'],
  ydone:['きのうも食事ノートをつけたね！ 毎日の記録、ほんとうにえらい！','きのうも記録できたね！ つづけることが、いちばんの力だよ！'],
  over:['ちょっと多めの日もあるよね。だいじょうぶ、明日また整えよう！','食べたいものを楽しめたなら、それもOK！ 次のごはんで調整しよう！'],
- under:['目標まであと{n}kcal。いい感じのペースだよ！']};
+ under:['目標まであと{n}kcal。いい感じのペースだよ！'],
+ week:['今週の目標クリア！ 毎日のつみかさねが実ったね！','今週の目標、達成！ きみの「つづける力」はホンモノだ！']};
 const pick=(a,seed)=>{let h=0;String(seed).split('').forEach(c=>h=(h*33+c.charCodeAt(0))>>>0);return a[h%a.length]};
 function addMsg(m,o){m.mmsg=m.mmsg||[];o.t=Date.now();m.mmsg.unshift(o);if(m.mmsg.length>40)m.mmsg.length=40}
 function celebrate(m,o){// o:{hero,st,title,text,xp}
@@ -306,6 +365,13 @@ const CSS=`
 .mncelt{font-size:19px;font-weight:900;color:#7a3e00}.mncelh{display:flex;gap:8px;align-items:center;text-align:left;background:#f3f9dc;border-radius:14px;padding:8px}.mncelh canvas{width:64px;height:64px;image-rendering:pixelated;flex:0 0 auto}
 .mncelm{font-size:13.5px;line-height:1.55}.mncelm b{display:block;color:#33501a}.mncelx{font-size:26px;font-weight:900;color:#e8452c}
 .mnmsg{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;border-bottom:1px dashed #e6eecb;padding-bottom:5px}.mnmsg canvas{width:40px;height:40px;image-rendering:pixelated;flex:0 0 auto}.mnmsg small{color:#7a8460}
+.mnchk{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:6px;align-items:center;font-size:13px;font-weight:800;color:#55603a}.mnchk input{width:20px;height:20px;flex:0 0 auto;margin:0}
+.mncr>.mnrow{flex-wrap:nowrap}.mncr>.mnrow .mnx{flex:0 0 auto}.mncr .mng4{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr;gap:4px}.mncr .mng4 .mnin{padding:5px;font-size:13px}.mncr .mng4 .mnlab{min-width:0}
+.mncus{display:grid;gap:6px}.mncr{border:2px solid #f6d27a;border-radius:12px;padding:6px;display:grid;gap:4px;background:#fffaf0}.mncr .mnlab{font-size:11px}
+.mndone{margin-top:4px;border:2px solid #9ccc3c;background:#fff;border-radius:999px;padding:3px 12px;font:inherit;font-weight:900;font-size:12.5px;cursor:pointer;color:#4f7d2a}.mndone.on{background:#4f7d2a;color:#fff}
+.mncnt.sm{justify-content:flex-start;gap:10px;margin-top:3px}.mncnt.sm button{width:30px;height:30px;font-size:15px}.mncnt.sm b{font-size:15px}
+.mnby{font-size:12px;font-weight:800;color:#2f6f9b;background:#eaf6ff;border-radius:10px;padding:4px 8px}
+.mnged{border:2px solid #9ccc3c;border-radius:12px;padding:8px;margin:6px 0;display:grid;gap:6px;background:#fbfdf2}
 .mnwk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11px}.mnwk span{border-radius:8px;padding:4px 0;background:#eef4d6}.mnwk .on{background:#4f7d2a;color:#fff;font-weight:900}
 `;
 {const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)}
@@ -386,7 +452,9 @@ function draw(){const v=document.getElementById('view');if(!v)return;const m=me(
   v.querySelectorAll('[data-mnd]').forEach(b=>b.onclick=()=>{VIEW.d=addDay(k,+b.dataset.mnd);draw()});
   v.querySelectorAll('[data-mnadd]').forEach(b=>b.onclick=()=>openAdd(b.dataset.mnadd));
   v.querySelectorAll('[data-mndel]').forEach(b=>b.onclick=()=>{if(!confirm('この記録を消しますか？'))return;const id=b.dataset.mndel;m.mnote=m.mnote.filter(r=>r.id!==id);IDB.del(id).catch(()=>{});delRec(id);save();draw()});
-  const gs=v.querySelector('[data-mngsave]');if(gs)gs.onclick=()=>{const o={};const lim={kcal:6000,veg:20,hin:60,w:20,p:300};v.querySelectorAll('[data-mng]').forEach(i=>{const n=parseInt(i.value,10);o[i.dataset.mng]=n>0&&n<=lim[i.dataset.mng]?n:0});m.mgoals=o;delete m.mgoal;save();checkGoals(m,k);say('目標を保存しました');draw()};
+  {const ed=v.querySelector('[data-ged="me"]');if(ed)bindEd(ed)}
+  const gs=v.querySelector('[data-mngsave]');if(gs)gs.onclick=()=>{const o=readEd(v.querySelector('[data-ged="me"]'));m.mgoals=o.g;m.mcustom=o.cus;m.mgoalsBy='本人';m.mgoalsT=Date.now();delete m.mgoal;save();pushGoals(m);checkGoals(m,k);say('目標を保存しました');draw()};
+  v.querySelectorAll('[data-cg]').forEach(b=>b.onclick=()=>{const id=b.dataset.cg,dd=DY(m,k);dd.cg=dd.cg||{};const c=CUS(m).find(x=>x.id===id);const cur=dd.cg[id]||0;dd.cg[id]=b.dataset.d==='t'?(cur>=1?0:(c&&c.n)||1):Math.max(0,Math.min(50,cur+ +b.dataset.d));save();checkGoals(m,k);draw()});
   v.querySelectorAll('[data-mnw]').forEach(b=>b.onclick=()=>{const dd=DY(m,k);dd.w=Math.max(0,Math.min(20,(dd.w||0)+ +b.dataset.mnw));save();checkGoals(m,k);draw()});
   const kb=v.querySelector('[data-mnkg]');if(kb)kb.onclick=()=>{const x=parseFloat(v.querySelector('#mnkg').value);const dd=DY(m,k);if(x>20&&x<300)dd.kg=Math.round(x*10)/10;else delete dd.kg;save();say('体重を記録しました');draw()};
   const rb=v.querySelector('[data-mnrv]');if(rb)rb.onclick=()=>{DY(m,k).rv=v.querySelector('#mnrv').value.trim();save();say('ふりかえりを保存しました')}}
