@@ -652,7 +652,8 @@ const ANIMALS={
  giraffe:{fur:'#e9b84a',dark:'#9a5a22',head:(R,P,f,d)=>{R(5,2,6,4,f);R(6,6,4,2,'#f3d58e');P([[6,2],[9,3],[5,5],[10,5]],d);P([[6,4],[9,4]],'#1a1a1a');P([[7,7],[8,7]],d);},ears:(R,P,f,d)=>{P([[6,0],[9,0]],d);P([[6,1],[9,1]],f);P([[4,3],[11,3]],f);}},
  hamster:{fur:'#e8a254',dark:'#c27f38',head:(R,P)=>GRID(R,HAM,HAM_PAL),ears:(R,P)=>{P([[4,0],[5,0],[3,1],[6,1],[10,0],[11,0],[9,1],[12,1]],'#e8a254');P([[4,1],[5,1],[10,1],[11,1]],'#f4a6b0');}},
 };
-const FEMALE=new Set('ユイ,ハナ,ミサキ,サクラ,メイ,ナナ,アヤ,マオ,リナ,エマ,ミオ,ユナ,サキ,モモ,アカリ,ヒナ,マユ,チカ,アン,カホ,ミク,ルナ,シオリ,ユズ,コハル,ナツ,セナ,ワカ,アユ,ミズキ,ユキ,カナ,スミレ,ノゾミ,エリ,ミホ,ユリ'.split(','));
+/* v188 MITSUさん：お試し用のデモ会員は名前を出さない（ゲスト01〜）。見た目の男女だけ順番で持つ */
+const DEMO_GEN='mfmfmmmfmfmfmfmfmfmfmfmfmmmfmfmfmfmfmfmfmfmfmfmfmfmfmfmffmfmfmffmfmmfmfmfmfmmfm';
 const SHOW=30; // 1日に見える他の会員の人数
 // チーム対抗：毎週 お野菜十勇士から5チーム＋トレーナー1名ずつ
 const TEAM_N=5,TEAM_GIFT=300,TEAM_TRAINERS=['石井麻美','佐藤みやこ','川満由希夫','佐々木美香','垣花 豊','前田悟'];
@@ -707,16 +708,16 @@ function seed(){
   const m=(id,name,team,s,titles,streak)=>({id,name,team,stats:s,titles,streak,weekXp:0,checkins:[]});
   const members=[
     m('me','ゲスト会員','am',{str:180,end:90,tec:60,grit:120},[],[1,0,0,1,0,0,0]),
-    m('k','ケンタ','pm',{str:820,end:160,tec:200,grit:300},['スクワットの申し子'],[1,1,1,0,1,1,0]),
-    m('y','ユイ','am',{str:240,end:640,tec:180,grit:360},['朝活マスター','有酸素の旅人'],[1,1,1,1,1,0,1]),
-    m('t','タカシ','pm',{str:420,end:300,tec:320,grit:220},['フォームの達人'],[0,1,0,1,0,1,0]),
-    m('h','ハナ','am',{str:130,end:220,tec:110,grit:420},['皆勤の守護者'],[1,1,1,1,1,1,0]),
-    m('s','ショウ','pm',{str:90,end:80,tec:40,grit:60},[],[0,0,1,0,0,1,0]),
+    m('k','ゲスト01','pm',{str:820,end:160,tec:200,grit:300},['スクワットの申し子'],[1,1,1,0,1,1,0]),
+    m('y','ゲスト02','am',{str:240,end:640,tec:180,grit:360},['朝活マスター','有酸素の旅人'],[1,1,1,1,1,0,1]),
+    m('t','ゲスト03','pm',{str:420,end:300,tec:320,grit:220},['フォームの達人'],[0,1,0,1,0,1,0]),
+    m('h','ゲスト04','am',{str:130,end:220,tec:110,grit:420},['皆勤の守護者'],[1,1,1,1,1,1,0]),
+    m('s','ゲスト05','pm',{str:90,end:80,tec:40,grit:60},[],[0,0,1,0,0,1,0]),
   ];
   const w={me:520,k:1680,y:1420,t:980,h:1210,s:310};
   members.forEach(x=>x.weekXp=w[x.id]);
   // デモ用の追加会員
-  const NAMES='アオイ,リク,ミサキ,ダイチ,サクラ,ハルト,メイ,ソウタ,ナナ,レン,アヤ,ユウキ,マオ,カイト,リナ,ツバサ,エマ,ヒロ,ミオ,タクミ,ノア,コウ,ユナ,ジュン,サキ,ケイ,モモ,ショウタ,アカリ,ユウト,ヒナ,ソラ,マユ,ダイキ,チカ,リョウ,アン,ナオキ,カホ,ヨウ,ミク,ゴウ,ルナ,イツキ,シオリ,テツ,ユズ,マサキ,コハル,ヒカル,ナツ,セナ,トモ,ワカ,キョウ,アユ,ハヤト,ミズキ,ユキ,ガク,カナ,ジン,レイ,スミレ,タイガ,ノゾミ,コウキ,エリ,シン,ミホ,ケンジ,ハル,ユリ,オウガ'.split(',');
+  const NAMES=Array.from({length:74},(_,i)=>'ゲスト'+String(i+6).padStart(2,'0')).join(',').split(',');
   let r=12345;const rnd=()=>(r=(r*1103515245+12345)%2147483648)/2147483648;
   const ex=['スクワット','ベンチプレス','デッドリフト','ラットプルダウン'],car=['トレッドミル','バイク','ローイング'];
   const extraFeed=[];
@@ -732,12 +733,12 @@ function seed(){
   const feed=[
     {id:1,who:'y',text:'トレッドミル 40分',xp:80,stat:'end',t:now-0.4*3600e3,cheers:['h','k']},
     {id:2,who:'k',text:'スクワット 100kg × 5回 × 5セット',xp:50,stat:'str',t:now-1.5*3600e3,cheers:['t'],pb:true},
-    {id:3,who:'trainer',to:'h',text:'ハナさんに「継続えらい！」スタンプ',xp:40,stat:'grit',t:now-3*3600e3,cheers:['y','me']},
+    {id:3,who:'trainer',to:'h',text:'ゲスト04さんに「継続えらい！」スタンプ',xp:40,stat:'grit',t:now-3*3600e3,cheers:['y','me']},
     {id:4,who:'t',text:'デッドリフト 80kg × 8回 × 3セット',xp:38,stat:'str',t:now-5*3600e3,cheers:[]},
     {id:5,who:'s',text:'今日もチェックイン',xp:20,stat:'grit',t:now-day,cheers:['k']},
   ];
   extraFeed.forEach((f,i)=>{f.id=100+i;feed.push(f)});
-  members.forEach(x=>{x.homework=[];x.boost=0;x.look=FEMALE.has(x.name)?'f':'m'});
+  members.forEach((x,i)=>{x.homework=[];x.boost=0;x.look=DEMO_GEN[i-1]==='f'?'f':'m'});
   const ak=Object.keys(ANIMALS);
   members.forEach((x,i)=>{if(i>5&&i%4===1)x.look=ak[i%5];if(i>5&&i%9===6)x.look='g';});
   members[0].homework=[{id:1,text:'お風呂上がりにストレッチ 10分',status:'open',t:now-day},{id:2,text:'自宅でスクワット 20回×3セット',status:'done',t:now-2*day}];
@@ -747,13 +748,18 @@ function seed(){
   feed.sort((a,b)=>b.t-a.t);
   return {members,feed,boss:{name:'鉄塊ゴーレム',max:75000},quest:{text:'今週3回来館しよう',goal:3},myVisits:2,trainerMode:false,current:'me',nextId:1000,hwId:10,dayShift:0};
 }
+// v188 MITSUさん「お試し用ページでもゲストの名前は出さない」：保存済みのデモ会員の名前も ゲスト01〜 に置きかえる
+function anonDemo(){const ord=['k','y','t','h','s'],map={};
+  S.members.forEach(x=>{let i=ord.indexOf(x.id);if(i<0){const g=/^g(\d{1,2})$/.exec(x.id);if(g)i=5+ +g[1];}
+    if(i>=0&&!/^ゲスト\d\d$/.test(x.name)){const nn='ゲスト'+String(i+1).padStart(2,'0');map[x.name]=nn;x.name=nn;}});
+  const ks=Object.keys(map);if(ks.length)(S.feed||[]).forEach(f=>{if(typeof f.text==='string')ks.forEach(k=>{f.text=f.text.split(k+'さん').join(map[k]+'さん')})});}
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.members)S=seed();
 // 管理ページ（/admin）か、ゲストのふつうの画面か
 const ADMIN=/^\/admin\/?$/.test(location.pathname)||/[?&]admin=1/.test(location.search);
 document.body.classList.add(ADMIN?'adminv':'guestv');S.trainerMode=ADMIN;
-S.members.forEach(x=>{if(x.id==='me'&&x.name==='あなた')x.name='ゲスト会員';if(x.titles)x.titles=x.titles.filter(t=>t!=='カレー狂い人間')});
+anonDemo();S.members.forEach(x=>{if(x.id==='me'&&x.name==='あなた')x.name='ゲスト会員';if(x.titles)x.titles=x.titles.filter(t=>t!=='カレー狂い人間')});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 // ---------- rules ----------
