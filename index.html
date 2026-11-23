@@ -1714,7 +1714,7 @@ function vLog(){
       ${sb('meal','食事セラピー')}
       ${sb('kapala','カパラバティ')}
       <button type="button" data-k="cardio" class="${logType==='cardio'?'on':''}">有酸素</button>
-      ${ADMIN&&kgMe()?'<button type="button" data-hk="1" class="hkseg">🩺 健康管理室</button>':''}
+      ${ADMIN&&window.kgMe&&kgMe()?'<button type="button" data-hk="1" class="hkseg">🩺 健康管理室</button>':''}
     </div>
     <div id="form"></div>
   </div>
@@ -2601,7 +2601,7 @@ function tevPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('tev'))ret
 // ===== 🩺 健康管理室 v160（MITSUさん 2026-11-21）：入れるのは 團野有花 だけ。サイト管理人もほかのトレーナーも入れない =====
 // メモは Firestore health（ルールで團野さんのアカウントだけ読み書き）。さらに團野さんが決めたパスワードで画面をロック（この端末・このタブを閉じるまで有効）
 const KANGO='團野有花';window.KK=window.KK||{open:false,notes:[],st:''};
-const kgMe=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&TN()===KANGO);
+const kgMe=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&TN()===KANGO);window.kgMe=kgMe;
 const kgHash=async pw=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(AUTH.user.uid+':kenko:'+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function kgLoad(){const db=firebase.firestore(),q=await db.collection('health').get(),a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));KK.notes=a.sort((x,y)=>(y.t||0)-(x.t||0));try{const r=await db.collection('roles').get(),g=[];r.forEach(d=>{const x=d.data();if(x.role==='member'&&!d.id.startsWith('g_'))g.push({id:'u:'+d.id,uid:d.id,name:x.name||x.email||'（名前なし）'})});KK.gs=g.sort((a,b)=>a.name.localeCompare(b.name,'ja'))}catch(e){KK.gs=[]}
   try{const nz=x=>String(x||'').replace(/[\s　]/g,'');const have={};KK.gs.forEach(x=>have[nz(x.name)]=x);const r=await db.collection('guests').get(),L=[];r.forEach(d=>{const x=d.data();const h=have[nz(x.name)];if(h){h.coach=x.coach;return}L.push({id:'r:'+d.id,name:x.name||'（名前なし）',coach:x.coach||'',roster:1})});KK.gs=KK.gs.concat(L.sort((a,b)=>a.name.localeCompare(b.name,'ja')))}catch(e){console.warn('guests',e)}
@@ -2690,7 +2690,7 @@ function kgRec(){const rb=document.getElementById('kkrec'),ab=document.getElemen
    </div>
    <div class="kan"><div class="hnt">👥 みんなの看護記録 <small>注意サインが多い順</small></div>
    <ul class="kall">${all.map(({mm,R,f})=>{const z=R[R.length-1];return `<li data-kgo="${mm.id}" class="${mm.id===mid?'on':''}"><b>${esc(mm.name)}</b><span>${kci(z.cond)[1]} 最後 ${kdate(z.date)}・${R.length}回</span>${f.length?`<i class="kfn">⚠ ${f.length}</i>`:'<i class="kfo">OK</i>'}</li>`}).join('')||'<li class="muted">まだだれの記録もありません</li>'}</ul></div>`;
-  {const kb=document.getElementById('kkkar');if(kb&&window.karteBox){const g=m.uid?{uid:m.uid,name:m.name}:m.roster?{gkey:m.id,name:m.name}:{local:m.id,name:m.name};kb.innerHTML='<div class="kmsg" id="kkmsg"></div><div id="kkkb"></div>';window.karteBox(document.getElementById('kkkb'),g,{kango:true});kgMsgs(document.getElementById('kkmsg'),m)}}
+  {const kb=document.getElementById('kkkar');if(kb&&window.karteBox){const g=m.uid?{uid:m.uid,name:m.name}:m.roster?{gkey:m.id,name:m.name}:{local:m.id,name:m.name};kb.innerHTML='<div class="kmsg" id="kkmsg"></div><div id="kkkb"></div>';window.karteBox(document.getElementById('kkkb'),g,{kango:true});kgMsgs(document.getElementById('kkmsg'),m);if(window.KQ_MEAL_KENKO)KQ_MEAL_KENKO(kb,m)}}
   ab.querySelectorAll('[data-kgo]').forEach(li=>li.onclick=()=>{document.getElementById('kkm').value=li.dataset.kgo;KK.mid=li.dataset.kgo;kgRec();const h=document.getElementById('kenko');if(h)h.scrollIntoView({behavior:'smooth',block:'start'})})}
 
 // 健康管理室：このゲストと 團野有花さんとの、キタエル・クエストでのやり取り（メッセージ）をすべて表示
@@ -3107,6 +3107,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 })();
 </script>
 <script src="quest10.js"></script>
+<script src="meal.js"></script>
 <script>
 // ===== 💌 メッセージ v159（MITSUさん 2026-11-21）=====
 // トレーナー⇄トレーナー・前里光秀（Firestore trMsgs）、トレーナー⇄ゲスト（Firestore gMsgs）。送った本人は24時間以内なら「送信取消」→直して送り直せる。
