@@ -2533,7 +2533,7 @@ function bMsg(m){const k=m.buddy||HEROES[bHash(dayKey())%HEROES.length].key,h=HE
   last=(()=>{const a=(m.visits||[]).map(v=>{const q=String(v).split('-').map(Number);return new Date(q[0],q[1]-1,q[2]).getTime()});return a.length?Math.floor((Date.now()-Math.max(...a))/864e5):-1})();
   const pool=[...(BOWN[k]||[]),...BSHARED],pick=pool[bHash(dayKey()+'|'+m.id+'|'+k)%pool.length].replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,m.name+(k==='broccoli'||k==='shoga'?'どの':'さん'));
   const hi=hr<10?'おはよう！':hr<17?'やっほー！':'おつかれさま！';
-  let ex='';if(last===0)ex='今日もジムに来てくれたね、えらい！';else if(last>=7)ex='そろそろ会いたいな〜。ジムで待ってるよ！';else if(d.getDay()===6)ex='今日は土曜日！チーム対抗戦の発表日だよ！';else if(d.getDay()===1)ex='新しい1週間のはじまり！いいスタートを切ろう！';
+  let ex='';const okp=window.okaeriPending&&okaeriPending(m);if(okp)ex='🏠 '+okp.line;else if(last===0)ex='今日もジムに来てくれたね、えらい！';else if(last>=7)ex='そろそろ会いたいな〜。ジムで待ってるよ！';else if(d.getDay()===6)ex='今日は土曜日！チーム対抗戦の発表日だよ！';else if(d.getDay()===1)ex='新しい1週間のはじまり！いいスタートを切ろう！';
   return {h,text:`${hi}${pick}${ex?' '+ex:''}`,tail:BTAIL[k]||'',nobuddy:!m.buddy}}
 function bmsgCard(){if(tab!=='hero')return;const v=document.getElementById('view'),sc=v&&v.querySelector('.scene');if(!sc||document.getElementById('bmsg'))return;const m=me();if(!m)return;
   const b=bMsg(m),d=document.createElement('div');d.id='bmsg';d.className='bmsg';
@@ -3193,6 +3193,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="form.js"></script>
 <script src="meal.js"></script>
 <script src="rank.js"></script>
+<script src="okaeri.js"></script>
 <script>
 // ===== 💌 メッセージ v159（MITSUさん 2026-11-21）=====
 // トレーナー⇄トレーナー・前里光秀（Firestore trMsgs）、トレーナー⇄ゲスト（Firestore gMsgs）。送った本人は24時間以内なら「送信取消」→直して送り直せる。
@@ -3697,7 +3698,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <p class="muted" style="font-size:12px">📣 チラシ営業の点数</p><div class="flk">${FK.map(([k,l,u])=>`<label><span>${l}</span>1${u}＝<input type="number" min="0" max="10000" data-cf="${k}" value="${F[k]}">点</label>`).join('')}</div>
    <button type="button" class="btn-main" id="cfsave">⚙ 設定を保存</button>`;
   own.appendChild(d);d.querySelector('#cfsave').onclick=async()=>{const fl={};d.querySelectorAll('[data-cf]').forEach(i=>fl[i.dataset.cf]=Math.max(0,Math.floor(+i.value||0)));const o={tevMode:d.querySelector('#cftev').value,fl,t:Date.now()};
-   try{await fs().doc('kqcfg/main').set(o);KQCFG=Object.assign({},DEF,o);toast('⚙ 設定を保存しました')}catch(e){alert('保存できませんでした：'+(e.code||e.message))}}}
+   try{await fs().doc('kqcfg/main').set(o,{merge:true});KQCFG=Object.assign({},KQCFG,o);toast('⚙ 設定を保存しました')}catch(e){alert('保存できませんでした：'+(e.code||e.message))}}}
  const _r=render;render=function(){const r=_r.apply(this,arguments);try{panel();setTimeout(cfgBox,300)}catch(e){console.warn(e)}return r};
  document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='ownp'&&e.target.open)setTimeout(cfgBox,1500)},true);
  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#ownin [data-ot]'))setTimeout(cfgBox,200)},true);
