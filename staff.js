@@ -1,4 +1,4 @@
-// ===== キタエル・クエスト v203：👔 スタッフルーム（勤怠管理 ＋ スケジュール ＋ モチベーション）MITSUさん 2026-11-24 =====
+// ===== キタエル・クエスト v203・v205：👔 スタッフルーム（勤怠管理 ＋ スケジュール ＋ モチベーション）MITSUさん 2026-11-24 =====
 // ■ ⏰ 打刻：出勤・休憩・退勤（スタジオ／💻オンライン）。出勤と退勤のときに「気分チェック」（元気・やる気・ひとこと）
 // ■ 📅 スケジュール：日・週・月。シフト（出勤・休み・研修）＋ トレーニング予約（担当のトレーニング・レッスン）を重ねて表示
 // ■ 📊 勤怠：月ごとの出勤・退勤・休憩・勤務・残業・遅刻・トレーニング/レッスン時間。打刻のなおし（理由と履歴つき）。CSV（Excel）出力
@@ -53,10 +53,10 @@ const OT_DAY=8*60;// 1日8時間をこえたら残業
 const LATE=5;// シフトの開始から5分すぎたら遅刻
 
 // ---------- データ ----------
-const D={at:0,busy:0,err:'',work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
-const X={sub:'clock',view:'week',date:null,mon:null,who:null,ow:null,thF:'all'};
+const D={at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
+const X={sub:'clock',view:'all',date:null,mon:null,who:null,ow:null,thF:'all'};
 async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<45000)return;D.busy=1;D.err='';
-  const td=today(),mon=X.mon||monOf(td),from=[addD(td,-45),mon+'-01',X.date?addD(X.date,-7):td].sort()[0],to=[monDays(mon).slice(-1)[0],addD(td,40),X.date?addD(X.date,7):td].sort().slice(-1)[0];
+  const td=today(),mon=X.mon||monOf(td),from=[addD(td,-45),mon+'-01',addMon(monOf(td),-1)+'-01',X.date?addD(X.date,-7):td].sort()[0],to=[monDays(mon).slice(-1)[0],addD(td,40),X.date?addD(X.date,7):td].sort().slice(-1)[0];
   const safe=async(f,l)=>{try{return await f()}catch(e){console.warn(l,e);D.err=D.err||`${l}：${e.code||e.message||e}`;return null}};
   const all=(q)=>q.get().then(s=>{const a=[];s.forEach(d=>a.push(Object.assign({id:d.id},d.data())));return a});
   const me=uid();
@@ -68,6 +68,17 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
    safe(async()=>{D.now=await all(db().collection('staffNow'))},'いまのスタッフ'),
    safe(async()=>{D.shifts=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to))},'シフト'),
    safe(async()=>{D.bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
+   safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
+   safe(async()=>{D.bkMine=(await all(db().collection('bookings').where('tr','==',TNm()))).filter(b=>!['tori','cxl'].includes(b.st))},'わたしの担当'),
+   safe(async()=>{D.gs=await all(db().collection('guests'))},'担当ゲスト'),
+   safe(async()=>{D.body=await all(db().collection('body').where('d','>=',addD(td,-60)))},'からだ美人'),
+   safe(async()=>{D.skills=await all(db().collection('skills'))},'スキルの木'),
+   safe(async()=>{D.quest=await all(db().collection('squest'))},'クエスト'),
+   safe(async()=>{const d=await db().doc('sreward/catalog').get();D.cat=d.exists?d.data():null},'ごほうび'),
+   safe(async()=>{D.redeem=await all(isOwn()?db().collection('sredeem'):db().collection('sredeem').where('uid','==',me))},'ごほうび交換'),
+   safe(async()=>{D.ideas=await all(db().collection('sidea'))},'提案ボックス'),
+   safe(async()=>{D.prof=await all(db().collection('sprof'))},'記念日'),
+   safe(async()=>{D.cards=await all(isOwn()?db().collection('scard'):db().collection('scard').where('uid','==',me))},'ふりかえりカード'),
    isOwn()?safe(async()=>{D.allWork=await all(db().collection('work').where('date','>=',from).where('date','<=',to))},'みんなの勤怠'):null,
    isOwn()?safe(async()=>{D.allMoti=await all(db().collection('moti').where('date','>=',addD(td,-60)))},'みんなの気分'):null,
    isOwn()?safe(async()=>{D.allGoals=await all(db().collection('sgoal').where('mon','==',monOf(td)))},'みんなの目標'):null,
@@ -82,8 +93,8 @@ function brMin(w,tNow){if(!w)return 0;if(w.brFix!=null)return +w.brFix||0;return
 function workMin(w,tNow){if(!w||!w.in)return 0;const end=w.out||(tNow||now());return Math.max(0,(end-w.in)/6e4-brMin(w,tNow))}
 function stOf(w){if(!w||!w.in)return 'none';if(w.out)return 'out';const b=(w.br||[]).slice(-1)[0];return b&&!b.e?'brk':'in'}
 const ST_L={none:['まだ出勤していません','#8a8f7a'],in:['出勤中','#3f7d20'],brk:['休憩中','#f39a1e'],out:['退勤しました','#2f6fb0']};
-const shiftOf=(name,k)=>D.shifts.filter(s=>s.date===k&&same(s.name,name)).sort((a,b)=>(a.s||'').localeCompare(b.s||''));
-const workShift=(name,k)=>shiftOf(name,k).find(s=>s.kind!=='off');
+const shiftOf=(name,k)=>D.shifts.filter(s=>s.date===k&&same(s.name,name)&&s.kind!=='task').sort((a,b)=>(a.s||'').localeCompare(b.s||''));
+const workShift=(name,k)=>shiftOf(name,k).find(s=>!/off/.test(s.kind||''));
 const bkOf=(name,k)=>D.bk.filter(b=>b.date===k&&same(b.tr,name)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
 const bkDone=b=>b.st==='rai'||(b.st!=='fu'&&b.date<today()&&['kaku','gok'].includes(b.st));
 function lateOf(w,name){if(!w||!w.in)return 0;const s=workShift(name,w.date);if(!s||!s.s)return 0;const d=(w.in-at(w.date,s.s))/6e4;return d>LATE?Math.round(d):0}
@@ -102,7 +113,12 @@ function expOf(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const sentBy={};tk.filter(t=>same(t.from,name)).forEach(t=>{sentBy[t.date]=(sentBy[t.date]||0)+1});const sent=Object.values(sentBy).reduce((a,n)=>a+Math.min(3,n),0);x+=sent*5;det.push(['😊 ありがとうを送った',sent,'×5（1日3回まで）']);
   const got=tk.filter(t=>same(t.to,name)).length;x+=got*15;det.push(['🎁 ありがとうをもらった',got,'×15']);
   const gd=goals.reduce((a,g)=>a+(g.items||[]).filter(i=>i.done).length,0);x+=gd*30;det.push(['🎯 目標を達成',gd,'×30']);
-  const ses=D.bk.filter(b=>same(b.tr,name)&&bkDone(b)).length;x+=ses*10;det.push(['🏋 トレーニング・レッスン',ses,'×10']);
+  const ses=(same(name,TNm())?D.bkMine:D.bk).filter(b=>same(b.tr,name)&&bkDone(b)).length;x+=ses*10;det.push(['🏋 トレーニング・レッスン',ses,'×10']);
+  const gt=D.gThanks.filter(t=>same(t.to,name)).length;x+=gt*20;det.push(['💌 ゲストからのありがとう',gt,'×20']);
+  const gr=growthFor(name).length;x+=gr*10;det.push(['🌱 担当ゲストの成長（30日）',gr,'×10']);
+  const sk=D.skills.find(z=>same(z.name,name));const sl=sk?Object.values(sk.lv||{}).reduce((a,n)=>a+(+n||0),0):0;x+=sl*50;det.push(['🌳 スキルの認定',sl,'×50']);
+  const ia=D.ideas.filter(i=>same(i.from,name)&&i.st==='yes').length;x+=ia*30;det.push(['💡 提案が採用',ia,'×30']);
+  const sw=D.shifts.filter(z=>same(z.swapBy||'',name)).length;x+=sw*30;det.push(['🔁 シフトを代わった',sw,'×30']);
   return {x,det}}
 const lvOf=x=>Math.floor(Math.sqrt(x/30))+1;
 const lvNext=l=>Math.pow(l,2)*30;
@@ -181,7 +197,7 @@ const st=document.createElement('style');st.textContent=`
 .kshr{display:flex;justify-content:space-between;font-size:9.5px;color:#9a9a8a;padding:0 1px}
 .kscal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.kscal>div{background:#fff;border:2px solid #ece4f2;border-radius:8px;min-height:62px;padding:2px 3px;font-size:10.5px;line-height:1.35;overflow:hidden;cursor:pointer}.kscal .h{background:none;border:none;min-height:0;text-align:center;font-weight:900;color:#5b2a75;cursor:default}.kscal .cl{background:#f1f1ec;color:#a0a090}.kscal .td{border-color:#f6c445;background:#fffbe6}.kscal .o{visibility:hidden}.kscal b{font-size:12px;color:#3c2350}.kscal .s{color:#8e44ad;font-weight:800}.kscal .r{color:#e8452c;font-weight:800}.kscal .w{color:#3f7d20;font-weight:800}.kscal .off{color:#2f6fb0;font-weight:800}
 .ksf{display:grid;gap:8px}.ksf label{display:grid;gap:3px;font-size:13px;font-weight:800;color:#3c2350}.ksf input,.ksf select,.ksf textarea{font:inherit;font-size:15px;border:2px solid #d9c8e6;border-radius:10px;padding:7px 9px;background:#fff}.ksf .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ksbtn{border:none;background:#8e44ad;color:#fff;border-radius:12px;padding:10px 14px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #5b2a75}.ksbtn.g{background:#3f7d20;box-shadow:0 3px 0 #2c5a14}.ksbtn.w{background:#fff;color:#5b2a75;border:2px solid #8e44ad;box-shadow:none}.ksbtn.sm{padding:5px 10px;font-size:12.5px}
+.ksbtn{border:none;background:#8e44ad;color:#fff;border-radius:12px;padding:10px 14px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #5b2a75}.ksbtn.g{background:#3f7d20;box-shadow:0 3px 0 #2c5a14}.ksbtn.w{background:#fff;color:#5b2a75;border:2px solid #8e44ad;box-shadow:none}.ksbtn.sm{padding:5px 10px;font-size:12.5px}.ksbtn:disabled{opacity:.4;cursor:default}
 .ksface{display:flex;gap:4px;justify-content:center;margin:4px 0 8px}.ksface button{border:3px solid #e3d4ee;background:#fff;border-radius:14px;font-size:30px;width:56px;height:60px;cursor:pointer;display:grid;place-items:center;line-height:1}.ksface button small{font-size:9px;color:#6a5a75;font-weight:800}.ksface button.on{border-color:#8e44ad;background:#f3e9fa;transform:translateY(-2px)}
 .kslv{display:flex;gap:12px;align-items:center}.kslv .em{font-size:46px}.kslv b{font-size:22px;color:#3c2350}.ksprog{height:12px;background:#eee4f4;border-radius:999px;overflow:hidden;margin-top:4px}.ksprog i{display:block;height:100%;background:linear-gradient(90deg,#8cc63f,#f6c445)}
 .ksbdg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.ksbdg div{text-align:center;font-size:10px;line-height:1.3;color:#6a5a75;background:#faf6fd;border-radius:10px;padding:4px 2px}.ksbdg canvas{width:42px;height:auto;aspect-ratio:27/22;image-rendering:pixelated;display:block;margin:0 auto}.ksbdg .no{opacity:.35;filter:grayscale(1)}.ksbdg b{display:block;font-size:10.5px;color:#3c2350}
@@ -191,6 +207,11 @@ const st=document.createElement('style');st.textContent=`
 .kssp{display:flex;align-items:flex-end;gap:2px;height:34px;margin:4px 0}.kssp i{flex:1;background:#c9b3db;border-radius:3px 3px 0 0;min-height:2px}.kssp i.lo{background:#e8452c}.kssp i.hi{background:#8cc63f}
 .ksmsg{background:#fff6f3;border:2px solid #f3b3a3;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.6;margin:8px 0}
 .ksnote{font-size:12px;color:#7a8460;line-height:1.6;margin:8px 2px}
+.ksall{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;border:2px solid #3c2350;background:#fff;border-radius:6px;overflow:hidden}
+.ksall-c{border:1px solid #9c8aa8;min-height:120px}.ksall-h{background:#f3e9fa;text-align:center;font-weight:900;font-size:14px;color:#3c2350;padding:5px 2px;border-bottom:1px solid #9c8aa8}.ksall-h small{display:block;font-size:10.5px;font-weight:700;color:#6a5a75}
+.ksall ul{list-style:none;margin:0;padding:5px 6px;display:grid;gap:4px}.ksall li{font-size:12.5px;line-height:1.4;color:#24331a}.ksall li b{font-weight:800;color:#3c2350;white-space:nowrap}.ksall li.bk{color:#a8321c}.ksall li.none{color:#bbb;text-align:center}.ksall .pl{display:inline-block;border:1px solid #c9b3db;border-radius:5px;padding:0 4px;font-size:11px;color:#5b2a75}
+.kqbox.kswide{max-width:1100px}.ksallp .ksall{grid-template-columns:repeat(4,1fr)}
+@media print{@page{size:A4 portrait;margin:10mm}html,body.kqprint{background:#fff!important}.ksallp h2{background:none!important;color:#000!important;box-shadow:none!important;border:none!important}body.kqprint .kqov{padding:0}body.kqprint .kqbox{max-height:none;overflow:visible;box-shadow:none;padding:0}.ksallp .ksall{grid-template-columns:repeat(4,1fr)!important;border-radius:0}.ksallp .ksall-c{min-height:300px}.ksallp li{font-size:10.5px!important}.ksallp .ksall-h{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;document.head.appendChild(st);
 
 function ov(html,cls){const o=document.createElement('div');o.className='kqov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.innerHTML=`<div class="kqbox ${cls||''}" style="text-align:left"><button type="button" class="x" aria-label="閉じる">✕</button>${html}</div>`;document.body.appendChild(o);o.querySelector('.x').onclick=()=>o.remove();setTimeout(()=>{const f=o.querySelector('input,textarea,select,button:not(.x)');if(f)f.focus()},60);return o}
@@ -230,6 +251,7 @@ function vClock(){const k=today(),w=myWork(k),s=stOf(w),L=ST_L[s],me0=TNm();cons
    ${w&&w.in&&wm>6*60&&bm<45&&!w.out?`<div class="ksnote">☕ 6時間をこえたら45分、8時間をこえたら60分の休憩をとろう</div>`:''}
    ${w&&w.in&&!tmo.length?`<button type="button" class="ksbtn w sm" data-act="mood">💖 今日の気分チェックをする</button>`:''}
   </div>
+  ${vClockTop()}
   <div class="ksc"><h3>📅 わたしの今日の予定</h3>
    ${sh.length?sh.map(x=>`<div>${shiftLabel(x)}</div>`).join(''):'<div class="ksnote" style="margin:0">今日のシフトは入っていません（📅 スケジュールで入れられます）</div>'}
    ${nextB?`<div class="ksmsg" style="background:#fffbe6;border-color:#f6c445">⏭ 次は <b>${E(nextB.time)}</b> ${E(nextB.gname||'')}さん（${E(PK(nextB.prog))}${ONL(nextB.studio)?'・💻Zoom':''}）　あと${Math.max(0,Math.round((at(k,nextB.time)-now())/6e4))}分</div>`:''}
@@ -239,24 +261,25 @@ function vClock(){const k=today(),w=myWork(k),s=stOf(w),L=ST_L[s],me0=TNm();cons
    ${nowL.length?`<ul class="ksl">${nowL.map(n=>`<li><b style="color:${n.st==='brk'?'#f39a1e':'#3f7d20'}">${n.st==='brk'?'☕休憩':'出勤中'}</b><span>${E(n.name)}さん${n.place==='online'?'　💻':''}　<small>${hm(n.t)}〜</small></span></li>`).join('')}</ul>`:'<div class="ksnote" style="margin:0">まだだれも出勤していません</div>'}
   </div>
   <div class="ksnote">⏰ 出勤・退勤の時刻は自分のスマホの時計で記録されます。押しわすれたときは「📊 勤怠」から理由を書いてなおせます（なおした記録は残ります）。<br>🔒 勤怠と気分チェックは<b>本人と運営代表責任者だけ</b>が見られます。シフトと「いま出勤しているか」はスタッフみんなが見られます。</div>`}
-const KIND_S={work:['出勤','#8e44ad'],online:['オンライン','#2f8fb0'],study:['研修・会議','#c88a3a'],off:['休み','#2f6fb0']};
-const shiftLabel=x=>{const L=KIND_S[x.kind]||KIND_S.work;return `<span class="kschip" style="background:${L[1]}">${L[0]}</span>${x.kind==='off'?'':`<b>${E(x.s||'')}〜${E(x.e||'')}</b>`} ${x.memo?`<small>${E(x.memo)}</small>`:''}`};
+const KIND_S={work:['出勤','#8e44ad'],online:['オンライン','#2f8fb0'],study:['研修・会議','#c88a3a'],off:['休み','#2f6fb0'],woff:['希望休','#e8452c']};
+const shiftLabel=x=>{const L=KIND_S[x.kind]||KIND_S.work;return `<span class="kschip" style="background:${L[1]}">${L[0]}</span>${/off/.test(x.kind||'')?'':`<b>${E(x.s||'')}〜${E(x.e||'')}</b>`} ${x.memo?`<small>${E(x.memo)}</small>`:''}`};
 
 // ---------- 📅 スケジュール ----------
 const canEditName=n=>isOwn()||same(n,TNm());
 function tlBar(name,k,showWork){const S0=9*60,S1=22*60,T=S1-S0,pc=m=>Math.max(0,Math.min(100,(m-S0)/T*100));let h='';
-  shiftOf(name,k).filter(s=>s.kind!=='off'&&s.s&&s.e).forEach(s=>{h+=`<i class="sh" style="left:${pc(toMin(s.s))}%;width:${pc(toMin(s.e))-pc(toMin(s.s))}%"></i>`});
+  shiftOf(name,k).filter(s=>!/off/.test(s.kind||'')&&s.s&&s.e).forEach(s=>{h+=`<i class="sh" style="left:${pc(toMin(s.s))}%;width:${pc(toMin(s.e))-pc(toMin(s.s))}%"></i>`});
   bkOf(name,k).filter(b=>b.st!=='fu').forEach(b=>{const a=toMin(b.time||'0:00');h+=`<i class="bk ${ONL(b.studio)?'on':''}" style="left:${pc(a)}%;width:${pc(a+(+b.min||60))-pc(a)}%" title="${E(b.time)} ${E(b.gname||'')}">${E((b.gname||'').slice(0,4))}</i>`});
   if(showWork){const w=showWork;if(w&&w.in){const d0=new Date(w.in),a=d0.getHours()*60+d0.getMinutes(),e=w.out?new Date(w.out):(w.date===today()?new Date(now()):null);if(e){const b=e.getHours()*60+e.getMinutes();h+=`<i class="wk" style="left:${pc(a)}%;width:${pc(b)-pc(a)}%"></i>`}}}
   return `<div class="kstl" aria-hidden="true">${h}</div>`}
 const hrRow=`<div class="kshr" aria-hidden="true"><span>9</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span><span>22</span></div>`;
 function vSched(){const td=today();X.date=X.date||td;const v=X.view;
-  const bar=`<div class="ksbar">${[['day','日'],['week','週'],['month','月']].map(([k,l])=>`<button type="button" data-view="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}<button type="button" class="ksbtn sm" data-act="shadd" style="margin-left:auto">＋ シフトを入れる</button></div>`;
+  const bar=swapList()+`<div class="ksbar">${[['all','📋 全体'],['day','日'],['week','週'],['month','月']].map(([k,l])=>`<button type="button" data-view="${k}" class="${v===k?'on':''}">${l}</button>`).join('')}<button type="button" class="ksbtn sm" data-act="shadd" style="margin-left:auto">＋ シフトを入れる</button></div>`;
+  if(v==='all')return bar+vAll();
   if(v==='day'){const k=X.date;return bar+`<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
     ${(()=>{const idle=STAFF().filter(n=>{const w=same(n,TNm())?myWork(k):(isOwn()?D.allWork.find(x=>x.date===k&&same(x.name,n)):null);return !shiftOf(n,k).length&&!bkOf(n,k).length&&!(w&&w.in)});return idle.length?`<div class="ksnote" style="margin:0 2px 8px">シフト・予約なし：${idle.map(E).join('、')}</div>`:''})()}
     ${STAFF().filter(n=>{const w=same(n,TNm())?myWork(k):(isOwn()?D.allWork.find(x=>x.date===k&&same(x.name,n)):null);return shiftOf(n,k).length||bkOf(n,k).length||(w&&w.in)}).map(n=>{const sh=shiftOf(n,k),bk=bkOf(n,k),mine=same(n,TNm()),w=mine?myWork(k):(isOwn()?D.allWork.find(x=>x.date===k&&same(x.name,n)):null),se=bk.filter(b=>b.st!=='fu');
       return `<div class="ksc" style="${mine?'box-shadow:0 0 0 2px #f6c445,0 2px 0 #d3c0e2':''}"><h3>${E(n)}${mine?'（わたし）':''}</h3>
-       <div>${sh.length?sh.map(x=>`${shiftLabel(x)}${canEditName(n)?` <button type="button" class="ksbtn w sm" data-shdel="${x.id}" aria-label="このシフトを消す">✕</button>`:''}`).join('<br>'):'<small style="color:#9a9a8a">シフトなし</small>'}
+       <div>${sh.length?sh.map(x=>`${shiftLabel(x)}${canEditName(n)?` <button type="button" class="ksbtn w sm" data-shdel="${x.id}" aria-label="このシフトを消す">✕</button>`:''}${same(n,TNm())&&!/off/.test(x.kind||'')&&x.kind!=='woff'&&!x.swapOpen&&k>=today()?` <button type="button" class="ksbtn w sm" data-swopen="${x.id}">🔁 交代を募集</button>`:''}${x.swapOpen?' <small style="color:#2f8fb0">🔁募集中</small>':''}${x.swapFrom?` <small style="color:#2f8fb0">🔁${E(x.swapFrom)}さんと交代</small>`:''}`).join('<br>'):'<small style="color:#9a9a8a">シフトなし</small>'}
        ${w&&w.in?`<br><span class="kschip" style="background:#3f7d20">実績</span><b>${hm(w.in)}〜${w.out?hm(w.out):'出勤中'}</b> <small>勤務 ${fmtM(workMin(w))}</small>`:''}</div>
        ${tlBar(n,k,w)}${hrRow}
        ${se.length?`<ul class="ksl">${se.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）${ONL(b.studio)?'　💻Zoom':'　'+E(b.studio||'')}</span></li>`).join('')}</ul>`:''}</div>`}).join('')}
@@ -264,8 +287,8 @@ function vSched(){const td=today();X.date=X.date||td;const v=X.view;
   if(v==='week'){const k0=addD(X.date,-((wdOf(X.date)+6)%7)),ds=Array.from({length:7},(_,i)=>addD(k0,i));
     return bar+`<div class="ksbar"><button type="button" class="nav" data-mv="-7" aria-label="前の週">‹</button><b>${jpDay(ds[0])}〜${jpDay(ds[6])}</b><button type="button" class="nav" data-mv="7" aria-label="次の週">›</button><button type="button" data-mv="0">今週</button></div>
     <div class="kswrap"><table class="kstbl"><thead><tr><th>スタッフ</th>${ds.map(k=>`<th style="${k===td?'background:#fff2a8':''}">${dObj(k).getDate()}<br>${WD[wdOf(k)]}${isClosed(k)?'<br>休':''}</th>`).join('')}<th>計</th></tr></thead><tbody>
-    ${STAFF().map(n=>{let pm=0,sn=0;const cells=ds.map(k=>{const s=shiftOf(n,k),b=bkOf(n,k).filter(x=>x.st!=='fu');sn+=b.length;s.forEach(x=>{if(x.kind!=='off'&&x.s&&x.e)pm+=toMin(x.e)-toMin(x.s)});
-       return `<td data-goday="${k}" style="cursor:pointer;${isClosed(k)?'background:#f1f1ec;':''}${k===td?'background:#fffbe6;':''}">${s.map(x=>x.kind==='off'?'<span style="color:#2f6fb0;font-weight:800">休</span>':`<span style="color:${(KIND_S[x.kind]||KIND_S.work)[1]};font-weight:800">${E((x.s||'').replace(':00',''))}-${E((x.e||'').replace(':00',''))}</span>`).join('<br>')}${b.length?`<br><span style="color:#e8452c;font-weight:800">●${b.length}</span>`:''}</td>`}).join('');
+    ${STAFF().map(n=>{let pm=0,sn=0;const cells=ds.map(k=>{const s=shiftOf(n,k),b=bkOf(n,k).filter(x=>x.st!=='fu');sn+=b.length;s.forEach(x=>{if(!/off/.test(x.kind||'')&&x.s&&x.e)pm+=toMin(x.e)-toMin(x.s)});
+       return `<td data-goday="${k}" style="cursor:pointer;${isClosed(k)?'background:#f1f1ec;':''}${k===td?'background:#fffbe6;':''}">${s.map(x=>x.kind==='woff'?'<span style="color:#e8452c;font-weight:800">希望休</span>':x.kind==='off'?'<span style="color:#2f6fb0;font-weight:800">休</span>':`<span style="color:${(KIND_S[x.kind]||KIND_S.work)[1]};font-weight:800">${E((x.s||'').replace(':00',''))}-${E((x.e||'').replace(':00',''))}</span>`).join('<br>')}${b.length?`<br><span style="color:#e8452c;font-weight:800">●${b.length}</span>`:''}</td>`}).join('');
       return `<tr${same(n,TNm())?' class="td"':''}><td class="l"><b>${E(n)}</b></td>${cells}<td><b>${hrs(pm)}h</b>${sn?`<br><span style="color:#e8452c">●${sn}</span>`:''}</td></tr>`}).join('')}
     </tbody></table></div><div class="ksnote">時間＝シフト／<span style="color:#e8452c">●</span>＝担当のトレーニング・レッスン（予約）の数。マスをタップするとその日がくわしく見られます。火・水は定休日。</div>`}
   // month
@@ -276,7 +299,7 @@ function vSched(){const td=today();X.date=X.date||td;const v=X.view;
    <select data-who aria-label="スタッフをえらぶ">${STAFF().map(n=>`<option ${same(n,who)?'selected':''}>${E(n)}</option>`).join('')}</select></div>
    <div class="kscal">${['月','火','水','木','金','土','日'].map(w=>`<div class="h">${w}</div>`).join('')}${Array.from({length:pad},()=>'<div class="o"></div>').join('')}
    ${ds.map(k=>{const s=shiftOf(who,k),b=bkOf(who,k).filter(x=>x.st!=='fu'),w=showW?works.find(x=>x.date===k):null;
-     return `<div data-goday="${k}" class="${isClosed(k)?'cl':''} ${k===td?'td':''}"><b>${dObj(k).getDate()}</b>${isClosed(k)?' 定休':''}<br>${s.map(x=>x.kind==='off'?'<span class="off">休み</span>':`<span class="s">${E((x.s||'').replace(':00',''))}-${E((x.e||'').replace(':00',''))}</span>`).join('<br>')}${b.length?`<br><span class="r">●${b.length}</span>`:''}${w&&w.in?`<br><span class="w">✓${hrs(workMin(w))}h</span>`:''}</div>`}).join('')}</div>
+     return `<div data-goday="${k}" class="${isClosed(k)?'cl':''} ${k===td?'td':''}"><b>${dObj(k).getDate()}</b>${isClosed(k)?' 定休':''}<br>${s.map(x=>/off/.test(x.kind||'')?'<span class="off">休み</span>':`<span class="s">${E((x.s||'').replace(':00',''))}-${E((x.e||'').replace(':00',''))}</span>`).join('<br>')}${b.length?`<br><span class="r">●${b.length}</span>`:''}${w&&w.in?`<br><span class="w">✓${hrs(workMin(w))}h</span>`:''}</div>`}).join('')}</div>
    <div class="ksnums"><div><b>${hrs(ms.plan)}h</b>シフト予定</div><div><b>${showW?hrs(ms.wm)+'h':'—'}</b>実際の勤務</div><div><b>${ms.se.n}回</b>トレーニング・レッスン</div></div>
    <div class="ksnote"><span style="color:#8e44ad">紫</span>＝シフト／<span style="color:#e8452c">●</span>＝担当のトレーニング・レッスン／<span style="color:#3f7d20">✓</span>＝実際の勤務（本人と運営代表責任者だけ）</div>`}
 function shiftForm(k){const me0=TNm(),o=ov(`<h3>＋ シフトを入れる</h3><div class="ksf">
@@ -290,14 +313,52 @@ function shiftForm(k){const me0=TNm(),o=ov(`<h3>＋ シフトを入れる</h3><d
     <div id="shwd" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${[1,2,3,4,5,6,0].map(d=>`<label style="display:inline-flex;gap:2px;align-items:center;font-size:14px;${d===2||d===3?'color:#9a9a8a':''}"><input type="checkbox" value="${d}" ${d===2||d===3?'':''}> ${WD[d]}</label>`).join('')}</div>
     <div class="ksnote" style="margin:4px 0 0">くり返しは、えらんだ曜日に1か月分まとめて入れます（火・水の定休日は、チェックしたときだけ）</div></fieldset>
    <button type="button" class="ksbtn" id="shok">保存する</button></div>`);
-  o.querySelector('#shk').onchange=e=>{const off=e.target.value==='off';o.querySelector('#shs').disabled=off;o.querySelector('#she').disabled=off};
+  o.querySelector('#shk').onchange=e=>{const off=/off/.test(e.target.value);o.querySelector('#shs').disabled=off;o.querySelector('#she').disabled=off};
   o.querySelector('#shok').onclick=async()=>{const n=o.querySelector('#shn').value,kd=o.querySelector('#shk').value,s=o.querySelector('#shs').value,e=o.querySelector('#she').value,memo=o.querySelector('#shm').value.trim();
     if(kd!=='off'&&(!s||!e||toMin(e)<=toMin(s))){alert('終了は開始よりあとにしてね');return}
     const mode=o.querySelector('input[name=shmode]:checked').value;let days=[];
     if(mode==='one'){const d=o.querySelector('#shd').value;if(!d){alert('日付をえらんでね');return}days=[d]}else{const wds=[...o.querySelectorAll('#shwd input:checked')].map(x=>+x.value);if(!wds.length){alert('曜日をえらんでね');return}days=monDays(o.querySelector('#shmon').value).filter(d=>wds.includes(wdOf(d)))}
     const b=o.querySelector('#shok');b.disabled=true;b.textContent='保存しています…';
-    try{for(const d of days){const dup=shiftOf(n,d).find(x=>x.kind===kd&&x.s===(kd==='off'?'':s));if(dup)continue;await db().collection('shifts').add({name:n,date:d,s:kd==='off'?'':s,e:kd==='off'?'':e,kind:kd,memo,by:TNm(),byUid:uid(),t:Date.now()})}
+    try{for(const d of days){const dup=shiftOf(n,d).find(x=>x.kind===kd&&x.s===(/off/.test(kd)?'':s));if(dup)continue;await db().collection('shifts').add({name:n,date:d,s:/off/.test(kd)?'':s,e:/off/.test(kd)?'':e,kind:kd,memo,by:TNm(),byUid:uid(),t:Date.now()})}
       o.remove();await load(1);say(`📅 シフトを${days.length}日分 入れました`);draw()}catch(err){alert('保存できませんでした：'+(err.code||err.message||err));b.disabled=false;b.textContent='保存する'}}}
+
+// ---------- 📋 全体スケジュール（1日1枚・スタッフごとの列。MITSUさん 2026-11-24 の表の形）----------
+// 予定（ミーティング・休憩・チラシ営業・研修など）は shifts に kind:'task' で入れる（出勤シフトの時間には数えない）
+const TASKS=['ミーティング','研究所ミーティング','お客様連絡・返信','休憩','チラシ営業','営業訓練','営業フロー','クロージング練習','クロージング研修','身体仕組み・漢字','トレーニング（自分）','掃除','blog記事','イベント準備','移動・外出','その他'];
+const PLACES=['','3B','第1','4F','オンライン','本社','外出'];
+const taskOf=(name,k)=>D.shifts.filter(s=>s.kind==='task'&&s.date===k&&same(s.name,name));
+const stShort=n=>{n=String(n||'');if(ONL(n))return 'Zoom';if(/3B/.test(n))return '3B';if(/第一|第1/.test(n))return '第1';if(/4F/.test(n))return '4F';return n.replace(/スタジオ/,'')};
+const endOf=(t,min)=>{const m=toMin(t)+(+min||60);return `${Math.floor(m/60)}:${P2(m%60)}`};
+function allItems(n,k){const it=[];
+  taskOf(n,k).forEach(t=>it.push({s:t.s,e:t.e,text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n)}));
+  bkOf(n,k).filter(b=>b.st!=='fu').forEach(b=>it.push({s:b.time,e:endOf(b.time,b.min),text:`${b.gname||''}さん`,pl:stShort(b.studio),bk:1,prog:b.prog,st:b.st}));
+  return it.sort((a,b)=>toMin(a.s)-toMin(b.s))}
+function allCol(n,k,forPrint){const sh=shiftOf(n,k),it=allItems(n,k);
+  const head=sh.length?sh.map(x=>/off/.test(x.kind||'')?((KIND_S[x.kind]||KIND_S.off)[0]):`${x.s}〜${x.e}`).join('・'):'';
+  return `<div class="ksall-c"><div class="ksall-h">${E(n)}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(i=>`<li class="${i.bk?'bk':''}"><b>${E(i.s)}-${E(i.e)}</b> ${i.bk&&!forPrint?'🏋 ':''}${E(i.text)}${i.pl?` <span class="pl">${E(i.pl)}</span>`:''}${i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai'&&!forPrint?' <small>（仮）</small>':''}${i.task&&i.mine&&!forPrint?` <button type="button" class="ksbtn w sm" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`).join(''):'<li class="none">—</li>'}</ul></div>`}
+function vAll(){const td=today(),k=X.date||td;
+  return `<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
+   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button></div>
+   <div class="ksall">${STAFF().map(n=>allCol(n,k)).join('')}</div>
+   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、Zoom＝オンライン。</div>`}
+function taskForm(){const me0=TNm(),k=X.date||today();const o=ov(`<h3>＋ 予定を入れる</h3><div class="ksf">
+  <label>だれの？<select id="tkn">${(isOwn()?['__all'].concat(STAFF()):[me0]).map(n=>`<option value="${E(n)}" ${same(n,me0)?'selected':''}>${n==='__all'?'スタッフ全員（ミーティングなど）':E(n)}</option>`).join('')}</select></label>
+  <label>日付<input id="tkd" type="date" value="${k}"></label>
+  <div class="row2"><label>開始<input id="tks" type="time" step="300" value="09:00"></label><label>終了<input id="tke" type="time" step="300" value="09:20"></label></div>
+  <label>内容<select id="tkx">${TASKS.map(t=>`<option>${E(t)}</option>`).join('')}</select></label>
+  <label>くわしく（なくてもOK）<input id="tkm" maxlength="60" placeholder="例：クロージング研修⑦／ビッグサイトへ"></label>
+  <label>場所<select id="tkp">${PLACES.map(p=>`<option value="${E(p)}">${p||'（なし）'}</option>`).join('')}</select></label>
+  <button type="button" class="ksbtn" id="tkok">保存する</button></div>`);
+  o.querySelector('#tks').value='09:00';
+  o.querySelector('#tkok').onclick=async()=>{const sel=o.querySelector('#tkn').value,d=o.querySelector('#tkd').value,s=o.querySelector('#tks').value,e=o.querySelector('#tke').value,x=o.querySelector('#tkx').value,m=o.querySelector('#tkm').value.trim(),pl=o.querySelector('#tkp').value;
+    if(!d||!s||!e||toMin(e)<=toMin(s)){alert('時間を確かめてね（終了は開始よりあと）');return}const names=sel==='__all'?STAFF():[sel];const text=x==='その他'&&m?m:(m?`${x}（${m}）`:x);
+    const b=o.querySelector('#tkok');b.disabled=true;try{for(const n of names)await db().collection('shifts').add({name:n,date:d,s:s.replace(/^0/,''),e:e.replace(/^0/,''),kind:'task',text,pl,by:TNm(),byUid:uid(),t:Date.now()});o.remove();await load(1);say(`📋 予定を入れました（${names.length}人）`);draw()}catch(err){alert('保存できませんでした：'+(err.code||err.message||err));b.disabled=false}}}
+async function taskCopy(){const k=X.date||today(),src=addD(k,-7);const mine=isOwn()?STAFF():[TNm()];const L=D.shifts.filter(s=>s.kind==='task'&&s.date===src&&mine.some(n=>same(n,s.name)));
+  if(!L.length){alert(`${jpDay(src)} の予定がありません`);return}if(!confirm(`${jpDay(src)} の予定 ${L.length}件を ${jpDay(k)} にコピーしますか？`))return;
+  try{for(const s of L){if(taskOf(s.name,k).some(x=>x.s===s.s&&x.text===s.text))continue;await db().collection('shifts').add({name:s.name,date:k,s:s.s,e:s.e,kind:'task',text:s.text||'',pl:s.pl||'',by:TNm(),byUid:uid(),t:Date.now()})}await load(1);say('📄 コピーしました');draw()}catch(e){alert('コピーできませんでした：'+(e.code||e.message||e))}}
+function allPrint(){const k=X.date||today(),d=dObj(k);const o=ov(`<div class="ksallp"><h2 style="text-align:center;margin:4px 0 10px;font-size:20px">${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）　全体スケジュール</h2><div class="ksall pr">${STAFF().map(n=>allCol(n,k,1)).join('')}</div></div><div class="row"><button type="button" class="on" data-p>🖨 印刷する（PDFにも保存できます）</button></div>`,'kswide');
+  o.querySelector('[data-p]').onclick=()=>{document.body.classList.add('kqprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('kqprint'),500)},100)};
+  const x=o.querySelector('.x');const c0=x.onclick;x.onclick=()=>{document.body.classList.remove('kqprint');c0()}}
 
 // ---------- 📊 勤怠 ----------
 function vAtt(){const td=today(),mon=X.mon||monOf(td);const own=isOwn();const who=own?(X.ow||TNm()):TNm();
@@ -312,7 +373,7 @@ function vAtt(){const td=today(),mon=X.mon||monOf(td);const own=isOwn();const wh
     ${ms.brShort?`<div class="ksflag org">☕ 休憩が少ない日が ${ms.brShort}日 あります（6時間こえ→45分、8時間こえ→60分）</div>`:''}
     <div class="ksbar"><button type="button" class="ksbtn sm" data-csv="me">📥 CSV（Excel）で出す</button>${own?'<button type="button" class="ksbtn sm g" data-csv="all">📥 スタッフ全員のCSV</button>':''}${same(who,TNm())?'<button type="button" class="ksbtn w sm" data-fix="new">＋ 打刻をわすれた日を追加</button>':''}</div></div>
    <div class="kswrap"><table class="kstbl"><thead><tr><th>日</th><th>シフト</th><th>出勤</th><th>退勤</th><th>休憩</th><th>勤務</th><th>残業</th><th>トレ<br>レッスン</th><th></th></tr></thead><tbody>
-   ${rows.map(k=>{const w=works.find(x=>x.date===k),s=workShift(who,k),off=shiftOf(who,k).find(x=>x.kind==='off'),se=sessMin(who,[k]),m=workMin(w),lt=lateOf(w,who);
+   ${rows.map(k=>{const w=works.find(x=>x.date===k),s=workShift(who,k),off=shiftOf(who,k).find(x=>/off/.test(x.kind||'')),se=sessMin(who,[k]),m=workMin(w),lt=lateOf(w,who);
      return `<tr class="${isClosed(k)?'cl':''} ${k===td?'td':''}"><td>${dObj(k).getDate()}<br>${WD[wdOf(k)]}</td><td>${s?`${E(s.s)}<br>${E(s.e)}`:off?'休み':''}</td>
       <td>${w&&w.in?hm(w.in)+(w.place==='online'?'<br>💻':''):''}${lt?`<br><span style="color:#e8452c;font-size:10.5px">遅刻${lt}分</span>`:''}</td><td>${w&&w.out?hm(w.out):w&&w.in?(k===td?'出勤中':'<span style="color:#e8452c">未</span>'):''}</td>
       <td>${w&&w.in?fmtM(brMin(w)):''}</td><td><b>${w&&w.in?fmtM(m):''}</b></td><td>${m>OT_DAY?`<span style="color:#e8452c">${fmtM(m-OT_DAY)}</span>`:''}</td><td>${se.n?`${se.n}回<br><small>${fmtM(se.m)}</small>`:''}</td>
@@ -341,14 +402,14 @@ function csv(all){const mon=X.mon||monOf(today());const q=v=>`"${String(v==null?
   const head=['スタッフ','日付','曜日','場所','シフト','出勤','退勤','休憩(分)','勤務(時間)','残業(時間)','遅刻(分)','トレーニング・レッスン(回)','うちオンライン(回)','トレーニング・レッスン(時間)','なおした理由'];
   const names=all?STAFF().concat([OWNER_NM]):[isOwn()?(X.ow||TNm()):TNm()];const lines=[head.map(q).join(',')];const sum=[];
   names.forEach(n=>{const works=same(n,TNm())&&!all?D.work:(isOwn()?D.allWork:D.work).filter(w=>same(w.name,n));let any=0;
-    monDays(mon).forEach(k=>{const w=works.find(x=>x.date===k),s=workShift(n,k),off=shiftOf(n,k).find(x=>x.kind==='off'),se=sessMin(n,[k]);if(!w&&!s&&!se.n&&!off)return;any=1;const m=workMin(w);
+    monDays(mon).forEach(k=>{const w=works.find(x=>x.date===k),s=workShift(n,k),off=shiftOf(n,k).find(x=>/off/.test(x.kind||'')),se=sessMin(n,[k]);if(!w&&!s&&!se.n&&!off)return;any=1;const m=workMin(w);
       lines.push([n,k,WD[wdOf(k)],w&&w.in?(w.place==='online'?'オンライン':'スタジオ'):'',s?`${s.s}-${s.e}`:off?'休み':'',w&&w.in?hm(w.in):'',w&&w.out?hm(w.out):'',w&&w.in?Math.round(brMin(w)):'',w&&w.in?hrs(m):'',m>OT_DAY?hrs(m-OT_DAY):'',lateOf(w,n)||'',se.n||'',se.on||'',se.n?hrs(se.m):'',w&&w.ed?w.ed.map(x=>x.why).join(' / '):''].map(q).join(','))});
     if(any||!all){const ms=monthSum(n,mon,works);sum.push([n,ms.days,hrs(ms.wm),hrs(ms.ot),hrs(ms.br),ms.late,hrs(ms.plan),ms.se.n,hrs(ms.se.m),ms.rate+'%'].map(q).join(','))}});
   lines.push('');lines.push(['まとめ','出勤日数','勤務(時間)','残業(時間)','休憩(時間)','遅刻(回)','シフト予定(時間)','トレーニング・レッスン(回)','トレーニング・レッスン(時間)','勤務のうちトレ・レッスン'].map(q).join(','));sum.forEach(s=>lines.push(s));
   const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`勤怠_${mon}${all?'_全員':'_'+names[0]}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);say('📥 CSVを作りました')}
 
 // ---------- 💖 げんき（モチベーション）----------
-const TK={thx:['😊','ありがとう'],nice:['👏','ナイス！'],help:['💪','たすかった！'],cute:['🌸','すてき！'],grow:['🌱','成長してる！']};
+const TK={iwai:['🎉','おめでとう'],thx:['😊','ありがとう'],nice:['👏','ナイス！'],help:['💪','たすかった！'],cute:['🌸','すてき！'],grow:['🌱','成長してる！']};
 function vMoti(){const me0=TNm(),td=today(),mon=monOf(td);const ex=expOf(me0,D.work,D.moti,D.goals),lv=lvOf(ex.x),tt=titleOf(lv),nx=lvNext(lv),pv=lvNext(lv-1);
   const bc=badgeCtx(me0,D.work,D.moti,D.goals);const g=D.goals.find(x=>x.mon===mon)||{items:[]};
   const m14=Array.from({length:14},(_,i)=>addD(td,i-13)).map(k=>{const ms=D.moti.filter(m=>m.date===k);return ms.length?motiAvg(ms):null});
@@ -366,16 +427,11 @@ function vMoti(){const me0=TNm(),td=today(),mon=monOf(td);const ex=expOf(me0,D.w
    ${(g.cheer||[]).length?`<div class="ksmsg" style="background:#f3ffe0;border-color:#8cc63f">👑 ${g.cheer.map(c=>`${E(c.text)} <small>— ${E(c.by)}</small>`).join('<br>')}</div>`:''}
    ${(g.items||[]).length<3?`<div class="ksbar"><input id="gnew" maxlength="60" placeholder="例：新規のゲストさんを3人担当する" style="flex:1;min-width:0;border-radius:10px" aria-label="新しい目標"><button type="button" class="ksbtn sm" data-act="gadd">追加</button></div>`:''}
    <div class="ksnote" style="margin:0">目標は本人と運営代表責任者だけが見られます。</div></div>
-  <div class="kstree"><h3 style="margin:0 0 4px;color:#2c5a14">🌳 ありがとうの木　<small style="font-size:12px;color:#5d6b43">もらった ${got}回（今月${gotM}回）</small></h3>
-   <div class="ksnote" style="margin:0 0 6px">スタッフ同士で「ありがとう」「ナイス！」を送りあおう。送ると+5EXP、もらうと+15EXP。スタッフみんなが見られます。</div>
-   <button type="button" class="ksbtn g" data-act="thx" style="width:100%">😊 ありがとうを送る</button>
-   <div class="ksbar">${[['all','みんな'],['me','わたしあて'],['sent','送った']].map(([k,l])=>`<button type="button" data-thf="${k}" class="${thF===k?'on':''}">${l}</button>`).join('')}</div>
-   <div class="ksth">${list.length?list.map(t=>{const k=TK[t.kind]||TK.thx,pk=Object.keys(t.pk||{});return `<div><b>${k[0]} ${E(t.from)}</b> → <b>${E(t.to)}</b>さん　<small>${k[1]}</small><br>${E(t.text||'')}<br><small>${jpDay(t.date)}</small>
-     <button type="button" class="pk" data-pk="${t.id}" aria-label="パチパチする ${pk.length}人">👏 パチパチ ${pk.length||''}</button>${(same(t.fromUid||'',uid())||isOwn())?` <button type="button" class="pk" data-tdel="${t.id}" aria-label="このありがとうを消す">消す</button>`:''}</div>`}).join(''):'<div>まだありません。最初の「ありがとう」を送ってみよう！</div>'}</div></div>`}
-function thxForm(to0){const me0=TNm(),stt={kind:'thx'};const o=ov(`<h3>😊 ありがとうを送る</h3><div class="ksf">
+  ${vMotiPlus()}`}
+function thxForm(to0,text0,kind0){const me0=TNm(),stt={kind:kind0&&TK[kind0]?kind0:'thx'};const o=ov(`<h3>😊 ありがとうを送る</h3><div class="ksf">
    <label>だれに？<select id="tkto">${STAFF().concat([OWNER_NM]).filter(n=>!same(n,me0)).map(n=>`<option ${same(n,to0)?'selected':''}>${E(n)}</option>`).join('')}</select></label>
-   <div role="radiogroup" aria-label="種類" style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(TK).map(([k,l])=>`<button type="button" role="radio" aria-checked="${k==='thx'}" data-tk="${k}" class="ksbtn ${k==='thx'?'':'w'} sm">${l[0]} ${l[1]}</button>`).join('')}</div>
-   <label>メッセージ<textarea id="tktx" rows="3" maxlength="200" placeholder="例：今日の受付、かわってくれて本当にたすかりました！"></textarea></label>
+   <div role="radiogroup" aria-label="種類" style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(TK).map(([k,l])=>`<button type="button" role="radio" aria-checked="${k===stt.kind}" data-tk="${k}" class="ksbtn ${k===stt.kind?'':'w'} sm">${l[0]} ${l[1]}</button>`).join('')}</div>
+   <label>メッセージ<textarea id="tktx" rows="3" maxlength="200" placeholder="例：今日の受付、かわってくれて本当にたすかりました！">${E(text0||'')}</textarea></label>
    <button type="button" class="ksbtn g" id="tkok">送る</button></div>`);
   o.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{stt.kind=b.dataset.tk;o.querySelectorAll('[data-tk]').forEach(x=>{x.classList.toggle('w',x!==b);x.setAttribute('aria-checked',x===b)})});
   o.querySelector('#tkok').onclick=async()=>{const to=o.querySelector('#tkto').value,text=o.querySelector('#tktx').value.trim();if(!text){alert('ひとこと書いてね');return}
@@ -389,15 +445,15 @@ function vOwner(){const td=today(),mon=monOf(td);
     const ln=D.now.find(x=>same(x.name,n)&&x.date===td);const g=D.allGoals.find(x=>same(x.name,n));const ones=D.one.filter(x=>same(x.name,n)).sort((a,b)=>b.t-a.t);
     const m14=Array.from({length:14},(_,i)=>addD(td,i-13)).map(k=>{const ms2=motis.filter(m=>m.date===k);return ms2.length?motiAvg(ms2):null});
     const lastW=motis.filter(m=>m.w).sort((a,b)=>b.t-a.t)[0];const red=r.f.some(f=>f[0]==='red');
-    return {n,r,red,h:`<div class="${r.f.length?'warn':''}"><h4><span>${E(n)}　<small style="font-size:12px;color:${ln&&ln.st!=='out'?'#3f7d20':'#9a9a8a'}">${ln?(ln.st==='out'?'退勤':ln.st==='brk'?'☕休憩中':'出勤中'):'今日は未出勤'}</small></span><span style="font-size:22px">${r.a7==null?'—':FACE[Math.round(r.a7)]}</span></h4>
+    return {n,r,red,h:`<div class="${r.f.filter(f=>!/まだ記録/.test(f[1])).length?'warn':''}"><h4><span>${E(n)}　<small style="font-size:12px;color:${ln&&ln.st!=='out'?'#3f7d20':'#9a9a8a'}">${ln?(ln.st==='out'?'退勤':ln.st==='brk'?'☕休憩中':'出勤中'):'今日は未出勤'}</small></span><span style="font-size:22px">${r.a7==null?'—':FACE[Math.round(r.a7)]}</span></h4>
      <div class="kssp">${m14.map(a=>`<i class="${a==null?'':a<=2?'lo':a>=4?'hi':''}" style="height:${a==null?2:Math.round(a/5*100)}%"></i>`).join('')}</div>
      ${r.f.length?r.f.map(f=>`<span class="ksflag ${f[0]}">${E(f[1])}　<small>${E(f[2])}</small></span>`).join(''):'<span class="ksflag ok">🌿 いい調子です</span>'}
      <div style="font-size:12.5px;color:#5d6b43;margin:4px 0">今月：出勤${ms.days}日・勤務${hrs(ms.wm)}h・残業${hrs(ms.ot)}h・トレ/レッスン${ms.se.n}回・ありがとう${D.thanks.filter(t=>same(t.to,n)&&t.date.startsWith(mon)).length}回${lastW?`<br>💬「${E(lastW.w)}」<small>${jpDay(lastW.date)}</small>`:''}</div>
      ${g&&(g.items||[]).length?`<div style="font-size:12.5px">🎯 ${g.items.map(i=>`${i.done?'✅':'□'}${E(i.x)}`).join('　')} <button type="button" class="ksbtn w sm" data-cheer="${E(n)}">👑 応援コメント</button></div>`:'<div style="font-size:12px;color:#9a9a8a">🎯 今月の目標 まだ</div>'}
      <div class="ksbar"><button type="button" class="ksbtn g sm" data-thxto="${E(n)}">😊 ありがとうを送る</button><button type="button" class="ksbtn sm" data-one="${E(n)}">📝 1on1メモ</button></div>
      ${ones.length?`<details><summary style="font-size:12.5px;cursor:pointer">1on1メモ（${ones.length}）</summary><ul class="ksl">${ones.slice(0,8).map(x=>`<li><b>${E(x.date.slice(5))}</b><span>${E(x.text)}${x.next?`<br><small>次にやること：${E(x.next)}</small>`:''}</span></li>`).join('')}</ul></details>`:''}</div>`}});
-  cards.sort((a,b)=>(b.red-a.red)||(b.r.f.length-a.r.f.length));const nW=cards.filter(c=>c.r.f.length).length;
-  return `<div class="ksc" style="border-color:#f6c445;background:#fffdf2"><h3>👑 スタッフの元気レーダー</h3><div style="font-size:13px;line-height:1.6">⚠ 気にかけたい人：<b style="font-size:18px;color:#e8452c">${nW}人</b>／${cards.length}人<br>元気・やる気の平均、下がり方、休みなし、働きすぎ、休憩不足、ありがとうが届いていない、気になるひとこと を毎日チェックします。</div>
+  cards.sort((a,b)=>(b.red-a.red)||(b.r.f.filter(f=>!/まだ記録/.test(f[1])).length-a.r.f.filter(f=>!/まだ記録/.test(f[1])).length));const real=c=>c.r.f.filter(f=>!/まだ記録/.test(f[1])).length;const nW=cards.filter(c=>real(c)).length;
+  return `${vOwnerPlus()}<div class="ksc" style="border-color:#f6c445;background:#fffdf2"><h3>👑 スタッフの元気レーダー</h3><div style="font-size:13px;line-height:1.6">⚠ 気にかけたい人：<b style="font-size:18px;color:#e8452c">${nW}人</b>／${cards.length}人<br>元気・やる気の平均、下がり方、休みなし、働きすぎ、休憩不足、ありがとうが届いていない、気になるひとこと を毎日チェックします。</div>
    <div class="ksnote" style="margin:4px 0 0">この画面は運営代表責任者だけが見られます。⚠ が出たら、まず声をかけて話を聞く・ありがとうを伝える・シフトを見直す、がおすすめです。</div></div>
    <div class="ksrad">${cards.map(c=>c.h).join('')}</div>`}
 function oneForm(n){const o=ov(`<h3>📝 1on1メモ　${E(n)}さん</h3><div class="ksf"><label>日付<input id="ond" type="date" value="${today()}"></label><label>話したこと<textarea id="ont" rows="4" maxlength="600"></textarea></label><label>次にやること（なくてもOK）<input id="onn" maxlength="120"></label><button type="button" class="ksbtn" id="onok">保存する</button><div class="ksnote" style="margin:0">運営代表責任者だけが見られます（本人にも見えません）</div></div>`);
@@ -405,12 +461,168 @@ function oneForm(n){const o=ov(`<h3>📝 1on1メモ　${E(n)}さん</h3><div cla
 function cheerForm(n){const g=D.allGoals.find(x=>same(x.name,n));if(!g)return;const o=ov(`<h3>👑 ${E(n)}さんの目標に応援コメント</h3><div class="ksf"><label>コメント<input id="chx" maxlength="120" placeholder="例：いい目標！応援してるよ"></label><button type="button" class="ksbtn" id="chok">送る</button></div>`);
   o.querySelector('#chok').onclick=async()=>{const t=o.querySelector('#chx').value.trim();if(!t)return;try{await db().doc('sgoal/'+g.id).update({cheer:(g.cheer||[]).concat([{by:TNm(),text:t,t:Date.now()}])});o.remove();await load(1);say('👑 応援コメントを送りました');draw()}catch(e){alert('送れませんでした：'+(e.code||e.message||e))}}}
 
+// ===================== v205 モチベーションのしくみ 10こ（MITSUさん「全てを作って！」2026-11-24）=====================
+// ① gThanks：ゲスト→トレーナーのありがとう  ② 担当ゲストの成長ニュース（予約の来館回数・からだ美人の自己ベスト）
+// ③ 👑 今日のひとこと（声をかけたい3人＋文例）  ④ skills：スキルの木（他のスタッフか運営代表責任者が認定）
+// ⑤ squest：チームの月間クエスト  ⑥ sreward/sredeem：ごほうび交換  ⑦ sidea：提案ボックス
+// ⑧ シフトの希望休・交代募集（shifts.swapOpen）  ⑨ sprof：誕生日・入社日／担当の節目のお祝い  ⑩ scard：先月のふりかえりカード
+const SKL=[['kaatsu','加圧トレーニング'],['machine','マシントレーニング'],['yoga','ヨガのレッスン'],['meal','食事セラピーのレッスン'],['kapala','カパラバティのトレーニング'],['online','オンライン（Zoom）'],['taiken','体験・初回の案内'],['sekkyaku','接客・声かけ'],['eigyo','チラシ営業・入会'],['kenko','体調の気づき・安全']];
+const SKLV=['まだ','🌱 見習い','🌿 ひとりでできる','🌳 教えられる'];
+const QK={thanks:'スタッフ＋ゲストのありがとうの数',ses:'みんなのトレーニング・レッスンの数',custom:'手で数える（入会の人数など）'};
+const prevMon=()=>addMon(monOf(today()),-1);
+const gtOf=name=>D.gThanks.filter(t=>same(t.to,name));
+// ② 担当ゲストの成長（予約の来館の節目・からだ美人の体重の自己ベスト）
+const MILE=[5,10,20,30,50,100,150,200,300];
+function growthFor(name){const ev=[];const src=same(name,TNm())?D.bkMine:D.bk;const by={};
+  src.filter(b=>same(b.tr,name)&&b.st==='rai').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(b=>{const g=b.gname||'';by[g]=(by[g]||0)+1;if(MILE.includes(by[g]))ev.push({d:b.date,ic:'🏋',text:`${g}さん、あなたとの${by[g]}回目のトレーニング・レッスン！`})});
+  const mine=new Set(D.gs.filter(g=>same(g.coach,name)).map(g=>nz(g.name)));if(mine.size){const per={};D.body.forEach(r=>{const g=nz(r.gname);if(!mine.has(g)||!r.v||!(+r.v.kg))return;(per[g]=per[g]||[]).push(r)});
+   Object.entries(per).forEach(([g,rs])=>{rs.sort((a,b)=>(a.d||'').localeCompare(b.d||''));let mn=null;rs.forEach(r=>{const kg=+r.v.kg;if(mn!=null&&kg<=mn-0.1)ev.push({d:r.d,ic:'💗',text:`${rs[0].gname||g}さん、体重が自己ベスト ${kg}kg（あなたが担当）`});if(mn==null||kg<mn)mn=kg})})}
+  return ev.filter(e=>e.d>addD(today(),-30)).sort((a,b)=>b.d.localeCompare(a.d))}
+// ⑨ お祝い（今日）
+function celebs(){const td=today(),md=td.slice(5),out=[];D.prof.forEach(p=>{if(p.bd===md)out.push({to:p.name,ic:'🎂',text:`今日は${p.name}さんのお誕生日！`});if(p.join&&p.join.slice(5)===md&&p.join<td){const y=+td.slice(0,4)-+p.join.slice(0,4);if(y>=1)out.push({to:p.name,ic:'🎉',text:`今日で${p.name}さんの入社${y}周年！`})}});
+  const n=D.bkMine.filter(b=>same(b.tr,TNm())&&bkDone(b)).length;[100,300,500,1000,2000].forEach(m=>{const hit=D.bkMine.filter(b=>same(b.tr,TNm())&&bkDone(b)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[m-1];if(hit&&hit.date>addD(td,-7))out.push({to:TNm(),ic:'🏅',text:`${TNm()}さんの担当トレーニング・レッスンが${m}回に！（${jpDay(hit.date)}）`,self:1})});return out}
+// ⑥ ポイント
+function spent(){return D.redeem.filter(r=>r.uid===uid()&&r.st!=='no').reduce((a,r)=>a+(+r.cost||0),0)}
+// ⑤ クエストの進み
+function questCur(q){if(!q)return 0;const mon=q.id;if(q.kind==='thanks')return D.thanks.filter(t=>(t.date||'').startsWith(mon)).length+D.gThanks.filter(t=>(t.date||'').startsWith(mon)).length;if(q.kind==='ses')return D.bk.filter(b=>(b.date||'').startsWith(mon)&&bkDone(b)).length;return +q.cur||0}
+function questBox(){const mon=monOf(today()),q=D.quest.find(x=>x.id===mon);if(!q)return isOwn()?`<div class="ksc" style="border-color:#e8452c"><h3>⚔ 今月のチームクエスト</h3><div class="ksnote" style="margin:0">まだ決まっていません。</div><button type="button" class="ksbtn sm" data-x="qset">👑 クエストを決める</button></div>`:'';
+  const cur=questCur(q),tg=Math.max(1,+q.target||1),pc=Math.min(100,Math.round(cur/tg*100)),done=cur>=tg;
+  return `<div class="ksc" style="border-color:${done?'#f6c445':'#e8452c'};background:${done?'#fffbe0':'#fff'}"><h3>⚔ 今月のチームクエスト${done?'　🎉 クリア！':''}</h3>
+   <div style="display:flex;gap:10px;align-items:center"><canvas data-hero="${E(q.hero||'broccoli')}" style="width:64px;height:auto;aspect-ratio:27/22;image-rendering:pixelated"></canvas><div style="flex:1"><b style="font-size:16px">${E(q.title)}</b><br><small style="color:#6a5a75">${E(QK[q.kind]||'')}　${cur}／${tg}</small>
+   <div class="ksprog" style="height:16px;background:#ffe3dc" aria-label="ボスの残りHP"><i style="width:${100-pc}%;background:linear-gradient(90deg,#e8452c,#f39a1e)"></i></div><small>ボスの残りHP ${Math.max(0,tg-cur)}</small></div></div>
+   ${q.reward?`<div class="ksflag ok">🎁 クリアしたら：${E(q.reward)}</div>`:''}${isOwn()?`<div class="ksbar"><button type="button" class="ksbtn w sm" data-x="qset">✏ 変える</button>${q.kind==='custom'?`<button type="button" class="ksbtn sm" data-x="qplus">＋1</button>`:''}</div>`:''}</div>`}
+function questForm(){const mon=monOf(today()),q=D.quest.find(x=>x.id===mon)||{};const o=ov(`<h3>⚔ ${+mon.slice(5)}月のチームクエスト</h3><div class="ksf">
+  <label>クエストの名前<input id="qt" maxlength="60" value="${E(q.title||'')}" placeholder="例：ありがとう100回で ブロッコ将軍をたおせ！"></label>
+  <label>数えるもの<select id="qk">${Object.entries(QK).map(([k,l])=>`<option value="${k}" ${q.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <div class="row2"><label>目標の数<input id="qg" type="number" min="1" value="${E(q.target||100)}"></label><label>いまの数（手で数える時）<input id="qc" type="number" min="0" value="${E(q.cur||0)}"></label></div>
+  <label>ボス（十勇士）<select id="qh">${(typeof HEROES!=='undefined'?HEROES:[]).map(h=>`<option value="${h.key}" ${q.hero===h.key?'selected':''}>${E(h.name)}</option>`).join('')}</select></label>
+  <label>クリアのごほうび<input id="qr" maxlength="80" value="${E(q.reward||'')}" placeholder="例：みんなでランチ"></label><button type="button" class="ksbtn" id="qok">保存する</button></div>`);
+  o.querySelector('#qok').onclick=async()=>{const t=o.querySelector('#qt').value.trim();if(!t){alert('名前を入れてね');return}try{await db().doc('squest/'+mon).set({title:t,kind:o.querySelector('#qk').value,target:+o.querySelector('#qg').value||1,cur:+o.querySelector('#qc').value||0,hero:o.querySelector('#qh').value,reward:o.querySelector('#qr').value.trim(),by:TNm(),t:Date.now()});o.remove();await load(1);say('⚔ クエストを決めました');draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}}
+
+// ---------- 🌳 みんな（チーム）タブ ----------
+function vTeam(){const me0=TNm(),td=today(),mon=monOf(td),thF=X.thF;
+  const cel=celebs().filter(c=>!c.self);
+  const list=D.thanks.filter(t=>thF==='me'?same(t.to,me0):thF==='sent'?same(t.from,me0):true).sort((a,b)=>b.t-a.t).slice(0,40);
+  const got=D.thanks.filter(t=>same(t.to,me0)).length,gotM=D.thanks.filter(t=>same(t.to,me0)&&t.date.startsWith(mon)).length;
+  const award={};D.thanks.filter(t=>t.date.startsWith(mon)).forEach(t=>{award[t.to]=(award[t.to]||0)+1});D.gThanks.filter(t=>t.date.startsWith(mon)).forEach(t=>{award[t.to]=(award[t.to]||0)+1});
+  const top=Object.entries(award).filter(([n])=>!same(n,OWNER_NM)).sort((a,b)=>b[1]-a[1]);const topN=top.length?top.filter(x=>x[1]===top[0][1]).map(x=>x[0]):[];
+  const reqs=[];D.skills.forEach(s=>Object.entries(s.req||{}).forEach(([k,l])=>reqs.push({s,k,l})));
+  const ideas=D.ideas.slice().sort((a,b)=>b.t-a.t).slice(0,30);
+  const pts=expOf(me0,D.work,D.moti,D.goals).x-spent();const cat=(D.cat&&D.cat.items)||[];
+  return `${cel.map(c=>`<div class="ksc" style="border-color:#f6c445;background:#fffbe0"><h3>${c.ic} ${E(c.text)}</h3><button type="button" class="ksbtn g sm" data-thxto="${E(c.to)}" data-iwai="1">🎉 お祝いの寄せ書きを書く</button></div>`).join('')}
+  ${questBox()}
+  ${topN.length?`<div class="ksc"><h3>🏆 今月のありがとう賞（いまのところ）</h3><div>${topN.map(n=>`<b>${E(n)}</b>さん`).join('・')}　<small>${top[0][1]}回</small></div><div class="ksnote" style="margin:0">スタッフとゲストから、いちばん「ありがとう」が届いた人。月末に決まります。</div></div>`:''}
+  <div class="kstree"><h3 style="margin:0 0 4px;color:#2c5a14">🌳 ありがとうの木　<small style="font-size:12px;color:#5d6b43">もらった ${got}回（今月${gotM}回）</small></h3>
+   <div class="ksnote" style="margin:0 0 6px">スタッフ同士で「ありがとう」「ナイス！」を送りあおう。送ると+5EXP、もらうと+15EXP。スタッフみんなが見られます。</div>
+   <button type="button" class="ksbtn g" data-act="thx" style="width:100%">😊 ありがとうを送る</button>
+   <div class="ksbar">${[['all','みんな'],['me','わたしあて'],['sent','送った']].map(([k,l])=>`<button type="button" data-thf="${k}" class="${thF===k?'on':''}">${l}</button>`).join('')}</div>
+   <div class="ksth">${list.length?list.map(t=>{const k=TK[t.kind]||TK.thx,pk=Object.keys(t.pk||{});return `<div><b>${k[0]} ${E(t.from)}</b> → <b>${E(t.to)}</b>さん　<small>${k[1]}</small><br>${E(t.text||'')}<br><small>${jpDay(t.date)}</small>
+     <button type="button" class="pk" data-pk="${t.id}" aria-label="パチパチする ${pk.length}人">👏 パチパチ ${pk.length||''}</button>${(same(t.fromUid||'',uid())||isOwn())?` <button type="button" class="pk" data-tdel="${t.id}" aria-label="このありがとうを消す">消す</button>`:''}</div>`}).join(''):'<div>まだありません。最初の「ありがとう」を送ってみよう！</div>'}</div></div>
+  <div class="ksc" style="margin-top:10px"><h3>🌳 スキルの認定のお願い（${reqs.length}）</h3>${reqs.length?`<ul class="ksl">${reqs.map(r=>{const sk=SKL.find(x=>x[0]===r.k)||[r.k,r.k],selfR=r.s.id===uid();return `<li><span><b>${E(r.s.name)}</b>さん　${E(sk[1])} → <b>${SKLV[r.l.lv]||''}</b>${r.l.memo?`<br><small>${E(r.l.memo)}</small>`:''}</span>${selfR?'<small>まち</small>':`<button type="button" class="ksbtn g sm" data-skok="${r.s.id}|${r.k}">認定する</button>`}</li>`}).join('')}</ul>`:'<div class="ksnote" style="margin:0">いまはありません。「💖 げんき」のスキルの木から、自分で「認定してほしい」を出せます。認定できるのは<b>本人以外のスタッフ</b>か運営代表責任者です。</div>'}</div>
+  <div class="ksc"><h3>💡 提案ボックス</h3><div class="ksnote" style="margin:0 0 6px">「こうしたらもっと良くなる」を送ろう。運営代表責任者が採用すると、みんなにお知らせ＋30EXP。</div>
+   <div class="ksbar"><input id="idnew" maxlength="300" placeholder="例：受付に十勇士のポスターを貼りたい" style="flex:1;min-width:0;border-radius:10px" aria-label="提案"><button type="button" class="ksbtn sm" data-x="idadd">送る</button></div>
+   ${ideas.length?`<ul class="ksl">${ideas.map(i=>{const lk=Object.keys(i.likes||{});return `<li><b>${i.st==='yes'?'✅':i.st==='later'?'⏳':'💡'}</b><span>${E(i.text)}<br><small>${E(i.from)}　${jpDay(i.date)}${i.st==='yes'?'　<b style="color:#3f7d20">採用！</b>':i.st==='later'?'　あとで考える':''}${i.reply?`<br>👑 ${E(i.reply)}`:''}</small><br><button type="button" class="pk ksbtn w sm" data-like="${i.id}">👍 いいね ${lk.length||''}</button>${isOwn()?` <button type="button" class="ksbtn g sm" data-idst="${i.id}|yes">採用</button> <button type="button" class="ksbtn w sm" data-idst="${i.id}|later">あとで</button>`:''}</span></li>`}).join('')}</ul>`:''}</div>
+  <div class="ksc"><h3>🎁 ごほうび交換　<small style="font-size:13px;color:#6a5a75">わたしのポイント <b style="font-size:18px;color:#3c2350">${pts}</b></small></h3>
+   <div class="ksnote" style="margin:0 0 6px">スタッフEXPがそのままポイントです（交換してもレベルは下がりません）。交換は運営代表責任者の「OK」で決まります。</div>
+   ${cat.length?`<ul class="ksl">${cat.map((c,i)=>`<li><b>${E(c.ic||'🎁')}</b><span>${E(c.name)}<br><small>${c.cost} ポイント</small></span><button type="button" class="ksbtn sm" data-rd="${i}" ${pts<c.cost?'disabled':''}>交換する</button></li>`).join('')}</ul>`:'<div class="ksnote" style="margin:0">ごほうびはまだ準備中です。</div>'}
+   ${D.redeem.filter(r=>r.uid===uid()).length?`<div class="ksnote"><b>わたしの交換</b><br>${D.redeem.filter(r=>r.uid===uid()).sort((a,b)=>b.t-a.t).map(r=>`${E(r.item)}（${r.cost}）… ${r.st==='ok'?'✅ OK':r.st==='no'?'✕ 見送り':'⏳ まち'}`).join('<br>')}</div>`:''}</div>`}
+
+// ---------- 💖 げんき に足すもの ----------
+function vMotiPlus(){const me0=TNm(),pm=prevMon(),p=D.prof.find(x=>x.id===uid())||{};const sk=D.skills.find(x=>x.id===uid())||{};
+  const ms=monthSum(me0,pm,D.work),tk=D.thanks.filter(t=>same(t.to,me0)&&t.date.startsWith(pm)).length,gt=gtOf(me0).filter(t=>t.date.startsWith(pm)).length;
+  const gr=growthFor(me0).filter(e=>e.d.startsWith(pm)).length,gd=(D.goals.find(g=>g.mon===pm)||{items:[]}).items.filter(i=>i.done).length,card=D.cards.find(c=>c.id===`${pm}_${uid()}`);
+  return `<div class="ksc"><h3>🌳 わたしのスキルの木</h3><div class="ksnote" style="margin:0 0 6px">できるようになったら「認定してほしい」→ ほかのスタッフか運営代表責任者が認定します（1段ごとに+50EXP）。</div>
+   <ul class="ksl">${SKL.map(([k,l])=>{const lv=(sk.lv||{})[k]||0,rq=(sk.req||{})[k];return `<li><span><b style="min-width:0">${E(l)}</b><br><small>${SKLV[lv]}${(sk.by||{})[k]?`（${E(sk.by[k].by)}さんが認定）`:''}</small></span>${lv<3?(rq?`<small>⏳ ${SKLV[rq.lv]} まち</small>`:`<button type="button" class="ksbtn w sm" data-skreq="${k}" aria-label="${E(l)}の認定をお願いする">認定してほしい</button>`):'<small>🌳</small>'}</li>`}).join('')}</ul>
+   <div class="ksbar"><input id="crt" maxlength="60" placeholder="資格・研修（例：加圧トレーニング指導者 2026年）" style="flex:1;min-width:0;border-radius:10px" aria-label="資格・研修"><button type="button" class="ksbtn sm" data-x="crt">追加</button></div>
+   ${(sk.certs||[]).length?`<div style="font-size:13px">🎓 ${sk.certs.map((c,i)=>`${E(c.x)} <button type="button" class="ksbtn w sm" data-crtdel="${i}" aria-label="消す">✕</button>`).join('　')}</div>`:''}</div>
+  <div class="ksc" style="border-color:#f6c445"><h3>📝 ${+pm.slice(5)}月のふりかえりカード</h3>
+   <div class="ksnums"><div><b>${ms.days}日</b>出勤</div><div><b>${ms.se.n}回</b>トレーニング・レッスン</div><div><b>${tk+gt}回</b>もらったありがとう</div><div><b>${gt}回</b>うちゲストから</div><div><b>${gr}こ</b>担当ゲストの成長</div><div><b>${gd}こ</b>達成した目標</div></div>
+   ${card&&card.cm?`<div class="ksmsg" style="background:#f3ffe0;border-color:#8cc63f">👑 ${E(card.cm)}<br><small>— ${E(card.by||OWNER_NM)}</small></div>`:'<div class="ksnote" style="margin:0">運営代表責任者からのひとことは、届いたらここに出ます。</div>'}</div>
+  <div class="ksc"><h3>🎂 わたしの記念日</h3><div class="ksf"><div class="row2"><label>誕生日（月日）<input id="pbd" type="text" inputmode="numeric" maxlength="5" placeholder="例：04-15" value="${E(p.bd||'')}"></label><label>入社日<input id="pjn" type="date" value="${E(p.join||'')}"></label></div>
+   <button type="button" class="ksbtn w sm" data-x="prof">保存する</button><div class="ksnote" style="margin:0">その日になると、スタッフみんなの画面にお祝いが出て、寄せ書きが書けます（年は出しません）。</div></div></div>`}
+
+// ---------- ⏰ 打刻 の上に出すもの ----------
+function vClockTop(){const me0=TNm(),seen=+(lsGet('kq-gtseen')||0);const gt=gtOf(me0).sort((a,b)=>b.t-a.t),nw=gt.filter(t=>t.t>seen);
+  const gr=growthFor(me0).slice(0,5);const cel=celebs();const sw=D.shifts.filter(s=>s.swapFrom&&same(s.swapFrom,me0)&&!s.swapThx&&s.date>=addD(today(),-14));
+  const mine=celebs().filter(c=>c.self||same(c.to,me0));
+  return `${mine.map(c=>`<div class="ksc" style="border-color:#f6c445;background:#fffbe0;text-align:center"><div style="font-size:40px">${c.ic}</div><h3>${E(c.text)}</h3><div class="ksnote" style="margin:0">いつもありがとう！ 🥕🫑🧅🥬</div></div>`).join('')}
+  ${cel.filter(c=>!c.self&&!same(c.to,me0)).map(c=>`<div class="ksmsg" style="background:#fffbe0;border-color:#f6c445">${c.ic} ${E(c.text)} <button type="button" class="ksbtn g sm" data-thxto="${E(c.to)}" data-iwai="1">寄せ書きを書く</button></div>`).join('')}
+  ${sw.map(s=>`<div class="ksmsg" style="background:#eef8fc;border-color:#2f8fb0">🔁 <b>${E(s.name)}</b>さんが ${jpDay(s.date)} のシフトを代わってくれました。<button type="button" class="ksbtn g sm" data-swthx="${s.id}">😊 ありがとうを送る</button></div>`).join('')}
+  ${gt.length?`<div class="ksc" style="border-color:#e8452c"><h3>💌 ゲストから届いたありがとう${nw.length?`<span class="kschip" style="background:#e8452c">新着 ${nw.length}</span>`:''}</h3><ul class="ksl">${gt.slice(0,nw.length>3?nw.length:3).map(t=>`<li><b>${t.t>seen?'🆕':'💌'}</b><span>${E(t.text)}<br><small>${E(t.gname||'ゲスト')}さん　${jpDay(t.date)}</small></span></li>`).join('')}</ul>${gt.length>3?`<details><summary style="font-size:12.5px;cursor:pointer">もっと見る（${gt.length}）</summary><ul class="ksl">${gt.slice(3,40).map(t=>`<li><b>💌</b><span>${E(t.text)}<br><small>${E(t.gname||'')}さん　${jpDay(t.date)}</small></span></li>`).join('')}</ul></details>`:''}<div class="ksnote" style="margin:0">ゲストが「トレーナーにありがとう」から送ってくれた言葉です（1つ +20EXP）。</div></div>`:''}
+  ${gr.length?`<div class="ksc" style="border-color:#8cc63f"><h3>🌱 あなたのおかげで</h3><ul class="ksl">${gr.map(e=>`<li><b>${e.ic}</b><span>${E(e.text)}<br><small>${jpDay(e.d)}</small></span></li>`).join('')}</ul><div class="ksnote" style="margin:0">担当したゲストの節目と成長です（1つ +10EXP）。</div></div>`:''}`}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+// ---------- 👑 運営代表責任者に足すもの ----------
+function todayPicks(){const td=today(),cand=STAFF().map(n=>{const works=D.allWork.filter(w=>same(w.name,n)),motis=D.allMoti.filter(m=>same(m.name,n)),r=radar(n,works,motis);
+   const lastO=D.thanks.filter(t=>same(t.from,OWNER_NM)&&same(t.to,n)).sort((a,b)=>b.t-a.t)[0];const g7=gtOf(n).filter(t=>t.date>addD(td,-7));const gr=growthFor(n);const gd=D.allGoals.filter(g=>same(g.name,n)).reduce((a,g)=>a.concat((g.items||[]).filter(i=>i.done&&i.dt&&i.dt>addD(td,-14))),[]);
+   const ses=D.bk.filter(b=>same(b.tr,n)&&bkDone(b)&&b.date>addD(td,-7)).length;const red=r.f.some(f=>f[0]==='red');
+   let score=(red?5:0)+(r.f.length?2:0)+(!lastO||lastO.date<addD(td,-7)?2:0)+(g7.length?1:0)+(gr.length?1:0)+(gd.length?1:0);
+   const why=[],msg=[];if(red){why.push('⚠ '+r.f.filter(f=>f[0]==='red').map(f=>f[1]).join('・'));msg.push(`${n}さん、最近どう？ 無理してないかな。いつも本当にありがとう。少し話そう！`)}
+   if(g7.length){why.push(`💌 ゲストからありがとう ${g7.length}件`);msg.push(`${n}さん、ゲストの${g7[0].gname||''}さんから「${String(g7[0].text).slice(0,30)}」って届いてたよ。さすが！ありがとう！`)}
+   if(gr.length){why.push('🌱 '+gr[0].text);msg.push(`${n}さん、${gr[0].text.replace(/（あなたが担当）/,'')} あなたのおかげです。ありがとう！`)}
+   if(gd.length){why.push(`🎯 目標「${gd[0].x}」達成`);msg.push(`${n}さん、目標「${gd[0].x}」達成おめでとう！`)}
+   if(ses>=5){why.push(`🏋 この7日で ${ses}回 担当`);msg.push(`${n}さん、この1週間で${ses}回のトレーニング・レッスン、おつかれさま！助かってます。`)}
+   if(!lastO||lastO.date<addD(td,-7))why.push(lastO?`前回の👑ありがとう ${jpDay(lastO.date)}`:'👑からのありがとう まだ');
+   if(!msg.length)msg.push(`${n}さん、いつもありがとう！ ${n}さんがいてくれて、333GYMは本当に助かっています。`);
+   const seed=[...(td+n)].reduce((a,c)=>a+c.charCodeAt(0),0);return {n,score:score+(seed%7)/10,why,msg}}).sort((a,b)=>b.score-a.score).slice(0,3);
+  return `<div class="ksc" style="border-color:#e8452c;background:#fff8f5"><h3>👑 今日声をかけたい3人</h3><div class="ksnote" style="margin:0 0 6px">元気レーダー・ゲストからのありがとう・担当ゲストの成長・目標から、毎朝えらびます。文はそのまま送っても、直してもOK。</div>
+   ${cand.map((c,i)=>`<div style="border-top:2px dashed #f3c6b8;padding:8px 0"><b style="font-size:16px">${i+1}. ${E(c.n)}さん</b><br><small>${c.why.map(E).join('<br>')}</small><div class="ksmsg" style="background:#fff;margin:4px 0">${E(c.msg[0])}</div><button type="button" class="ksbtn g sm" data-pick="${E(c.n)}" data-msg="${E(c.msg[0])}">😊 このひとことを送る</button></div>`).join('')}</div>`}
+function vOwnerPlus(){const pm=prevMon(),cat=(D.cat&&D.cat.items)||[],rq=D.redeem.filter(r=>r.st==='req');
+  return `${todayPicks()}${questBox()}
+  <div class="ksc"><h3>🎁 ごほうび交換の受付（${rq.length}）</h3>${rq.length?`<ul class="ksl">${rq.map(r=>`<li><span><b>${E(r.name)}</b>さん　${E(r.item)}（${r.cost}）<br><small>${jpDay(dkey(r.t))}</small></span><button type="button" class="ksbtn g sm" data-rdst="${r.id}|ok">OK</button><button type="button" class="ksbtn w sm" data-rdst="${r.id}|no">見送り</button></li>`).join('')}</ul>`:'<div class="ksnote" style="margin:0">いまはありません</div>'}
+   <details style="margin-top:6px"><summary style="font-size:13px;font-weight:800;cursor:pointer;color:#5b2a75">ごほうびの品を決める（${cat.length}）</summary>
+   <ul class="ksl">${cat.map((c,i)=>`<li><b>${E(c.ic||'🎁')}</b><span>${E(c.name)}　<small>${c.cost}ポイント</small></span><button type="button" class="ksbtn w sm" data-catdel="${i}" aria-label="消す">✕</button></li>`).join('')}</ul>
+   <div class="ksf"><div class="row2"><label>品<input id="ctn" maxlength="40" placeholder="例：希望休を優先"></label><label>ポイント<input id="ctc" type="number" min="1" value="500"></label></div><label>絵文字<input id="cti" maxlength="4" value="🎁"></label><button type="button" class="ksbtn sm" data-x="catadd">追加</button>
+   <div class="ksnote" style="margin:0">例：🍱 ランチ券 800／🏖 希望休を優先 1000／📚 研修費の補助 3000／🎂 好きなおやつ 300</div></div></details></div>
+  <div class="ksc"><h3>📝 ${+pm.slice(5)}月のふりかえりカードにひとこと</h3><ul class="ksl">${STAFF().map(n=>{const works=D.allWork.filter(w=>same(w.name,n)),ms=monthSum(n,pm,works),u=(works[0]||D.allMoti.find(m=>same(m.name,n))||{}).uid,c=u&&D.cards.find(x=>x.id===`${pm}_${u}`);
+     return `<li><span><b>${E(n)}</b>　<small>出勤${ms.days}日・${ms.se.n}回・ありがとう${D.thanks.filter(t=>same(t.to,n)&&t.date.startsWith(pm)).length+gtOf(n).filter(t=>t.date.startsWith(pm)).length}</small>${c&&c.cm?`<br><small>👑 ${E(c.cm)}</small>`:''}</span>${u?`<button type="button" class="ksbtn sm" data-card="${E(n)}|${u}">${c&&c.cm?'直す':'ひとこと'}</button>`:'<small>記録なし</small>'}</li>`}).join('')}</ul></div>`}
+function cardForm(n,u){const pm=prevMon(),c=D.cards.find(x=>x.id===`${pm}_${u}`)||{};const works=D.allWork.filter(w=>same(w.name,n)),ms=monthSum(n,pm,works);
+  const o=ov(`<h3>📝 ${E(n)}さんへ　${+pm.slice(5)}月のひとこと</h3><p style="font-size:13px">出勤${ms.days}日・勤務${hrs(ms.wm)}h・トレーニング・レッスン${ms.se.n}回</p><div class="ksf"><label>ひとこと<textarea id="cdt" rows="4" maxlength="400">${E(c.cm||'')}</textarea></label><button type="button" class="ksbtn" id="cdok">届ける</button></div>`);
+  o.querySelector('#cdok').onclick=async()=>{const t=o.querySelector('#cdt').value.trim();if(!t)return;try{await db().doc(`scard/${pm}_${u}`).set({uid:u,name:n,mon:pm,cm:t,by:TNm(),sum:{days:ms.days,wm:Math.round(ms.wm),ses:ms.se.n},t:Date.now()});o.remove();await load(1);say('📝 ふりかえりカードにひとことを届けました');draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}}
+
+// ---------- 📅 シフトの交代 ----------
+function swapList(){const td=today(),me0=TNm(),op=D.shifts.filter(s=>s.swapOpen&&s.date>=td).sort((a,b)=>a.date.localeCompare(b.date));
+  return op.length?`<div class="ksc" style="border-color:#2f8fb0"><h3>🔁 交代してくれる人募集中（${op.length}）</h3><ul class="ksl">${op.map(s=>`<li><span><b>${jpDay(s.date)}</b> ${E(s.s)}〜${E(s.e)}　${E(s.name)}さん${s.swapMsg?`<br><small>${E(s.swapMsg)}</small>`:''}</span>${same(s.name,me0)?`<button type="button" class="ksbtn w sm" data-swcancel="${s.id}">取り消す</button>`:`<button type="button" class="ksbtn g sm" data-swtake="${s.id}">わたしが代わる</button>`}</li>`).join('')}</ul><div class="ksnote" style="margin:0">代わってくれた人には +30EXP。シフトは自動で入れかわります。</div></div>`:''}
+
+// ---------- 書きこみ（v205）----------
+async function act2(a,b,v){const me0=TNm(),td=today();const wrap=async f=>{try{await f();await load(1);draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}};
+  if(a==='qset')return questForm();
+  if(a==='qplus'){const q=D.quest.find(x=>x.id===monOf(td));if(q)return wrap(()=>db().doc('squest/'+q.id).update({cur:(+q.cur||0)+1}))}
+  if(a==='idadd'){const i=v.querySelector('#idnew'),x=i&&i.value.trim();if(!x)return;return wrap(async()=>{await db().collection('sidea').add({from:me0,fromUid:uid(),text:x,date:td,t:Date.now(),st:'new',likes:{}});say('💡 提案を送りました')})}
+  if(a==='catadd'){const n=v.querySelector('#ctn').value.trim(),c=+v.querySelector('#ctc').value||0;if(!n||!c){alert('品とポイントを入れてね');return}const items=((D.cat&&D.cat.items)||[]).concat([{name:n,cost:c,ic:v.querySelector('#cti').value.trim()||'🎁'}]);return wrap(()=>db().doc('sreward/catalog').set({items,t:Date.now()}))}
+  if(a==='crt'){const x=v.querySelector('#crt').value.trim();if(!x)return;const sk=D.skills.find(s=>s.id===uid())||{};return wrap(()=>db().doc('skills/'+uid()).set({name:me0,certs:(sk.certs||[]).concat([{x,date:td}]),req:sk.req||{},t:Date.now()},{merge:true}))}
+  if(a==='prof'){const bd=v.querySelector('#pbd').value.trim(),jn=v.querySelector('#pjn').value;if(bd&&!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(bd)){alert('誕生日は「04-15」のように 月-日 で入れてね');return}return wrap(async()=>{await db().doc('sprof/'+uid()).set({name:me0,bd,join:jn,t:Date.now()});say('🎂 記念日を保存しました')})}}
+function bind2(v){
+  v.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>act2(b.dataset.x,b,v));
+  v.querySelectorAll('[data-skreq]').forEach(b=>b.onclick=()=>{const k=b.dataset.skreq,sk=D.skills.find(s=>s.id===uid())||{},lv=((sk.lv||{})[k]||0)+1,l=(SKL.find(x=>x[0]===k)||[])[1];
+    const o=ov(`<h3>🌳 認定してほしい</h3><p>${E(l)} → <b>${SKLV[lv]}</b></p><div class="ksf"><label>できるようになったこと（なくてもOK）<input id="skm" maxlength="120" placeholder="例：初回の加圧を一人で案内できた"></label><button type="button" class="ksbtn" id="skok">お願いする</button></div>`);
+    o.querySelector('#skok').onclick=async()=>{const req=Object.assign({},sk.req||{});req[k]={lv,memo:o.querySelector('#skm').value.trim(),t:Date.now()};try{await db().doc('skills/'+uid()).set({name:TNm(),req,certs:sk.certs||[],t:Date.now()},{merge:true});o.remove();await load(1);say('🌳 認定のお願いを出しました');draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}}});
+  v.querySelectorAll('[data-skok]').forEach(b=>b.onclick=async()=>{const [id,k]=b.dataset.skok.split('|'),s=D.skills.find(x=>x.id===id);if(!s||id===uid())return;const r=(s.req||{})[k];if(!r)return;const lv=Object.assign({},s.lv||{}),by=Object.assign({},s.by||{}),req=Object.assign({},s.req||{});lv[k]=r.lv;by[k]={by:TNm(),t:Date.now()};delete req[k];
+    try{await db().doc('skills/'+id).update({lv,by,req});await load(1);say(`🌳 ${s.name}さんを認定しました`);draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}});
+  v.querySelectorAll('[data-crtdel]').forEach(b=>b.onclick=async()=>{const sk=D.skills.find(s=>s.id===uid());if(!sk)return;try{await db().doc('skills/'+uid()).update({certs:(sk.certs||[]).filter((_,i)=>i!==+b.dataset.crtdel)});await load(1);draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-like]').forEach(b=>b.onclick=async()=>{const i=D.ideas.find(x=>x.id===b.dataset.like);if(!i)return;const lk=Object.assign({},i.likes||{}),n=TNm();if(lk[n])delete lk[n];else lk[n]=1;try{await db().doc('sidea/'+i.id).update({likes:lk});i.likes=lk;draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-idst]').forEach(b=>b.onclick=async()=>{const [id,st]=b.dataset.idst.split('|');const reply=st==='yes'?prompt('採用のひとこと（なくてもOK）','いいね！やってみよう'):'';try{await db().doc('sidea/'+id).update({st,reply:reply||''});await load(1);say(st==='yes'?'✅ 採用しました':'⏳ あとで考える にしました');draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{const c=((D.cat&&D.cat.items)||[])[+b.dataset.rd];if(!c||!confirm(`「${c.name}」と ${c.cost}ポイントを交換しますか？`))return;try{await db().collection('sredeem').add({uid:uid(),name:TNm(),item:c.name,cost:c.cost,st:'req',t:Date.now()});await load(1);say('🎁 交換をお願いしました');draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-rdst]').forEach(b=>b.onclick=async()=>{const [id,st]=b.dataset.rdst.split('|');try{await db().doc('sredeem/'+id).update({st,by:TNm(),at:Date.now()});await load(1);draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-catdel]').forEach(b=>b.onclick=async()=>{const items=((D.cat&&D.cat.items)||[]).filter((_,i)=>i!==+b.dataset.catdel);try{await db().doc('sreward/catalog').set({items,t:Date.now()});await load(1);draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{const [n,u]=b.dataset.card.split('|');cardForm(n,u)});
+  v.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>thxForm(b.dataset.pick,b.dataset.msg));
+  v.querySelectorAll('[data-iwai]').forEach(b=>b.onclick=()=>thxForm(b.dataset.thxto,'おめでとうございます！',"iwai"));
+  v.querySelectorAll('[data-swthx]').forEach(b=>b.onclick=async()=>{const s=D.shifts.find(x=>x.id===b.dataset.swthx);if(!s)return;try{await db().doc('shifts/'+s.id).update({swapThx:true})}catch(e){}thxForm(s.name,`${jpDay(s.date)}のシフト、代わってくれて本当にありがとう！`,'help')});
+  v.querySelectorAll('[data-swtake]').forEach(b=>b.onclick=async()=>{const s=D.shifts.find(x=>x.id===b.dataset.swtake);if(!s||!confirm(`${jpDay(s.date)} ${s.s}〜${s.e}（${s.name}さん）を代わりますか？`))return;try{await db().doc('shifts/'+s.id).update({name:TNm(),swapOpen:false,swapFrom:s.name,swapBy:TNm(),swapAt:Date.now(),byUid:uid()});await load(1);say('🔁 シフトを代わりました　+30EXP');draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}});
+  v.querySelectorAll('[data-swopen]').forEach(b=>b.onclick=async()=>{const s=D.shifts.find(x=>x.id===b.dataset.swopen);if(!s)return;const msg=prompt('ひとこと（なくてもOK）','用事ができてしまいました。代わってくれる人いませんか？');if(msg===null)return;try{await db().doc('shifts/'+s.id).update({swapOpen:true,swapMsg:msg});await load(1);say('🔁 交代の募集を出しました');draw()}catch(e){alert(e.code||e.message)}});
+  v.querySelectorAll('[data-swcancel]').forEach(b=>b.onclick=async()=>{try{await db().doc('shifts/'+b.dataset.swcancel).update({swapOpen:false});await load(1);draw()}catch(e){alert(e.code||e.message)}});
+}
+
+// ---------- 🙋 ゲストの画面：トレーナーにありがとう（①）----------
+// ゲスト画面ではスタッフの勤怠・シフトは一切出さない（このカードだけ）
+
 // ---------- ページ ----------
 function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view');if(!v)return;
   if(!isTr()){v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="ks"><h2>👔 スタッフルーム</h2><div class="ksc">トレーナーのアカウントでログインすると使えます。</div></div>`;v.querySelector('#subback').onclick=back;return}
-  const own=isOwn(),T=[['clock','⏰ 打刻'],['sched','📅 スケジュール'],['att','📊 勤怠'],['moti','💖 げんき']].concat(own?[['owner','👑 元気レーダー']]:[]);
+  const own=isOwn(),T=[['clock','⏰ 打刻'],['sched','📅 スケジュール'],['att','📊 勤怠'],['moti','💖 げんき'],['team','🌳 みんな']].concat(own?[['owner','👑 元気レーダー']]:[]);
   if(X.sub==='owner'&&!own)X.sub='clock';
-  const body=!D.at?'<div class="ksc">読みこみ中…</div>':X.sub==='clock'?vClock():X.sub==='sched'?vSched():X.sub==='att'?vAtt():X.sub==='moti'?vMoti():vOwner();
+  const body=!D.at?'<div class="ksc">読みこみ中…</div>':X.sub==='clock'?vClock():X.sub==='sched'?vSched():X.sub==='att'?vAtt():X.sub==='moti'?vMoti():X.sub==='team'?vTeam():vOwner();
   v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="ks"><h2>👔 スタッフルーム</h2><div class="sub">出勤・退勤、スケジュール、勤怠、そして毎日のげんき。スタッフが気持ちよく働けるように。</div>
    <div class="kstabs" role="tablist">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${X.sub===k}" data-sub="${k}" class="${X.sub===k?'on':''}">${l}</button>`).join('')}</div>
    ${D.err?`<div class="ksmsg">一部を読みこめませんでした（${E(D.err)}）。Firestoreのルールを貼りかえると直ります。</div>`:''}${body}</div>`;
@@ -423,6 +635,7 @@ function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view'
     else if(a==='mood'){const w=myWork(today());const stt={g:0,y:0};const o=ov(`<h3 style="text-align:center">💖 いまの気分</h3>${faces('g','からだの元気',G_L,0)}${faces('y','こころのやる気',Y_L,0)}<div class="ksf"><label>ひとこと（なくてもOK）<input id="ksw" maxlength="200"></label><button type="button" class="ksbtn" id="mok">記録する</button></div>`);bindFaces(o,stt);
       o.querySelector('#mok').onclick=async()=>{if(!stt.g&&!stt.y){alert('顔をえらんでね');return}stt.w=o.querySelector('#ksw').value.trim();o.remove();await saveMoti(w&&w.out?'out':'in',stt);await load(1);say('💖 気分を記録しました　+5EXP');if(stt.g<=2||stt.y<=2||NEG.test(stt.w||''))care();draw()}}
     else if(a==='shadd')shiftForm();
+    else if(a==='tkadd')taskForm();else if(a==='tkcopy')taskCopy();else if(a==='allprint')allPrint();
     else if(a==='thx')thxForm();
     else if(a==='gadd'){const i=v.querySelector('#gnew'),x=i&&i.value.trim();if(!x)return;const g=D.goals.find(z=>z.mon===monOf(today()));try{await goalSave(((g&&g.items)||[]).concat([{x,done:false}]))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}});
   v.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{X.view=b.dataset.view;draw()});
@@ -442,6 +655,9 @@ function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view'
   v.querySelectorAll('[data-thxto]').forEach(b=>b.onclick=()=>thxForm(b.dataset.thxto));
   v.querySelectorAll('[data-one]').forEach(b=>b.onclick=()=>oneForm(b.dataset.one));
   v.querySelectorAll('[data-cheer]').forEach(b=>b.onclick=()=>cheerForm(b.dataset.cheer));
+  bind2(v);
+  v.querySelectorAll('[data-tkdel]').forEach(b=>b.onclick=async()=>{if(!confirm('この予定を消しますか？'))return;try{await db().doc('shifts/'+b.dataset.tkdel).delete();await load(1);draw()}catch(e){alert('消せませんでした：'+(e.code||e.message||e))}});
+  if(X.sub==='clock'){const gt=gtOf(TNm());if(gt.length)setTimeout(()=>lsSet('kq-gtseen',String(Math.max(...gt.map(t=>t.t)))),4000)}
 }
 function back(){tab='guild';render();window.scrollTo(0,0)}
 function open(sub){if(sub)X.sub=sub;tab='kqstaff';render();window.scrollTo(0,0)}
@@ -461,7 +677,7 @@ window.KQ_STAFF={open,
   clockOut:async(mood)=>{await ready();return clockOut(mood||null)},
   breakToggle:async()=>{await ready();return breakToggle()},
   mood:async(m)=>{await ready();const w=myWork(today());await saveMoti(w&&w.out?'out':'in',m);await load(1);return true},
-  today:async()=>{await ready();const k=today(),me0=TNm(),sh=shiftOf(me0,k),b=bkOf(me0,k);return `今日のシフトは${sh.length?sh.map(x=>x.kind==='off'?'休み':`${x.s}から${x.e}`).join('、'):'入っていません'}。担当のトレーニング・レッスンは${b.length}件${b.length?'：'+b.map(x=>`${x.time} ${x.gname||''}さん ${x.prog||''}`).join('、'):''}。`},
+  today:async()=>{await ready();const k=today(),me0=TNm(),sh=shiftOf(me0,k),b=bkOf(me0,k);return `今日のシフトは${sh.length?sh.map(x=>/off/.test(x.kind||'')?'休み':`${x.s}から${x.e}`).join('、'):'入っていません'}。担当のトレーニング・レッスンは${b.length}件${b.length?'：'+b.map(x=>`${x.time} ${x.gname||''}さん ${x.prog||''}`).join('、'):''}。`},
   thanks:async(to,text,kind)=>{await ready();await db().collection('thanks').add({from:TNm(),fromUid:uid(),to,kind:kind||'thx',text:String(text||'ありがとう'),date:today(),t:Date.now(),pk:{}});await load(1);return true}};
 
 // ---------- つなぐ ----------
@@ -475,4 +691,38 @@ setTimeout(()=>{if(isTr())load().then(()=>{const g=document.getElementById('ksgo
    if(n&&shown!==today()){try{localStorage.setItem('kq-radar',today())}catch(e){}say(`👑 気にかけたいスタッフが${n}人います（スタッフルーム → 元気レーダー）`)}}})},7000);
 try{if(/[?&]staff=1/.test(location.search))tab='kqstaff'}catch(e){}
 render();
+})();
+// ===== v205 ① ゲストの画面：💌 トレーナーにありがとう（ゲスト画面に出すのはこのカードだけ。スタッフの勤怠・シフトは出さない）=====
+(function(){
+if(typeof S==='undefined'||typeof render!=='function'||typeof ADMIN==='undefined'||ADMIN)return;
+const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P2=n=>String(n).padStart(2,'0');const today=()=>{const d=new Date(Date.now()+((S.dayShift||0)*864e5));return `${d.getFullYear()}-${P2(d.getMonth()+1)}-${P2(d.getDate())}`};
+const ok=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='member'&&window.firebase&&firebase.apps&&firebase.apps.length);
+const TRS=()=>(typeof TRAINERS!=='undefined'?TRAINERS:[]).filter(t=>t!==(typeof SITE_ADMIN!=='undefined'?SITE_ADMIN:''));
+const K='kq-gthx';const sent=()=>{try{return JSON.parse(localStorage.getItem(K)||'{}')}catch(e){return {}}};
+const KD={thx:'😊 ありがとう',fun:'😆 楽しかった',grow:'🌱 できるようになった',cheer:'💪 はげまされた'};
+function card(){if(tab!=='hero'||!ok())return;const m=me();if(!m||m.tr)return;const v=document.getElementById('view');if(!v||document.getElementById('kgthx'))return;
+  const n=(sent()[today()]||0);const d=document.createElement('div');d.id='kgthx';
+  d.style.cssText='background:#fff;border:3px solid #f39a1e;border-radius:16px;padding:10px 12px;margin:10px 0;box-shadow:0 3px 0 #c9781a';
+  d.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><span style="font-size:28px" aria-hidden="true">💌</span><div style="flex:1"><b style="font-size:16px;color:#7a4a08">トレーナーに「ありがとう」を送る</b><br><small style="color:#7a6a50">今日のトレーニング・レッスンのお礼やうれしかったことを、トレーナーに届けよう（根性＋3）</small></div></div>
+   ${n>=3?'<div style="font-size:13px;color:#3f7d20;margin-top:6px">✅ 今日はもう3回送りました。ありがとう！</div>':`<button type="button" id="kgthxgo" style="margin-top:8px;width:100%;border:none;background:#f39a1e;color:#fff;border-radius:12px;padding:10px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #b86a0a">💌 ありがとうを書く</button>`}`;
+  const at=document.getElementById('gsv');if(at&&at.parentNode===v)at.after(d);else v.appendChild(d);
+  const go=d.querySelector('#kgthxgo');if(go)go.onclick=form}
+function form(){const m=me(),coach=(m&&m.coach)||(window.KQ_COACH&&KQ_COACH[String(m.name||'').replace(/[\s　]/g,'')])||'';
+  const o=document.createElement('div');o.className='kqov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
+  o.innerHTML=`<div class="kqbox" style="text-align:left"><button type="button" class="x" aria-label="閉じる">✕</button><h3>💌 トレーナーにありがとう</h3>
+   <label style="display:grid;gap:3px;font-weight:800;font-size:13px;margin:8px 0">だれに？<select id="gtto" style="font:inherit;font-size:16px;padding:7px;border-radius:10px;border:2px solid #f3c98a">${TRS().map(t=>`<option ${t===coach?'selected':''}>${E(t)}</option>`).join('')}</select></label>
+   <div role="radiogroup" aria-label="気持ち" style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(KD).map(([k,l],i)=>`<button type="button" role="radio" aria-checked="${i===0}" data-gk="${k}" style="border:2px solid #f39a1e;background:${i===0?'#f39a1e':'#fff'};color:${i===0?'#fff':'#7a4a08'};border-radius:999px;padding:5px 10px;font:inherit;font-weight:800;font-size:13px;cursor:pointer">${l}</button>`).join('')}</div>
+   <label style="display:grid;gap:3px;font-weight:800;font-size:13px;margin:8px 0">メッセージ<textarea id="gttx" rows="3" maxlength="140" style="font:inherit;font-size:15px;padding:7px;border-radius:10px;border:2px solid #f3c98a" placeholder="例：今日のヨガ、肩がすごく軽くなりました！"></textarea></label>
+   <p style="font-size:12px;color:#7a6a50">送った言葉は、えらんだトレーナーと運営のスタッフが読みます。</p>
+   <div class="row"><button type="button" class="on" id="gtok">送る</button></div></div>`;
+  document.body.appendChild(o);o.querySelector('.x').onclick=()=>o.remove();let kind='thx';
+  o.querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{kind=b.dataset.gk;o.querySelectorAll('[data-gk]').forEach(x=>{const on=x===b;x.style.background=on?'#f39a1e':'#fff';x.style.color=on?'#fff':'#7a4a08';x.setAttribute('aria-checked',on)})});
+  o.querySelector('#gtok').onclick=async()=>{const text=o.querySelector('#gttx').value.trim(),to=o.querySelector('#gtto').value;if(!text){alert('ひとこと書いてね');return}
+    const b=o.querySelector('#gtok');b.disabled=true;try{await firebase.firestore().collection('gThanks').add({uid:AUTH.user.uid,gname:(me()&&me().name)||AUTH.name||'',to,kind,text,date:today(),t:Date.now()});
+      const s0=sent();s0[today()]=(s0[today()]||0)+1;try{localStorage.setItem(K,JSON.stringify({[today()]:s0[today()]}))}catch(e){}
+      try{const mm=me();if(typeof gain==='function')gain(mm,'grit',3,`💌 ${to}さんにありがとうを送った`)}catch(e){}
+      o.remove();try{toast(`💌 ${to}さんに届けました！`)}catch(e){}const c=document.getElementById('kgthx');if(c)c.remove();card()}
+    catch(e){alert('送れませんでした：'+(e.code||e.message||e));b.disabled=false}}}
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{card()}catch(e){console.warn(e)}return r};
 })();
