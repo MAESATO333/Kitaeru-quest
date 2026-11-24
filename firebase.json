@@ -30,6 +30,16 @@
         "source": "/taiken/",
         "destination": "/taiken",
         "type": 301
+      },
+      {
+        "source": "/talk",
+        "destination": "https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB",
+        "type": 302
+      },
+      {
+        "source": "/talk/",
+        "destination": "https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB",
+        "type": 302
       }
     ],
     "rewrites": [
