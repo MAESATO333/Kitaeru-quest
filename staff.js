@@ -618,7 +618,10 @@ function bind2(v){
 // ゲスト画面ではスタッフの勤怠・シフトは一切出さない（このカードだけ）
 
 // ---------- ページ ----------
-function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view');if(!v)return;
+function draw(){const y0=window.scrollY;try{draw0()}finally{if(tab==='kqstaff'&&Math.abs(window.scrollY-y0)>2)window.scrollTo(0,y0)}}
+// ボタンを押しても画面が勝手に動かないように：タブ切りかえは、タブの帯が見えていればそのまま、見えていなければ帯まで
+function toKs(force){const k=document.querySelector('.ks .kstabs')||document.querySelector('.ks');if(!k)return;const t=k.getBoundingClientRect().top;if(force||t<0||t>innerHeight-120)window.scrollTo(0,Math.max(0,t+window.scrollY-10))}
+function draw0(){if(tab!=='kqstaff')return;const v=document.getElementById('view');if(!v)return;
   if(!isTr()){v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="ks"><h2>👔 スタッフルーム</h2><div class="ksc">トレーナーのアカウントでログインすると使えます。</div></div>`;v.querySelector('#subback').onclick=back;return}
   const own=isOwn(),T=[['clock','⏰ 打刻'],['sched','📅 スケジュール'],['att','📊 勤怠'],['moti','💖 げんき'],['team','🌳 みんな']].concat(own?[['owner','👑 元気レーダー']]:[]);
   if(X.sub==='owner'&&!own)X.sub='clock';
@@ -627,7 +630,7 @@ function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view'
    <div class="kstabs" role="tablist">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${X.sub===k}" data-sub="${k}" class="${X.sub===k?'on':''}">${l}</button>`).join('')}</div>
    ${D.err?`<div class="ksmsg">一部を読みこめませんでした（${E(D.err)}）。Firestoreのルールを貼りかえると直ります。</div>`:''}${body}</div>`;
   v.querySelector('#subback').onclick=back;
-  v.querySelectorAll('[data-sub]').forEach(b=>b.onclick=async()=>{X.sub=b.dataset.sub;draw();window.scrollTo(0,0);if(isOwn()&&!D.own){await load(1);draw()}});
+  v.querySelectorAll('[data-sub]').forEach(b=>b.onclick=async()=>{X.sub=b.dataset.sub;draw();toKs();if(isOwn()&&!D.own){await load(1);draw()}});
   v.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{const a=b.dataset.act;
     if(a==='in'||a==='inon')moodSheet('in',m=>clockIn(a==='inon'?'online':'studio',m));
     else if(a==='out')moodSheet('out',m=>clockOut(m));
@@ -643,7 +646,7 @@ function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view'
   v.querySelectorAll('[data-mm]').forEach(b=>b.onclick=async()=>{X.mon=addMon(X.mon||monOf(today()),+b.dataset.mm);draw();await load(1);draw()});
   v.querySelectorAll('[data-who]').forEach(s=>s.onchange=()=>{X.who=s.value;draw()});
   v.querySelectorAll('[data-ow]').forEach(s=>s.onchange=()=>{X.ow=s.value;draw()});
-  v.querySelectorAll('[data-goday]').forEach(c=>c.onclick=()=>{X.date=c.dataset.goday;X.view='day';X.sub='sched';draw();window.scrollTo(0,0)});
+  v.querySelectorAll('[data-goday]').forEach(c=>c.onclick=()=>{X.date=c.dataset.goday;X.view='day';X.sub='sched';draw();toKs()});
   v.querySelectorAll('[data-shdel]').forEach(b=>b.onclick=async()=>{if(!confirm('このシフトを消しますか？'))return;try{await db().doc('shifts/'+b.dataset.shdel).delete();await load(1);say('シフトを消しました');draw()}catch(e){alert('消せませんでした：'+(e.code||e.message||e))}});
   v.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>fixForm(b.dataset.fix));
   v.querySelectorAll('[data-csv]').forEach(b=>b.onclick=()=>csv(b.dataset.csv==='all'));
@@ -660,7 +663,7 @@ function draw(){if(tab!=='kqstaff')return;const v=document.getElementById('view'
   if(X.sub==='clock'){const gt=gtOf(TNm());if(gt.length)setTimeout(()=>lsSet('kq-gtseen',String(Math.max(...gt.map(t=>t.t)))),4000)}
 }
 function back(){tab='guild';render();window.scrollTo(0,0)}
-function open(sub){if(sub)X.sub=sub;tab='kqstaff';render();window.scrollTo(0,0)}
+function open(sub){if(sub)X.sub=sub;tab='kqstaff';render();window.scrollTo(0,0);toKs(1)}
 // 管理タブの一番上に入口（出勤していなければ赤いお知らせ）
 function placeGo(){if(tab!=='guild'||!isTr())return;const v=document.getElementById('view');if(!v||document.getElementById('ksgo'))return;
   const w=D.at?myWork(today()):null,s=stOf(w);let warn=0;if(isOwn()&&D.at)warn=STAFF().filter(n=>radar(n,D.allWork.filter(x=>same(x.name,n)),D.allMoti.filter(m=>same(m.name,n))).f.some(f=>f[0]==='red')).length;
@@ -681,8 +684,8 @@ window.KQ_STAFF={open,
   thanks:async(to,text,kind)=>{await ready();await db().collection('thanks').add({from:TNm(),fromUid:uid(),to,kind:kind||'thx',text:String(text||'ありがとう'),date:today(),t:Date.now(),pk:{}});await load(1);return true}};
 
 // ---------- つなぐ ----------
-const _rs=render;render=function(){if(tab==='kqstaff'){tab='photo';try{_rs.apply(this,arguments)}catch(e){console.warn(e)}tab='kqstaff';
-   try{draw()}catch(e){console.warn(e)}if(isTr()&&!D.busy&&Date.now()-D.at>45000)load().then(()=>{if(tab==='kqstaff')draw()});return}
+const _rs=render;render=function(){if(tab==='kqstaff'){const y0=window.scrollY;tab='photo';try{_rs.apply(this,arguments)}catch(e){console.warn(e)}tab='kqstaff';
+   try{draw()}catch(e){console.warn(e)}if(Math.abs(window.scrollY-y0)>2)window.scrollTo(0,y0);if(isTr()&&!D.busy&&Date.now()-D.at>45000)load().then(()=>{if(tab==='kqstaff')draw()});return}
   const r=_rs.apply(this,arguments);try{placeGo()}catch(e){console.warn(e)}return r};
 setInterval(()=>{if(tab==='kqstaff'&&isTr()&&!document.hidden&&!window.kqBusy&&!document.querySelector('.kqov'))load(1).then(()=>{if(tab==='kqstaff'&&!document.querySelector('.kqov'))draw()})},90000);
 // 入口に「出勤中」などを出すため、ログイン後に1回読みこむ。運営代表責任者には⚠を1日1回お知らせ
