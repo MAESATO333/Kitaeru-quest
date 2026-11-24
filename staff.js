@@ -53,7 +53,7 @@ const OT_DAY=8*60;// 1日8時間をこえたら残業
 const LATE=5;// シフトの開始から5分すぎたら遅刻
 
 // ---------- データ ----------
-const D={at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
+const D={tasks:[],meets:[],at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
 const X={sub:'clock',view:'all',date:null,mon:null,who:null,ow:null,thF:'all'};
 async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<45000)return;D.busy=1;D.err='';
   const td=today(),mon=X.mon||monOf(td),from=[addD(td,-45),mon+'-01',addMon(monOf(td),-1)+'-01',X.date?addD(X.date,-7):td].sort()[0],to=[monDays(mon).slice(-1)[0],addD(td,40),X.date?addD(X.date,7):td].sort().slice(-1)[0];
@@ -82,6 +82,8 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
    isOwn()?safe(async()=>{D.allWork=await all(db().collection('work').where('date','>=',from).where('date','<=',to))},'みんなの勤怠'):null,
    isOwn()?safe(async()=>{D.allMoti=await all(db().collection('moti').where('date','>=',addD(td,-60)))},'みんなの気分'):null,
    isOwn()?safe(async()=>{D.allGoals=await all(db().collection('sgoal').where('mon','==',monOf(td)))},'みんなの目標'):null,
+   safe(async()=>{D.tasks=await all(db().collection('stask'))},'会議のタスク'),
+   safe(async()=>{D.meets=(await all(db().collection('smeet').where('t','>=',Date.now()-180*864e5))).sort((a,b)=>b.t-a.t)},'議事録'),
    isOwn()?safe(async()=>{D.one=await all(db().collection('s1on1'))},'1on1メモ'):null
   ]);
   D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0}
@@ -119,6 +121,7 @@ function expOf(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const sk=D.skills.find(z=>same(z.name,name));const sl=sk?Object.values(sk.lv||{}).reduce((a,n)=>a+(+n||0),0):0;x+=sl*50;det.push(['🌳 スキルの認定',sl,'×50']);
   const ia=D.ideas.filter(i=>same(i.from,name)&&i.st==='yes').length;x+=ia*30;det.push(['💡 提案が採用',ia,'×30']);
   const sw=D.shifts.filter(z=>same(z.swapBy||'',name)).length;x+=sw*30;det.push(['🔁 シフトを代わった',sw,'×30']);
+  try{tkExp(name,det).forEach(([l,n,m,v])=>{x+=v;det.push([l,n,m])})}catch(e){}
   return {x,det}}
 const lvOf=x=>Math.floor(Math.sqrt(x/30))+1;
 const lvNext=l=>Math.pow(l,2)*30;
@@ -205,6 +208,13 @@ const st=document.createElement('style');st.textContent=`
 .ksrad{display:grid;gap:8px}.ksrad>div{background:#fff;border:3px solid #e3d4ee;border-radius:14px;padding:10px}.ksrad>div.warn{border-color:#e8452c;background:#fff6f3}.ksrad h4{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 .ksflag{display:block;font-size:12.5px;border-radius:8px;padding:3px 8px;margin:3px 0;line-height:1.45}.ksflag.red{background:#ffe3dc;color:#a8321c}.ksflag.org{background:#fff0d6;color:#8a5208}.ksflag.gry{background:#efefe8;color:#5d5d50}.ksflag.blu{background:#e5f1ff;color:#24507a}.ksflag.ok{background:#e8f8d8;color:#2c5a14}
 .kssp{display:flex;align-items:flex-end;gap:2px;height:34px;margin:4px 0}.kssp i{flex:1;background:#c9b3db;border-radius:3px 3px 0 0;min-height:2px}.kssp i.lo{background:#e8452c}.kssp i.hi{background:#8cc63f}
+.tkco{border-color:#8cc63f;background:linear-gradient(135deg,#f3ffe0,#fffef6)}.tkco.nudge{border-color:#f39a1e;background:linear-gradient(135deg,#fff4dc,#fffef6)}.tkco-h{display:flex;gap:10px;align-items:center}.tkco-h canvas{width:56px;height:auto;aspect-ratio:27/22;image-rendering:pixelated;flex:0 0 56px}.tkco-h b{display:block;font-size:15px;color:#2c5a14}.tkco-h small{font-size:12px;color:#5d6a40}.tkco ul{margin:6px 0 2px;padding-left:18px;font-size:14px;line-height:1.6;color:#24331a}
+.tkai{display:flex;align-items:center;gap:10px;margin:0 0 10px;border:3px solid #2f8fb0;background:#eef8ff;border-radius:16px;padding:10px 12px;text-decoration:none;color:#1d4a63;box-shadow:0 3px 0 #2a6f8a}.tkai span{font-size:28px}.tkai b{flex:1;display:grid;font-size:16px;min-width:0}.tkai small{font-size:11.5px;font-weight:700;color:#4a6a7a;line-height:1.5}.tkai i{font-style:normal;font-size:24px}
+.tkc{border:2px solid #e3d4ee;border-radius:14px;padding:9px 10px;margin:0 0 8px;background:#fff}.tkc.late{border-color:#f3b3a3;background:#fff8f5}.tkc.done{opacity:.8;background:#f6fbef}.tkc-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}.tkc-h b{font-size:15px;color:#3c2350;min-width:0;overflow-wrap:anywhere}.tkc-m{font-size:12px;color:#6b5a78;margin:3px 0}.tkc-p{font-size:12.5px;font-weight:800;color:#3c2350;margin:3px 0}
+.tkst{list-style:none;margin:4px 0;padding:0;font-size:13px;line-height:1.6}.tkst li.ok{color:#5d8a3a;text-decoration:line-through}.tkwho{margin:10px 0 4px;font-size:14px;color:#5b2a75}.tkfd li{grid-template-columns:1fr}.tkfd .ksbtn{justify-self:start;margin-top:3px}
+.tkpc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 10px}.tkpc button{border:2px solid #8cc63f;background:#fff;border-radius:12px;padding:10px 2px;font:inherit;font-weight:900;font-size:14px;color:#2c5a14;cursor:pointer}.tkpc button.on{background:#3f7d20;color:#fff}
+.tkck{display:grid;gap:4px;font-size:14px}.tkck label{display:flex;gap:6px;align-items:center}.tkmt{border-top:1px dashed #e3d4ee;padding:6px 0}.tkmt summary{cursor:pointer;display:grid}.tkmt summary small{font-size:11.5px;color:#6b5a78}.tkmt h4{margin:8px 0 2px;font-size:13.5px;color:#5b2a75}.tkmt ol,.tkmt ul{margin:0;padding-left:20px;font-size:13px;line-height:1.6}
+.tkim{display:grid;gap:10px;margin:8px 0}.tkir{border:2px solid #e3d4ee;border-radius:14px;padding:8px}.tkon{font-weight:900;color:#5b2a75;display:flex;gap:6px;align-items:center;margin-bottom:4px}.tkir small{font-weight:600;color:#7a6a88}
 .ksmsg{background:#fff6f3;border:2px solid #f3b3a3;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.6;margin:8px 0}
 .ksnote{font-size:12px;color:#7a8460;line-height:1.6;margin:8px 2px}
 .ksall{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;border:2px solid #3c2350;background:#fff;border-radius:6px;overflow:hidden}
@@ -623,9 +633,9 @@ function draw(){const y0=window.scrollY;try{draw0()}finally{if(tab==='kqstaff'&&
 function toKs(force){const k=document.querySelector('.ks .kstabs')||document.querySelector('.ks');if(!k)return;const t=k.getBoundingClientRect().top;if(force||t<0||t>innerHeight-120)window.scrollTo(0,Math.max(0,t+window.scrollY-10))}
 function draw0(){if(tab!=='kqstaff')return;const v=document.getElementById('view');if(!v)return;
   if(!isTr()){v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="ks"><h2>👔 スタッフルーム</h2><div class="ksc">トレーナーのアカウントでログインすると使えます。</div></div>`;v.querySelector('#subback').onclick=back;return}
-  const own=isOwn(),T=[['clock','⏰ 打刻'],['sched','📅 スケジュール'],['att','📊 勤怠'],['moti','💖 げんき'],['team','🌳 みんな']].concat(own?[['owner','👑 元気レーダー']]:[]);
+  const own=isOwn(),T=[['clock','⏰ 打刻'],['sched','📅 スケジュール'],['att','📊 勤怠'],['moti','💖 げんき'],['team','🌳 みんな'],['task','📋 タスク']].concat(own?[['owner','👑 元気レーダー']]:[]);
   if(X.sub==='owner'&&!own)X.sub='clock';
-  const body=!D.at?'<div class="ksc">読みこみ中…</div>':X.sub==='clock'?vClock():X.sub==='sched'?vSched():X.sub==='att'?vAtt():X.sub==='moti'?vMoti():X.sub==='team'?vTeam():vOwner();
+  const body=!D.at?'<div class="ksc">読みこみ中…</div>':X.sub==='clock'?vClock():X.sub==='sched'?vSched():X.sub==='att'?vAtt():X.sub==='moti'?vMoti():X.sub==='team'?vTeam():X.sub==='task'?vTask():vOwner();
   v.innerHTML=`<button type="button" id="subback" class="subback">‹ もどる</button><div class="ks"><h2>👔 スタッフルーム</h2><div class="sub">出勤・退勤、スケジュール、勤怠、そして毎日のげんき。スタッフが気持ちよく働けるように。</div>
    <div class="kstabs" role="tablist">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${X.sub===k}" data-sub="${k}" class="${X.sub===k?'on':''}">${l}</button>`).join('')}</div>
    ${D.err?`<div class="ksmsg">一部を読みこめませんでした（${E(D.err)}）。Firestoreのルールを貼りかえると直ります。</div>`:''}${body}</div>`;
@@ -668,7 +678,7 @@ function open(sub){if(sub)X.sub=sub;tab='kqstaff';render();window.scrollTo(0,0);
 function placeGo(){if(tab!=='guild'||!isTr())return;const v=document.getElementById('view');if(!v||document.getElementById('ksgo'))return;
   const w=D.at?myWork(today()):null,s=stOf(w);let warn=0;if(isOwn()&&D.at)warn=STAFF().filter(n=>radar(n,D.allWork.filter(x=>same(x.name,n)),D.allMoti.filter(m=>same(m.name,n))).f.some(f=>f[0]==='red')).length;
   const b=document.createElement('button');b.type='button';b.id='ksgo';b.className='ksgo';
-  b.innerHTML=`👔<span><b>スタッフルーム${D.at?`<em style="background:${ST_L[s][1]}">${s==='none'?'まだ出勤していません':ST_L[s][0]}</em>`:''}${warn?`<em>👑⚠${warn}人</em>`:''}</b><small>⏰ 出勤・退勤　📅 日・週・月のスケジュール　📊 勤怠・CSV　💖 げんき・ありがとうの木</small></span><i>›</i>`;
+  b.innerHTML=`👔<span><b>スタッフルーム${D.at?`<em style="background:${ST_L[s][1]}">${s==='none'?'まだ出勤していません':ST_L[s][0]}</em>`:''}${warn?`<em>👑⚠${warn}人</em>`:''}${D.at&&tkMine().filter(tkOpen).length?`<em style="background:#3f7d20">📋タスク${tkMine().filter(tkOpen).length}</em>`:''}</b><small>⏰ 出勤・退勤　📅 日・週・月のスケジュール　📊 勤怠・CSV　💖 げんき・ありがとうの木</small></span><i>›</i>`;
   b.onclick=()=>open(s==='none'?'clock':null);const kd=document.getElementById('kdgo');if(kd)kd.after(b);else v.insertBefore(b,v.firstChild)}
 
 // ---------- v207 📰 Talkの女神「ネタトーク」→ 日報：ゲストに話したネタ ----------
@@ -710,6 +720,144 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="netaa
 (function(){let q=null;try{const p=new URLSearchParams(location.search);if(p.get('neta')){q={title:p.get('neta').slice(0,60),cat:p.get('nc')||'',from:p.get('from')||'talk'};sessionStorage.setItem('kq-neta-in',JSON.stringify(q));p.delete('neta');p.delete('nc');p.delete('from');const s=p.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash)}else q=JSON.parse(sessionStorage.getItem('kq-neta-in')||'null')}catch(e){}
   if(!q)return;let n=0;const tick=async()=>{if(!isTr()){if(++n<180)setTimeout(tick,1000);return}
     try{sessionStorage.removeItem('kq-neta-in')}catch(e){}try{await load(1)}catch(e){}open('clock');setTimeout(()=>netaForm(q),300)};setTimeout(tick,800)})();
+// ---------- v209 📋 会議のタスク：Talkの女神「会議トーク」の AI議事録 → タスク化 → お野菜十勇士が毎日サポート ----------
+// Talkの女神で「キタエルでタスク化」を押すと /admin?mtask=（議事録とタスクのJSON） が開く → ここで担当・期限を確かめて保存
+// Firestore（トレーナーみんなが読み書き）：
+//   smeet/{id} {title,date,minutes[],dec[],open[],next[],src,by,byUid,t}  議事録
+//   stask/{id} {mid,mtitle,x,who,due,min,steps:[{x,done}],pct,st:'open'|'done',log:[{t,date,by,pct,note}],cheer:{名前:t},doneT,by,byUid,t}
+// 声かけ（AIは使わない）：シフトから予約と予定をひいた「空き時間」を出し、今日まだ進めていなければ十勇士が声をかける
+const TALK_APP='https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB';
+const TK_HERO=['carrot','piman','onion','cabbage','daikon','tomato','pumpkin','broccoli','shoga','imo'];
+const TK_SAY={carrot:'いくぞ！小さな一歩でいいんだ！',piman:'あきらめない心、ちゃんと見てるよ。',onion:'ちょっとずつが、いちばんの近道だよ。',cabbage:'むりしないでね。少しでも進めば花マルだよ。',daikon:'まっすぐ、ひとつだけ。ねらいを決めよう！',tomato:'にっこり始めよう！5分でもOK！',pumpkin:'コツコツが、ゆたかな実りになるよ。',broccoli:'みんなで勝とう！あなたの一歩がチームの力！',shoga:'朝のうちに少しやると、1日がらくになるよ。',imo:'土の中でも根は育つ。見えない努力も大事！'};
+const tkOpen=t=>t.st!=='done';
+const tkMine=()=>(D.tasks||[]).filter(t=>same(t.who,TNm()));
+const tkHero=()=>{const k=today();const n=k.split('-').reduce((a,b)=>a*31+(+b),0);return TK_HERO[n%TK_HERO.length]};
+const tkLeft=t=>t.due?Math.round((dObj(t.due)-dObj(today()))/864e5):99;
+const tkToday=t=>(t.log||[]).some(l=>l.date===today()&&same(l.by,t.who));
+const tkDue=t=>{if(!t.due)return '<span class="kschip" style="background:#8a8f7a">期限なし</span>';const L=tkLeft(t),d=dObj(t.due),s=`${d.getMonth()+1}/${d.getDate()}`;
+  if(t.st==='done')return `<span class="kschip" style="background:#3f7d20">${s}まで</span>`;
+  return L<0?`<span class="kschip" style="background:#e8452c">${s}　期限すぎ</span>`:L===0?`<span class="kschip" style="background:#e8452c">今日まで</span>`:L<=2?`<span class="kschip" style="background:#f39a1e">${s}まで（あと${L}日）</span>`:`<span class="kschip" style="background:#2f6fb0">${s}まで（あと${L}日）</span>`};
+const tkNext=t=>{const s=(t.steps||[]).find(x=>!x.done);return s?s.x:t.x};
+const mm=m=>`${Math.floor(m/60)}:${P2(m%60)}`;
+const nowMin=()=>{const d=new Date(now());return d.getHours()*60+d.getMinutes()};
+// 今日の空き時間（シフト − トレーニング予約 − 予定）。20分以上のすき間だけ
+function freeSlots(name,k){const sh=shiftOf(name,k).filter(s=>!/off/.test(s.kind||'')&&s.s&&s.e);if(!sh.length)return [];
+  const busy=bkOf(name,k).filter(b=>b.st!=='fu'&&b.time).map(b=>[toMin(b.time),toMin(b.time)+(+b.min||60)]).concat(taskOf(name,k).filter(t=>t.s&&t.e).map(t=>[toMin(t.s),toMin(t.e)])).sort((a,b)=>a[0]-b[0]);
+  const out=[];sh.forEach(s=>{let cur=toMin(s.s);const end=toMin(s.e);busy.filter(b=>b[1]>cur&&b[0]<end).forEach(b=>{if(b[0]-cur>=20)out.push({s:cur,e:Math.min(b[0],end)});cur=Math.max(cur,b[1])});if(end-cur>=20)out.push({s:cur,e:end})});return out}
+// EXP：進めた日 ×10（1つのタスクで1日1回）、完了 ×50、期限内に完了 +20、応援を送った ×3（1日3回まで）
+function tkExp(name){const L=(D.tasks||[]).filter(t=>same(t.who,name));let pd=0,dn=0,ot=0;
+  L.forEach(t=>{const ds=new Set((t.log||[]).filter(l=>same(l.by,name)&&(+l.pct||0)>0).map(l=>l.date));pd+=ds.size;if(t.st==='done'){dn++;if(!t.due||(t.doneD||'')<=t.due)ot++}});
+  const cb={};(D.tasks||[]).forEach(t=>Object.entries(t.cheer||{}).forEach(([n,v])=>{if(same(n,name)){const d=dkey(+v||0);cb[d]=(cb[d]||0)+1}}));const ch=Object.values(cb).reduce((a,n)=>a+Math.min(3,n),0);
+  return [['📋 タスクを進めた日',pd,'×10',pd*10],['🏁 タスク完了',dn,'×50',dn*50],['⏱ 期限内に完了',ot,'×20',ot*20],['👏 タスクの応援を送った',ch,'×3（1日3回まで）',ch*3]]}
+// 十勇士の声かけ
+function tkCoach(name){const open=(D.tasks||[]).filter(t=>same(t.who,name)&&tkOpen(t)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));if(!open.length)return null;
+  const t=open[0],k=today(),nm=nowMin(),sl=freeSlots(name,k),past=sl.filter(s=>s.e<=nm),next=sl.find(s=>s.e>nm),L=tkLeft(t),step=tkNext(t),min=+t.min||20,lines=[];let mood='go';
+  const cheers=Object.keys(t.cheer||{}).length;
+  if(tkToday(t)){mood='ok';lines.push(`今日も「${t.x}」を進めたね！えらい！いま${+t.pct||0}％。`);if(open.length>1)lines.push(`ほかにも${open.length-1}つあるよ。次は「${open[1].x}」も見てみよう。`)}
+  else{if(L<0)lines.push(`「${t.x}」の期限が${-L}日すぎているよ。ひとりで抱えなくて大丈夫。少しだけ進めるか、${OWNER_NM}さんに期限を相談しよう。`);
+    else if(L===0)lines.push(`「${t.x}」は今日までだよ！ラストスパート！`);
+    else lines.push(`「${t.x}」は${L<=2?'もうすぐ':'あと'+L+'日で'}期限。いま${+t.pct||0}％だよ。`);
+    if(!sl.length&&!shiftOf(name,k).some(s=>!/off/.test(s.kind||'')))lines.push(L<=1?'今日はシフトがないけど、期限が近いから、5分だけ見ておくと安心だよ。':'今日はお休みかな。しっかり休んで、次の出勤で進めよう！');
+    else{if(past.length){mood='nudge';lines.push(`今日は ${past.map(s=>mm(s.s)+'〜'+mm(s.e)).slice(-2).join('、')} に空き時間があったね。まだ進めた記録がないよ。`)}
+      if(next){const s0=Math.max(next.s,nm);lines.push(`👉 次の空き ${mm(s0)}〜${mm(next.e)} に「${step}」を${Math.min(min,next.e-s0)}分だけやってみよう！`)}
+      else if(!past.length)lines.push(`今日は予約がつまっているね。すき間の5分で「${step}」を少しだけ！`);
+      else lines.push('今日の空き時間はもう終わり。明日のシフトで進めよう！');}}
+  if(cheers)lines.push(`👏 ${Object.keys(t.cheer).slice(0,3).join('・')}さん${cheers>3?'ほか':''}が応援しているよ。`);
+  return {t,hero:tkHero(),mood,lines,n:open.length}}
+function tkCoachHTML(compact){const c=tkCoach(TNm());if(!c)return '';const h=c.hero;
+  return `<div class="ksc tkco ${c.mood}"><div class="tkco-h"><canvas data-hero="${h}"></canvas><div><b>${E(heroName(h))}より</b><small>${E(TK_SAY[h]||'')}</small></div></div>
+   <ul>${c.lines.map(l=>`<li>${E(l)}</li>`).join('')}</ul>
+   <div class="ksbar"><button type="button" class="ksbtn g sm" data-tkp="${c.t.id}">📈 進めた！を記録</button>${compact?`<button type="button" class="ksbtn w sm" data-sub="task">📋 タスクを見る（${c.n}）</button>`:''}</div></div>`}
+// 1つのタスクのカード
+function tkCard(t,mine){const pct=+t.pct||0,st=t.steps||[],ch=Object.keys(t.cheer||{}),can=mine||isOwn()||t.byUid===uid();
+  return `<div class="tkc ${t.st==='done'?'done':tkLeft(t)<0?'late':''}"><div class="tkc-h"><b>${E(t.x)}</b>${tkDue(t)}</div>
+   <div class="tkc-m">${mine?'':`🙋 ${E(t.who||'未定')}さん　`}${t.mtitle?`📝 ${E(t.mtitle)}`:''}${t.min?`　⏱ 目安${+t.min}分`:''}</div>
+   <div class="ksprog"><i style="width:${pct}%"></i></div><div class="tkc-p">${t.st==='done'?'🏁 完了！':pct+'％'}${ch.length?`　👏 ${ch.length}`:''}${tkToday(t)&&t.st!=='done'?'　🔥今日進めた':''}</div>
+   ${st.length?`<ul class="tkst">${st.map((s,i)=>`<li class="${s.done?'ok':''}">${s.done?'✅':'⬜'} ${E(s.x)}</li>`).join('')}</ul>`:''}
+   <div class="ksbar">${mine&&t.st!=='done'?`<button type="button" class="ksbtn g sm" data-tkp="${t.id}">📈 進めた！</button>`:''}${!mine?`<button type="button" class="ksbtn w sm" data-tkc="${t.id}">${ch.some(n=>same(n,TNm()))?'👏 応援ずみ':'👏 応援する'}</button>`:''}${can?`<button type="button" class="ksbtn w sm" data-tke="${t.id}">✎ なおす</button>`:''}</div></div>`}
+function tkFeed(){const ev=[];(D.tasks||[]).forEach(t=>(t.log||[]).forEach(l=>{if(now()-l.t<7*864e5)ev.push({t,l})}));ev.sort((a,b)=>b.l.t-a.l.t);
+  return ev.slice(0,12).map(({t,l})=>`<li><b>${+l.pct>=100?'🏁':'🔥'} ${E(l.by)}さんが「${E(t.x)}」を${+l.pct>=100?'完了しました！':l.pct+'％まで進めました'}</b><small>${jpDay(l.date)} ${hm(l.t)}${l.note?`　💬 ${E(l.note)}`:''}</small>${!same(l.by,TNm())?`<button type="button" class="ksbtn w sm" data-tkc="${t.id}">${Object.keys(t.cheer||{}).some(n=>same(n,TNm()))?'👏 応援ずみ':'👏 応援する'}</button>`:''}</li>`).join('')}
+function vTask(){const me0=TNm(),T=D.tasks||[],mine=T.filter(t=>same(t.who,me0)&&tkOpen(t)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+  const others=STAFF().filter(n=>!same(n,me0)).map(n=>[n,T.filter(t=>same(t.who,n)&&tkOpen(t)).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'))]).filter(x=>x[1].length);
+  const unas=T.filter(t=>tkOpen(t)&&!STAFF().some(n=>same(n,t.who)));
+  const done=T.filter(t=>t.st==='done'&&now()-(+t.doneT||0)<30*864e5).sort((a,b)=>b.doneT-a.doneT);const fd=tkFeed();
+  return `${tkCoachHTML(0)}
+   <a class="tkai" href="${TALK_APP}" target="_blank" rel="noopener"><span>📝</span><b>AI議事録＋タスクサポート<small>Talkの女神の「会議トーク」で会議を録音（または文字起こしを貼る）→ 分析 →「キタエルでタスク化」</small></b><i>›</i></a>
+   <div class="ksc"><h3>📋 わたしのタスク（${mine.length}）</h3>${mine.length?mine.map(t=>tkCard(t,1)).join(''):'<div class="ksnote" style="margin:0">いまはありません。会議で決まったら、ここに入ります。</div>'}
+    <button type="button" class="ksbtn w sm" data-act="tkadd2">＋ タスクを手で入れる</button></div>
+   ${fd?`<div class="ksc"><h3>🔥 みんなのがんばり（7日）</h3><ul class="ntl tkfd">${fd}</ul></div>`:''}
+   <div class="ksc"><h3>👥 みんなのタスク</h3>${others.length||unas.length?others.map(([n,L])=>`<h4 class="tkwho">${E(n)}さん（${L.length}）</h4>${L.map(t=>tkCard(t,0)).join('')}`).join('')+(unas.length?`<h4 class="tkwho">担当が決まっていない（${unas.length}）</h4>${unas.map(t=>tkCard(t,0)).join('')}`:''):'<div class="ksnote" style="margin:0">ほかの人のタスクはまだありません。</div>'}</div>
+   ${done.length?`<details class="ksc"><summary><b>🏁 完了したタスク（30日・${done.length}）</b></summary>${done.map(t=>tkCard(t,same(t.who,me0))).join('')}</details>`:''}
+   <div class="ksc"><h3>📝 議事録</h3>${(D.meets||[]).length?D.meets.slice(0,12).map(m=>{const L=T.filter(t=>t.mid===m.id);return `<details class="tkmt"><summary><b>${E(m.title||'会議')}</b><small>${m.date?jpDay(m.date):''}　タスク${L.length}（完了${L.filter(t=>t.st==='done').length}）</small></summary>
+     ${(m.minutes||[]).length?`<h4>話し合ったこと</h4><ol>${m.minutes.map(x=>`<li>${E(x)}</li>`).join('')}</ol>`:''}${(m.dec||[]).length?`<h4>✅ 決まったこと</h4><ul>${m.dec.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:''}${(m.open||[]).length?`<h4>⏳ 持ち越し</h4><ul>${m.open.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:''}
+     ${L.length?`<h4>🏃 だれが・いつまでに・何を</h4><ul>${L.map(t=>`<li>${E(t.who||'未定')}：${E(t.x)}　${t.st==='done'?'🏁完了':(+t.pct||0)+'％'}　${tkDue(t)}</li>`).join('')}</ul>`:''}${(m.next||[]).length?`<h4>次回の議題</h4><ul>${m.next.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:''}
+     ${isOwn()||m.byUid===uid()?`<button type="button" class="ksbtn w sm" data-mtdel="${m.id}">🗑 この議事録を消す</button>`:''}</details>`}).join(''):'<div class="ksnote" style="margin:0">まだありません。</div>'}</div>
+   <div class="ksnote">📈 進めたら：その日の分 +10EXP（1つのタスクで1日1回）／🏁 完了 +50EXP／⏱ 期限内に完了 +20EXP／👏 応援を送る +3EXP（1日3回まで）。<br>🥕 お野菜十勇士は、シフトから予約と予定をひいた「空き時間」を見て、今日まだ進めていなければ声をかけます（AIは使いません）。</div>`}
+// 進めた！
+function tkProg(id){const t=(D.tasks||[]).find(x=>x.id===id);if(!t)return;const stt={pct:+t.pct||0,steps:(t.steps||[]).map(s=>Object.assign({},s))};
+  const o=ov(`<h3>📈 進めた！</h3><p style="margin:0 0 6px"><b>${E(t.x)}</b></p>
+   ${stt.steps.length?`<div class="tkck">${stt.steps.map((s,i)=>`<label><input type="checkbox" data-si="${i}" ${s.done?'checked':''}> ${E(s.x)}</label>`).join('')}</div>`:''}
+   <div style="font-weight:900;font-size:13px;color:#3c2350;margin-top:6px">どこまで進んだ？</div><div class="tkpc" role="radiogroup" aria-label="進み具合">${[25,50,75,100].map(v=>`<button type="button" role="radio" data-pv="${v}" aria-checked="${stt.pct===v}" class="${stt.pct===v?'on':''}">${v===100?'🏁 完了':v+'％'}</button>`).join('')}</div>
+   <div class="ksf"><label>ひとこと（なくてもOK・みんなに見えます）<input id="tkn" maxlength="80" placeholder="例：チラシの文案を2つ作った"></label><button type="button" class="ksbtn g" id="tkok">記録する</button></div>`);
+  const setP=v=>{stt.pct=v;o.querySelectorAll('[data-pv]').forEach(b=>{const on=+b.dataset.pv===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})};
+  o.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>setP(+b.dataset.pv));
+  o.querySelectorAll('[data-si]').forEach(c=>c.onchange=()=>{stt.steps[+c.dataset.si].done=c.checked;const n=stt.steps.length,d=stt.steps.filter(s=>s.done).length;setP(d===n?100:Math.max(stt.pct,[25,50,75].reduce((a,v)=>d/n*100>=v?v:a,0)||25))});
+  o.querySelector('#tkok').onclick=async()=>{if(!stt.pct){alert('どこまで進んだか、えらんでね');return}const b=o.querySelector('#tkok');b.disabled=true;const first=!tkToday(t),fin=stt.pct>=100;
+    const log=(t.log||[]).concat([{t:now(),date:today(),by:TNm(),pct:stt.pct,note:o.querySelector('#tkn').value.trim()}]).slice(-60);
+    const up={pct:stt.pct,steps:stt.steps,log,st:fin?'done':'open'};if(fin){up.doneT=now();up.doneD=today()}
+    try{await db().doc('stask/'+t.id).update(up);Object.assign(t,up);o.remove();
+      say(fin?`🏁 完了！おつかれさま！ +50EXP${!t.due||today()<=t.due?'＋期限内 +20EXP':''}${first?'＋10EXP':''}`:first?'📈 記録しました +10EXP　みんなのがんばりに出ました':'📈 記録しました（今日の分のEXPはもらっています）');
+      if(fin)tkCheer();draw()}catch(e){b.disabled=false;alert('記録できませんでした：'+(e.code||e.message||e)+(e.code==='permission-denied'?'\nFirestoreのルールに stask を足してください。':''))}}}
+function tkCheer(){const h=TK_HERO[Math.floor(Math.random()*TK_HERO.length)];const o=ov(`<div style="text-align:center"><canvas data-hero="${h}" style="width:110px;height:auto;aspect-ratio:27/22;image-rendering:pixelated"></canvas><h3>🎉 タスク完了！</h3><p>${E(heroName(h))}「やったね！チームが1歩前に進んだよ。みんなにも伝わっているよ！」</p><button type="button" class="ksbtn" data-x2>ありがとう！</button></div>`);o.querySelector('[data-x2]').onclick=()=>o.remove()}
+async function tkCheerTo(id){const t=(D.tasks||[]).find(x=>x.id===id);if(!t||same(t.who,TNm()))return;const c=Object.assign({},t.cheer||{}),n=TNm();if(c[n]){say('もう応援しています');return}c[n]=now();
+  try{await db().doc('stask/'+id).update({cheer:c});t.cheer=c;say(`👏 ${t.who}さんを応援しました +3EXP`);draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}}
+// タスクを入れる・なおす
+function tkForm(id){const t=id?(D.tasks||[]).find(x=>x.id===id):null;const st=STAFF();const who0=t?t.who:TNm();
+  const o=ov(`<h3>${t?'✎ タスクをなおす':'＋ タスクを入れる'}</h3><div class="ksf"><label>やること<input id="tfx" maxlength="80" value="${E(t?t.x:'')}" placeholder="例：来月のキャンペーンのチラシ案を作る"></label>
+   <div class="row2"><label>担当<select id="tfw">${st.map(n=>`<option ${same(n,who0)?'selected':''}>${E(n)}</option>`).join('')}<option value="" ${who0&&st.some(n=>same(n,who0))?'':'selected'}>未定</option></select></label><label>期限<input id="tfd" type="date" value="${E(t?t.due||'':addD(today(),7))}"></label></div>
+   <label>1回にかかる目安（分）<input id="tfm" type="number" min="5" max="240" step="5" value="${E(t?t.min||20:20)}"></label>
+   <label>小さな手順（1行に1つ・なくてもOK）<textarea id="tfs" rows="3" maxlength="400">${E(t?(t.steps||[]).map(s=>s.x).join('\n'):'')}</textarea></label>
+   <button type="button" class="ksbtn" id="tfok">保存する</button>${t&&(isOwn()||t.byUid===uid())?`<button type="button" class="ksbtn w" id="tfdel">🗑 このタスクを消す</button>`:''}</div>`);
+  o.querySelector('#tfok').onclick=async()=>{const x=o.querySelector('#tfx').value.trim();if(!x){alert('やることを書いてね');return}
+    const old=t?(t.steps||[]):[],steps=o.querySelector('#tfs').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8).map(s=>({x:s,done:!!(old.find(z=>z.x===s)||{}).done}));
+    const d={x,who:o.querySelector('#tfw').value,due:o.querySelector('#tfd').value,min:+o.querySelector('#tfm').value||20,steps};
+    try{if(t){await db().doc('stask/'+t.id).update(d)}else await db().collection('stask').add(Object.assign(d,{mid:'',mtitle:'',pct:0,st:'open',log:[],cheer:{},by:TNm(),byUid:uid(),t:now()}));o.remove();await load(1);say('📋 保存しました');draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e)+(e.code==='permission-denied'?'\nFirestoreのルールに stask を足してください。':''))}};
+  const dl=o.querySelector('#tfdel');if(dl)dl.onclick=async()=>{if(!confirm('このタスクを消しますか？'))return;try{await db().doc('stask/'+t.id).delete();o.remove();await load(1);draw()}catch(e){alert(e.code||e.message)}}}
+// Talkの女神から：議事録＋タスクの取りこみ
+const tkMatch=n=>{const x=nz(n).replace(/(さん|くん|ちゃん|先生)$/,'');if(x.length<2)return '';const st=STAFF();return st.find(s=>nz(s)===x)||st.find(s=>nz(s).startsWith(x)||x.startsWith(nz(s)))||st.find(s=>nz(s).includes(x)||x.includes(nz(s).slice(0,2)))||''};
+const tkDate=(s,base)=>{s=String(s||'');let m=s.match(/(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})/);if(m)return `${m[1]}-${P2(m[2])}-${P2(m[3])}`;m=s.match(/(\d{1,2})[\/月](\d{1,2})/);if(m){const y=+(base||today()).slice(0,4);let k=`${y}-${P2(m[1])}-${P2(m[2])}`;if(k<addD(base||today(),-60))k=`${y+1}-${P2(m[1])}-${P2(m[2])}`;return k}
+  if(/明日/.test(s))return addD(base||today(),1);if(/今日|本日/.test(s))return base||today();if(/来週/.test(s))return addD(base||today(),7);if(/今週/.test(s))return addD(base||today(),4);if(/来月/.test(s))return addD(base||today(),30);m=s.match(/(\d+)\s*日/);if(m&&+m[1]<60)return addD(base||today(),+m[1]);return addD(base||today(),7)};
+function tkImport(q){const acts=(q.acts||[]).slice(0,12),base=/^\d{4}-\d\d-\d\d$/.test(q.date||'')?q.date:today();
+  const o=ov(`<h3>📝 会議の議事録とタスク</h3><p style="margin:0 0 4px"><b>${E(q.title||'会議')}</b>　<small>${E(q.date||'')}</small></p>
+   ${(q.min||[]).length?`<details><summary>議事録を見る</summary><ol style="font-size:13px;line-height:1.6">${q.min.map(x=>`<li>${E(x)}</li>`).join('')}</ol></details>`:''}
+   <div class="ksnote">担当と期限をたしかめて「保存」してください。保存すると、担当の人のスタッフルームに入り、お野菜十勇士が毎日サポートします。</div>
+   <div class="tkim">${acts.map((a,i)=>`<div class="tkir"><label class="tkon"><input type="checkbox" data-on="${i}" checked> タスク${i+1}</label><div class="ksf">
+     <label>やること<input data-x="${i}" maxlength="80" value="${E(a.what||'')}"></label>
+     <div class="row2"><label>担当${a.who?`<small>（会議では「${E(a.who)}」）</small>`:''}<select data-w="${i}">${STAFF().map(n=>`<option ${same(n,tkMatch(a.who))?'selected':''}>${E(n)}</option>`).join('')}<option value="" ${tkMatch(a.who)?'':'selected'}>未定</option></select></label>
+     <label>期限<input type="date" data-d="${i}" value="${tkDate(a.by,base)}"></label></div>
+     <label>1回の目安（分）<input type="number" data-m="${i}" min="5" max="240" step="5" value="${+a.min||20}"></label>
+     <label>小さな手順（1行に1つ）<textarea data-s="${i}" rows="2">${E((a.steps||[]).join('\n'))}</textarea></label></div></div>`).join('')||'<div class="ksnote">タスクはありませんでした（議事録だけ保存します）。</div>'}</div>
+   <button type="button" class="ksbtn g" id="tiok" style="width:100%">💾 議事録とタスクを保存する</button>`,'kswide');
+  o.querySelector('#tiok').onclick=async()=>{const b=o.querySelector('#tiok');b.disabled=true;b.textContent='保存中…';
+    const mid=q.id?('talk_'+String(q.id).replace(/[^\w-]/g,'').slice(0,40)):'';const mref=mid?db().doc('smeet/'+mid):db().collection('smeet').doc();
+    try{await mref.set({title:String(q.title||'会議').slice(0,60),date:base,minutes:(q.min||[]).map(String).slice(0,12),dec:(q.dec||[]).map(String).slice(0,10),open:(q.open||[]).map(String).slice(0,10),next:(q.next||[]).map(String).slice(0,5),src:'talk',by:TNm(),byUid:uid(),t:now()});
+      let n=0;for(let i=0;i<acts.length;i++){if(!o.querySelector(`[data-on="${i}"]`).checked)continue;const x=o.querySelector(`[data-x="${i}"]`).value.trim();if(!x)continue;
+        const id=`${mref.id}_${i}`;const ex=(D.tasks||[]).find(t=>t.id===id);if(ex)continue;
+        await db().doc('stask/'+id).set({mid:mref.id,mtitle:String(q.title||'会議').slice(0,60),x,who:o.querySelector(`[data-w="${i}"]`).value,due:o.querySelector(`[data-d="${i}"]`).value,min:+o.querySelector(`[data-m="${i}"]`).value||20,
+          steps:o.querySelector(`[data-s="${i}"]`).value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8).map(s=>({x:s,done:false})),pct:0,st:'open',log:[],cheer:{},by:TNm(),byUid:uid(),t:now()});n++}
+      o.remove();await load(1);X.sub='task';draw();toKs(1);say(`📋 議事録と、タスク${n}つを保存しました`)}catch(e){b.disabled=false;b.textContent='💾 議事録とタスクを保存する';alert('保存できませんでした：'+(e.code||e.message||e)+(e.code==='permission-denied'?'\nFirestoreのルールに smeet と stask を足してください。':''))}}}
+const tkDecode=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return JSON.parse(new TextDecoder().decode(u))};
+(function(){let q=null;try{const p=new URLSearchParams(location.search);if(p.get('mtask')){q=tkDecode(p.get('mtask'));sessionStorage.setItem('kq-mtask-in',JSON.stringify(q));p.delete('mtask');p.delete('from');const s=p.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash)}else q=JSON.parse(sessionStorage.getItem('kq-mtask-in')||'null')}catch(e){console.warn('mtask',e)}
+  if(!q)return;let n=0;const tick=async()=>{if(!isTr()){if(++n<180)setTimeout(tick,1000);return}
+    try{sessionStorage.removeItem('kq-mtask-in')}catch(e){}try{await load(1)}catch(e){}open('task');setTimeout(()=>tkImport(q),300)};setTimeout(tick,900)})();
+// 打刻タブの上にも十勇士の声かけ
+const _vClock2=vClock;vClock=function(){return tkCoachHTML(1)+_vClock2.apply(this,arguments)};
+document.addEventListener('click',e=>{if(tab!=='kqstaff')return;const b=e.target.closest('[data-tkp],[data-tkc],[data-tke],[data-mtdel],[data-act="tkadd2"]');if(!b)return;e.stopPropagation();
+  if(b.dataset.tkp)tkProg(b.dataset.tkp);else if(b.dataset.tkc)tkCheerTo(b.dataset.tkc);else if(b.dataset.tke)tkForm(b.dataset.tke);
+  else if(b.dataset.mtdel){if(confirm('この議事録を消しますか？（タスクは残ります）'))db().doc('smeet/'+b.dataset.mtdel).delete().then(()=>load(1)).then(draw).catch(er=>alert(er.code||er.message))}else tkForm()},true);
+// みんなのがんばりを1日1回お知らせ（ほかの人が進めたとき）
+setTimeout(()=>{if(!isTr())return;load().then(()=>{let seen=0;try{seen=+(localStorage.getItem('kq-tkseen')||0)}catch(e){}const ev=[];(D.tasks||[]).forEach(t=>(t.log||[]).forEach(l=>{if(l.t>seen&&!same(l.by,TNm()))ev.push([l,t])}));if(!ev.length)return;ev.sort((a,b)=>b[0].t-a[0].t);
+  try{localStorage.setItem('kq-tkseen',String(ev[0][0].t))}catch(e){}const [l,t]=ev[0];say(`🔥 ${l.by}さんが「${t.x}」を${+l.pct>=100?'完了！':l.pct+'％まで進めました！'}${ev.length>1?`（ほか${ev.length-1}件）`:''}　スタッフルーム→📋タスクで応援しよう`)}).catch(()=>{})},9000);
 // ---------- 声だけモードなど外から使う API ----------
 const ready=async()=>{if(!isTr())throw new Error('トレーナーでログインしてください');await load()};
 window.KQ_STAFF={open,
