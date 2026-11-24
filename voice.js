@@ -155,14 +155,14 @@ async function choose6(title,list,lab,o={}){let p=0;const N=6;
 // ---------- ① 今日の予定（予約）----------
 async function getBk(q){const d=fs();if(!d)return null;try{const s=await q(d);const a=[];s.forEach(x=>a.push(Object.assign({id:x.id},x.data())));return a}catch(e){console.warn('voice bookings',e);return null}}
 const bkSay=(r,who)=>`${jpT(r.time)}から${r.min||60}分、${who==='g'?r.tr+'トレーナー':r.gname+'さん'}。${r.prog}の${KIND(r.prog)}。${/オンライン|Zoom/i.test(r.studio||'')?'オンライン、ズーム':r.studio}。${ST[r.st]||r.st}。`;
-async function trPlan(){let day=0,all=false;
+async function trPlan(day0,all0){let day=day0||0,all=!!all0;
   for(;;){const d=new Date();d.setDate(d.getDate()+day);const ds=iso(d);speak('読みこんでいます');
     const a=await getBk(db=>db.collection('bookings').where('date','==',ds).get());
     if(a==null){await pick({title:'予定を読みこめませんでした',intro:'インターネットの接続を確認してください。',items:[info('読みこめませんでした')]});return}
     const L=a.filter(r=>r.st!=='tori'&&(all||r.tr===TN())).sort((x,y)=>x.time.localeCompare(y.time));
     const dl=day===0?'今日':day===1?'明日':jpD(ds);
     const items=L.map(r=>({l:`${r.time} ${r.gname}さん`,sub:`${r.prog}・${r.studio}・${ST[r.st]||r.st}${all?'・担当 '+r.tr:''}`,say:bkSay(r)+(all?`担当は${r.tr}トレーナー。`:''),r}));
-    items.push({l:day===0?'明日の予定を聞く':'今日の予定にもどる',v:'day',k:[day===0?'明日':'今日']});items.push({l:all?'自分の担当だけにする':'ほかのトレーナーの予定もふくめる',v:'all',k:['ほかの','全員','自分の']});
+    items.push({l:day===0?'明日の予定を聞く':'今日の予定を聞く',v:'day',k:[day===0?'明日':'今日']});items.push({l:all?'自分の担当だけにする':'ほかのトレーナーの予定もふくめる',v:'all',k:['ほかの','全員','自分の']});
     const it=await pick({title:`${dl}の予定 ${L.length}件`,intro:L.length?`${dl}は${L.length}件です。最初は、${bkSay(L[0])}`:`${dl}の${all?'':'あなたの担当の'}予約はありません。`,items});
     if(!it)return;if(it.v==='day'){day=day===0?1:0;continue}if(it.v==='all'){all=!all;continue}
     if(it.r)await bkAct(it.r)}}
@@ -281,6 +281,69 @@ async function record(){const m=myM();if(!m){speak('記録する人が見つか�
     if(!await yes(`食事セラピー、「${t}」。根性プラス30で記録しますか？`))return;done('grit',30,`食事セラピー ${t}（🔊音声で記録）`)}
   await afterSpeak()}
 
+// ---------- ⑤' 昨日来たゲストと、その日のトレーニングの記録（v204 MITSUさん）----------
+const dayRange=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return [d.getTime(),d.getTime()+864e5,d]};
+const hmS=t=>{const d=new Date(t);return `${d.getHours()}時${d.getMinutes()?d.getMinutes()+'分':''}`};
+async function visitors(n){const [t0,t1,d]=dayRange(n),ds=iso(d),vk=ymd(d),by={};
+  const add=(name,o)=>{if(!name)return;const k=norm(name);by[k]=Object.assign(by[k]||{name,recs:[]},Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null&&v!=='')))};
+  const a=await getBk(db=>db.collection('bookings').where('date','==',ds).get());
+  (a||[]).filter(r=>r.st==='rai').forEach(r=>add(r.gname,{uid:r.uid,time:r.time,prog:r.prog,tr:r.tr,studio:r.studio}));
+  (S.members||[]).filter(m=>!m.tr&&!m.left&&(m.visits||[]).includes(vk)).forEach(m=>{const it=(m.inAt||{})[vk];add(m.name,{mid:m.id,uid:m.uid,inT:it&&it.t,coach:m.coach})});
+  const L=Object.values(by);
+  // 記録：その人の端末から届いた記録（Firestore stats/{uid}.logs）＋この端末の記録
+  await Promise.all(L.map(async g=>{const seen=new Set(),push=x=>{if(!x||!x.t||x.t<t0||x.t>=t1)return;const k=x.t+'|'+x.text;if(seen.has(k))return;seen.add(k);g.recs.push(x)};
+    if(g.uid){try{const x=await fs().doc('stats/'+g.uid).get();if(x.exists)(x.data().logs||[]).forEach(push)}catch(e){}}
+    if(g.mid)(S.feed||[]).filter(p=>p.who===g.mid||(p.to===g.mid&&p.who==='trainer')).forEach(p=>push({t:p.t,text:p.text,xp:p.xp,by:p.who==='trainer'?(p.tn||'トレーナー'):''}));
+    g.recs.sort((x,y)=>x.t-y.t)}));
+  return L.sort((x,y)=>String(x.time||'99').localeCompare(String(y.time||'99'))||x.name.localeCompare(y.name,'ja'))}
+const recSay=g=>g.recs.length?g.recs.map(x=>`${hmS(x.t)}、${x.by?x.by+'トレーナーから、':''}${x.text}${x.xp?'、プラス'+x.xp:''}。`).join(''):'トレーニングの記録は、まだ届いていません。';
+async function trYesterday(){let n=1;
+  for(;;){speak('読みこんでいます');const L=await visitors(n);const dl=n===0?'今日':n===1?'昨日':'おととい';
+    const names=L.map(g=>g.name+'さん').join('、');
+    const items=L.map(g=>({l:g.name+'さん',sub:[g.time?g.time+'〜':'',g.prog||'',g.tr?'担当 '+g.tr:'',`記録${g.recs.length}件`].filter(Boolean).join('・'),say:`${g.name}さん。${g.time?jpT(g.time)+'から、':''}${g.prog?g.prog+'の'+KIND(g.prog)+'。':''}${g.tr?g.tr+'トレーナー。':''}記録は${g.recs.length}件。`,g}));
+    items.push({l:'全員の記録をまとめて聞く',v:'all',k:['まとめて','全員']});
+    items.push({l:n===1?'おとといの分を聞く':'昨日の分を聞く',v:'day',k:[n===1?'おととい':'昨日']});
+    const it=await pick({title:`${dl}来たゲスト ${L.length}人`,intro:L.length?`${dl}来たゲストは${L.length}人です。${names}。名前をえらぶと、トレーニングの記録を読みます。`:`${dl}来たゲストの記録はありません。`,items,
+      voice:alts=>{const f=L.filter(g=>alts.some(a=>{const na=norm(a),k=norm(g.name);return na.includes(k)||(na.length>=2&&k.includes(na))}));if(!f.length)return false;cur.resolve({g:f[0]});return true}});
+    if(!it)return;if(it.v==='day'){n=n===1?2:1;continue}
+    if(it.v==='all'){speak(L.map(g=>`${g.name}さん。${recSay(g)}`).join('')||'ありません。');await afterSpeak();continue}
+    if(it.g){const g=it.g,s=`${g.name}さんの、${dl}のトレーニングの記録。${recSay(g)}`;await pick({title:`${g.name}さんの${dl}の記録`,readAll:1,items:g.recs.length?g.recs.map(x=>info(`${hmS(x.t)} ${x.by?x.by+'トレーナーから：':''}${x.text}${x.xp?'（+'+x.xp+'）':''}`)):[info('トレーニングの記録は、まだ届いていません。')]},{say:s})}}}
+
+// ---------- 👔 出勤・退勤（スタッフルーム window.KQ_STAFF があるときだけ）----------
+async function staffMenu(){const K=window.KQ_STAFF;if(!K)return;
+  for(;;){let st='';try{st=await K.status()}catch(e){}
+    const v=await ask('出勤・退勤',[{l:'出勤する（スタジオ）',v:'in',k:['出勤']},{l:'出勤する（オンライン）',v:'on',k:['オンライン']},{l:'休憩する・休憩から戻る',v:'br',k:['休憩']},{l:'退勤する',v:'out',k:['退勤']},{l:'今日の勤務を聞く',v:'today',k:['今日']}],st||'');
+    if(!v)return;let ok;try{if(v==='in')ok=await K.clockIn('studio');if(v==='on')ok=await K.clockIn('online');if(v==='br')ok=await K.breakToggle();if(v==='out'){if(!await yes('退勤しますか？'))continue;ok=await K.clockOut()}
+      if(v==='today'){speak(await K.today());await afterSpeak();continue}}catch(e){ok=false}
+    speak(ok?'できました。':'できませんでした。');await afterSpeak()}}
+
+// ---------- 🏆 番付（v204 MITSUさん）----------
+const N=n=>Math.round(n||0).toLocaleString();
+function todayXp(){const [t0]=dayRange(0),o={};(S.feed||[]).forEach(p=>{if(p.t>=t0&&p.xp>0){const id=p.to||p.who;if(id)o[id]=(o[id]||0)+p.xp}});return o}
+const rankSay=(L,val,unit,mineId)=>{if(!L.length)return 'まだだれもいません。';const top=L.slice(0,10).map((m,i)=>`${i+1}位、${m.name}さん、${N(val(m))}${unit}。`).join('');
+  const mi=L.findIndex(m=>m.id===mineId);return top+(mi>=10?`あなたは${N(val(L[mi]))}${unit}です。`:'')};
+async function rankMenu(){
+  for(;;){const items=[{l:'今日の顔ぶれ番付（今週のEXP）',v:'face',k:['顔ぶれ','今週']},{l:'今日かせいだEXPの番付',v:'day',k:['今日']},{l:'チーム対抗戦（今週）',v:'team',k:['チーム']}];
+    if(isTr())items.push({l:'社員（トレーナー）だけの番付',v:'staff',k:['社員','トレーナー','スタッフ']});
+    const v=await ask('番付',items.map(x=>Object.assign({},x)));if(!v)return;const mine=(myM()||{}).id;let s='';
+    try{if(v==='face'){const L=(typeof visibleMembers==='function'?visibleMembers():S.members.filter(m=>!m.tr)).slice().sort((a,b)=>(b.weekXp||0)-(a.weekXp||0));s='今日の顔ぶれ番付、今週のEXPです。'+rankSay(L,m=>m.weekXp,'EXP',mine)+'番付は毎週土曜の朝4時にリセットです。'}
+      if(v==='day'){const o=todayXp(),pool=isTr()?S.members.filter(m=>!m.left):(typeof visibleMembers==='function'?visibleMembers():[]).concat([me()]);const L=[...new Set(pool)].filter(m=>o[m.id]).sort((a,b)=>o[b.id]-o[a.id]);s='今日かせいだEXPの番付です。'+(L.length?rankSay(L,m=>o[m.id],'EXP',mine):'今日はまだ、だれもEXPをかせいでいません。')}
+      if(v==='team'){const wk=weekNo(),defs=teamDefs(wk),sc=teamScores(wk),tot=Math.max(1,Object.values(sc).reduce((a,b)=>a+b,0)),mt=myM()&&teamOf(myM()),od=defs.slice().sort((a,b)=>sc[b.k]-sc[a.k]);
+        s='今週のチーム対抗戦です。'+od.map((d,i)=>`${i+1}位、${tName(d.k)}、${d.tr}トレーナー、${Math.round(sc[d.k]/tot*100)}パーセント${d.k===mt?'、あなたのチーム':''}。`).join('')}
+      if(v==='staff'){const o=todayXp(),L=TRAINERS.filter(t=>t!=='前里光秀').map(t=>S.members.find(m=>m.id===trId(t))).filter(Boolean).sort((a,b)=>(b.weekXp||0)-(a.weekXp||0));
+        s='社員だけの番付、今週のEXPです。'+(L.length?L.map((m,i)=>`${i+1}位、${m.name}さん、今週${N(m.weekXp)}EXP、今日${N(o[m.id])}EXP、レベル${levelOf(total(m)).lv}。`).join(''):'まだ記録がありません。')}}catch(e){console.warn(e);s='番付を読めませんでした。'}
+    await pick({title:items.find(x=>x.v===v).l,readAll:1,items:s.split('。').filter(Boolean).map(x=>info(x+'。'))},{say:s})}}
+
+// ---------- 📖 アプリのページを全部読み上げる（どの画面でも）----------
+const PAGES=()=>(ADMIN?[['guild','管理']]:[]).concat([['hero','冒険者'],['log','記録'],['feed','キタ酒場'],['rank','番付'],['boss','ボス'],['mypage','マイページ'],['news','333GYMニュース'],['board','掲示板'],['blog','ブログ'],['photo','写真館'],['zukan','図鑑']]);
+function pageText(k){const t0=tab;let out=[];try{tab=k;render();const v=document.getElementById('view');
+  const B=v?v.innerText.split(/\n+/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x&&!/^[\s▲▼◀▶×＋＋\-–—]*$/.test(x)):[];
+  for(const x of B){const last=out[out.length-1];if(last&&last.length<24&&x.length<24&&!/[。！？]$/.test(last))out[out.length-1]=last+'、'+x;else out.push(x)}}catch(e){console.warn(e)}
+  try{tab=t0;render()}catch(e){}return out.slice(0,300)}
+async function pageMenu(){
+  for(;;){const k=await choose6('どのページを読み上げますか？',PAGES(),p=>p[1],{voiceAll:p=>p[1]});if(!k)return;
+    const L=pageText(k[0]);await pick({title:`${k[1]}のページ（${L.length}行）`,intro:`${k[1]}のページです。全部で${L.length}行。左右のスワイプか、1行ずつタップで読みます。`,items:[{l:'▶ 最初から全部読む',v:'all',k:['全部']}].concat(L.map(x=>info(x)))}).then(async it=>{if(it&&it.v==='all'){speak(L.join('。'));await afterSpeak()}})}}
+
 // ---------- ⑥ お知らせ ----------
 async function newsMenu(){const L=[];
   if(isTr())(window._sn||[]).slice(0,8).forEach(x=>L.push({l:'スタッフニュース',say:`${tt(x.t)}。スタッフニュース。${x.text}`}));
@@ -310,8 +373,9 @@ function timeSay(){const d=new Date();return `今は、${d.getMonth()+1}月${d.g
 // ---------- メニュー ----------
 async function home(){
   for(;;){if(hidden)return;let items;
-    if(isTr())items=[{l:'📅 今日の予定（予約）',v:trPlan,k:['予定','予約']},{l:'🚪 入室を記録する',v:trCheckin,k:['入室']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ','連絡']},{l:'🌸 宿題の花マル',v:trHomework,k:['宿題','花マル']},{l:'🏋 自分のトレーニングを記録',v:record,k:['記録','自分の']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
-    else items=[{l:'🙂 今日のわたし',v:'me',k:['わたし','レベル']},{l:'✏ トレーニング・レッスンを記録',v:record,k:['記録']},{l:'📅 わたしの予約',v:gPlan,k:['予約','予定']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ']},{l:'📝 トレーナーからの宿題',v:gHomework,k:['宿題']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
+    if(isTr())items=[{l:'📅 今日の予定（予約）',v:trPlan,k:['予定','予約']},{l:'🚪 入室を記録する',v:trCheckin,k:['入室']},{l:'🕘 昨日来たゲストと記録',v:trYesterday,k:['昨日','レポート','記録を聞く']},{l:'📅 明日来るゲスト',v:()=>trPlan(1,true),k:['明日']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ','連絡']},{l:'🌸 宿題の花マル',v:trHomework,k:['宿題','花マル']},{l:'🏋 自分のトレーニングを記録',v:record,k:['記録','自分の']},{l:'🏆 番付',v:rankMenu,k:['番付','ランキング']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'📖 アプリのページを読み上げる',v:pageMenu,k:['ページ','読み上げ']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
+    else items=[{l:'🙂 今日のわたし',v:'me',k:['わたし','レベル']},{l:'✏ トレーニング・レッスンを記録',v:record,k:['記録']},{l:'📅 わたしの予約',v:gPlan,k:['予約','予定']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ']},{l:'📝 トレーナーからの宿題',v:gHomework,k:['宿題']},{l:'🏆 番付',v:rankMenu,k:['番付','ランキング']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'📖 アプリのページを読み上げる',v:pageMenu,k:['ページ','読み上げ']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
+    if(isTr()&&window.KQ_STAFF)items.splice(items.length-1,0,{l:'👔 出勤・退勤',v:staffMenu,k:['出勤','退勤','休憩']});
     const it=await pick({title:'メニュー',home:1,noBack:1,intro:'',items});
     if(!it)continue;if(it.v==='me'){speak(statusSay());await afterSpeak();continue}
     try{const r=await it.v();if(r==='off')return}catch(e){console.warn('voice',e);speak('エラーになりました。メニューにもどります。');await afterSpeak()}}}
