@@ -200,7 +200,10 @@ function drawBoard(){const v=document.getElementById('view');if(!v)return;const 
     await loadBoard(1);drawBoard()})}
 let bdTimer=0;
 function openBoard(){tab='kqday';render();window.scrollTo(0,0)}
-window.KQ_BOARD={open:openBoard,qr:showQR,online:showOnline};
+window.KQ_BOARD={open:openBoard,qr:showQR,online:showOnline,
+  // v204 🔊 音声だけモード用：今日の行と「前に見ておきたいこと」を文字で返す
+  data:async force=>{await loadBoard(force);const tx=h=>String(h||'').replace(/<br\s*\/?>/g,'。').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
+    return rows().map(r=>({key:r.key,uid:r.uid,name:r.name,coach:r.coach,b:r.b,ci:r.ci,local:!!r.local,lines:detail(r).map(x=>tx(x[1])).filter(Boolean)}))}};
 // 管理タブの一番上に入口
 function placeGo(){if(!ADMIN||tab!=='guild')return;const v=document.getElementById('view');if(!v||document.getElementById('kdgo'))return;
   const b=document.createElement('button');b.type='button';b.id='kdgo';b.className='kdgo';
