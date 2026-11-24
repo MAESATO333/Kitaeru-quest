@@ -172,7 +172,7 @@ async function bkAct(r){const o=[info(bkSay(r))];
   if(['kaku','gok','kari'].includes(r.st))o.push({l:'不在（来なかった）にする',v:'fu',k:['不在']});
   if(r.memo)o.push(info('メモ：'+r.memo));
   const v=await ask(`${r.gname}さんの予約`,o);if(!v)return;const d=fs();const tn=TN();
-  try{if(v==='rai'){await d.doc('bookings/'+r.id).update({st:'rai',inAt:Date.now(),inBy:tn});const ms=(S.members||[]).filter(m=>!m.tr&&m.name===r.gname);if(ms.length===1)checkin(ms[0],1);speak(`${r.gname}さん、来館にしました。`)}
+  try{if(v==='rai'){const t=Date.now();await d.doc('bookings/'+r.id).update({st:'rai',inAt:t,inBy:tn});if(r.uid)try{await d.doc(`checkins/${iso(new Date())}_${r.uid}`).set({uid:r.uid,name:r.gname||'',date:iso(new Date()),t,via:'tr',by:tn,bid:r.id})}catch(e){console.warn(e)}const ms=(S.members||[]).filter(m=>!m.tr&&m.name===r.gname);if(ms.length===1)checkin(ms[0],1);speak(`${r.gname}さん、来館にしました。`)}
     else if(v==='fin'){await d.doc('bookings/'+r.id).update({st:'kaku',finBy:tn,finAt:Date.now()});news(`📅 本予約が成立：${r.gname}さん ${r.date} ${r.time} ${r.studio}（${r.prog}・担当 ${r.tr}／最終承認 ${tn}）`);speak('本予約になりました。')}
     else if(v==='fu'){if(!await yes(`${r.gname}さんを不在にしますか？`))return;await d.doc('bookings/'+r.id).update({st:'fu',fuBy:tn});news(`📅 不在：${r.gname}さん ${r.date}（担当 ${r.tr}）`);speak('不在にしました。')}
     try{window.bkRefresh&&bkRefresh()}catch(e){}}catch(e){speak('保存できませんでした。'+(e.code||''))}
@@ -256,10 +256,23 @@ async function gHomework(){const m=me();
 
 // ---------- ⑤ トレーニング・レッスンを記録 ----------
 const PROG=[['lift','加圧トレーニング'],['machine','マシントレーニング'],['yoga','ヨガのレッスン'],['kapala','カパラバティのトレーニング'],['meal','食事セラピーのレッスン'],['cardio','有酸素のトレーニング']];
-async function record(){const m=myM();if(!m){speak('記録する人が見つかりません。');return}
-  const ok=k=>k==='cardio'||m.tr||(typeof canRec==='function'?canRec(m,k):true);const L=PROG.filter(([k])=>ok(k));
-  const k=await ask('トレーニング・レッスンを記録',L.map(([k,l])=>({l,v:k,k:[l.replace(/の(トレーニング|レッスン)$/,'')]})),isTr()?`${TN()}さん自身の記録です。`:'');if(!k)return;
-  const done=(st,xp,text)=>{gain(m,st,xp,text);save();speak(`記録しました。${stName(st)}、プラス${xp}。今のレベルは${levelOf(total(m)).lv}です。`);try{render()}catch(e){}};
+// 「レッグプレス40キロ10回3セット」のような ひと言 を読みとる
+function parseLift(t,m){const allEx=[].concat(...EXGALL().map(g=>g[1]),...MACHALL().map(g=>g[1])),MS=new Set([].concat(...MACHALL().map(g=>g[1])));
+  const tt=Z2H(t).replace(/\s/g,'');let ex=null,bl=0;allEx.forEach(e=>{const k=norm(e);if(k.length>=2&&norm(tt).includes(k)&&k.length>bl){ex=e;bl=k.length}});
+  const g=re=>{const x=tt.match(re);return x?numOf(x[1]):null};
+  const kg=g(/([0-9０-９.一二三四五六七八九十百]+)(キロ|kg|ｋｇ|キログラム)/i),rep=g(/([0-9一二三四五六七八九十百]+)(回|レップ)/),set=g(/([0-9一二三四五六七八九十]+)(セット)/);
+  return {ex,kg,rep,set,mc:ex&&MS.has(ex)}}
+async function record(m0){const m=m0||myM();if(!m){speak('記録する人が見つかりません。');return}const other=!!m0&&m0!==myM();
+  const ok=k=>k==='cardio'||m.tr||(other&&ADMIN)||(typeof canRec==='function'?canRec(m,k):true);const L=PROG.filter(([k])=>ok(k));
+  const done=(st,xp,text)=>{gain(m,st,xp,text);save();speak(`記録しました。${other?m.name+'さんの':''}${stName(st)}、プラス${xp}。${other?'':'今のレベルは'+levelOf(total(m)).lv+'です。'}`);try{render()}catch(e){}};
+  const opts=L.map(([k,l])=>({l,v:k,k:[l.replace(/の(トレーニング|レッスン)$/,'')]}));if(SR&&(ok('lift')||ok('machine')))opts.unshift({l:'🎤 ひと言で記録（例：レッグプレス 40キロ 10回 3セット）',v:'quick',k:['ひと言','一言']});
+  const k=await ask(other?`${m.name}さんの記録`:'トレーニング・レッスンを記録',opts,other?`${m.name}さんの記録をつけます。`:isTr()?`${TN()}さん自身の記録です。`:'');if(!k)return;
+  if(k==='quick'){for(;;){speak('種目と、重さ、回数、セット数を、続けて話してください。');await afterSpeak();const t=(await listen()).split('|')[0];if(!t){speak('聞きとれませんでした。');await afterSpeak();return}
+      const q=parseLift(t,m);if(!q.ex){speak(`「${t}」。種目が分かりませんでした。もう一度どうぞ。`);await afterSpeak();if(!await yes('もう一度話しますか？'))return;continue}
+      const kg=q.kg!=null?q.kg:await number('重さ（キロ）',20,{step:5,unit:'キロ',max:500});if(kg==null)return;const rep=q.rep!=null?q.rep:await number('回数',10,{step:5,unit:'回'});if(rep==null)return;const set=q.set!=null?q.set:await number('セット数',3,{step:1,unit:'セット',max:20});if(set==null)return;
+      const bw=typeof BW!=='undefined'&&BW.has(q.ex),v=((kg||0)+(bw?30:0))*rep*set,xp=Math.min(150,Math.max(5,Math.round(v/30)));
+      if(!await yes(`${other?m.name+'さん、':''}${q.ex}、${kg}キロ、${rep}回、${set}セット。力プラス${xp}で記録しますか？`))return;
+      done('str',xp,`${q.mc?'🏋️ マシントレ：':''}${q.ex} ${kg}kg × ${rep}回 × ${set}セット（🔊音声で記録${other&&isTr()?'・'+TN():''}）`);await afterSpeak();if(!await yes('続けて、もう1つ記録しますか？'))return}}
   if(k==='lift'||k==='machine'){const G=k==='machine'?MACHALL():EXGALL();
     const g=await choose6('部位をえらぶ',G,x=>({l:x[0],sub:x[1].length+'種'}),{voiceAll:x=>x[0]});if(!g)return;
     const ex=await choose6(g[0]+'の種目',g[1],x=>x,{voiceAll:x=>x});if(!ex)return;
@@ -317,6 +330,49 @@ async function staffMenu(){const K=window.KQ_STAFF;if(!K)return;
       if(v==='today'){speak(await K.today());await afterSpeak();continue}}catch(e){ok=false}
     speak(ok?'できました。':'できませんでした。');await afterSpeak()}}
 
+// ---------- 📋 今日のゲストの確認（トレーニング・レッスンの前に）＋ ゲストの記録をつける ----------
+const nz2=s=>norm(s);
+const localM=name=>(S.members||[]).find(m=>!m.tr&&!m.left&&nz2(m.name)===nz2(name))||null;
+async function boardRows(force){if(!window.KQ_BOARD||!KQ_BOARD.data)return null;try{return await KQ_BOARD.data(force)}catch(e){console.warn(e);return null}}
+const rowSay=r=>{const b=r.b;return `${b?jpT(b.time)+'から'+(b.min||60)+'分、':''}${r.name}さん。${b?b.prog+'の'+KIND(b.prog)+'、'+(/オンライン|Zoom/i.test(b.studio||'')?'オンライン':b.studio)+'。':'予約なし。'}担当は${r.coach||'未設定'}。${r.ci?(r.ci.via==='online'?'オンラインで参加ずみ。':'入室ずみ。'):'まだ来ていません。'}`};
+async function trBrief(){let mine=true;
+  for(;;){speak('読みこんでいます');let R0=await boardRows(1);if(!R0){speak('今日のゲストを読みこめませんでした。');await afterSpeak();return}
+    const tn=TN(),R=mine?R0.filter(r=>r.coach===tn):R0;
+    const items=R.map(r=>({l:`${r.b?r.b.time:'予約なし'} ${r.name}さん`,sub:`${r.b?r.b.prog+'・':''}担当 ${r.coach||'未設定'}・${r.ci?'入室ずみ':'まだ'}`,say:rowSay(r),r}));
+    items.push({l:mine?'ほかのトレーナーの担当もふくめる':'自分の担当だけにする',v:'mine',k:['ほかの','全員','自分の']});
+    const it=await pick({title:`今日のゲスト ${R.length}人`,intro:R.length?`${mine?'あなたの担当で、':''}今日のゲストは${R.length}人です。名前をえらぶと、前回の記録や宿題などを読みます。`:`${mine?'あなたの担当の':''}今日の予約と入室は、まだありません。`,items,
+      voice:alts=>{const f=R.filter(r=>alts.some(a=>{const na=norm(a),k=norm(r.name);return na.includes(k)||(na.length>=2&&k.includes(na))}));if(!f.length)return false;cur.resolve({r:f[0]});return true}});
+    if(!it)return;if(it.v==='mine'){mine=!mine;continue}if(it.r)await briefOne(it.r)}}
+async function briefOne(r){
+  for(;;){const L=r.lines.map(x=>x.replace(/^前回の記録/,'前回の記録、')),acts=[];
+    if(!r.ci&&r.b&&r.uid&&isTr())acts.push({l:'🚪 入室にする',v:'in',k:['入室','来館']});
+    const lm=localM(r.name);if(lm&&isTr())acts.push({l:'✏ この人の記録をつける',v:'rec',k:['記録']});
+    const it=await pick({title:`${r.name}さん`,readAll:1,items:[info(rowSay(r))].concat(L.map(x=>info(x)),acts)},{say:rowSay(r)+L.join('。')+(acts.length?'。入室や、記録もできます。':'')});
+    if(!it)return;
+    if(it.v==='in'){const b=r.b,td=iso(new Date()),t=Date.now(),tn=TN();try{await fs().doc(`checkins/${td}_${b.uid}`).set({uid:b.uid,name:b.gname||'',date:td,t,via:'tr',by:tn,bid:b.id});
+        if(['kaku','gok','kari','hen'].includes(b.st))await fs().doc('bookings/'+b.id).update({st:'rai',inAt:t,inBy:tn}).catch(e=>console.warn(e));if(lm)checkin(lm,1);r.ci={t,via:'tr',by:tn};annSeen.add(r.key);speak(`${r.name}さん、入室にしました。`)}catch(e){speak('入室を記録できませんでした。'+(e.code||''))}await afterSpeak()}
+    if(it.v==='rec')await record(lm)}}
+async function trGuestRec(){const R=await boardRows()||[],today=R.map(r=>localM(r.name)).filter(Boolean),rest=S.members.filter(m=>!m.tr&&!m.left&&!today.includes(m)).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  const m=await choose6('だれの記録をつけますか？',[...new Set(today)].concat(rest),x=>({l:x.name+'さん',sub:today.includes(x)?'今日のゲスト':''}),{intro:'今日のゲストが先です。名前を声で言ってもえらべます。',voiceAll:x=>x.name});if(!m)return;await record(m)}
+
+// ---------- 🔔 入室と予約の自動お知らせ（音声モードのトレーナー）----------
+const ANN='kq-vann',annSeen=new Set(),remSeen=new Set();let annInit=false,annBusy=false,annQ=[];
+const annOn=()=>ls.get(ANN)!=='off';
+function annSay(t){annQ.push(t);annFlush()}
+function annFlush(){if(rec||!annQ.length||!root||root.hidden)return;const t=annQ.splice(0).join('');beep(660,120);setTimeout(()=>beep(990,160),160);buzz([60,60,60]);speak('お知らせです。'+t,true)}
+async function annTick(){if(annBusy||!started||hidden||!annOn()||document.hidden||!(window.AUTH&&AUTH.user))return;annBusy=1;
+  try{const R=isTr()?await boardRows(1):null;if(R){const tn=TN(),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+      R.forEach(r=>{if(r.ci&&!annSeen.has(r.key)){annSeen.add(r.key);if(annInit){const b=r.b,by=r.ci.via==='qr'?'QRで':r.ci.via==='online'?'オンラインで':r.ci.by&&r.ci.by!==tn?r.ci.by+'さんが受付して':'';
+          annSay(`${r.name}さんが${r.ci.via==='online'?'参加':'入室'}しました。${by?by+'。':''}${b?jpT(b.time)+'からの'+b.prog+'の'+KIND(b.prog)+'。':''}担当は${r.coach===tn?'あなた':r.coach||'未設定'}です。`)}}
+        const b=r.b;if(b&&b.tr===tn&&['kaku','gok'].includes(b.st)&&!r.ci){const [h,mi]=String(b.time).split(':').map(Number),d=h*60+mi-nm;
+          if(d>0&&d<=10&&!remSeen.has(b.id)){remSeen.add(b.id);annSay(`${d}分後、${jpT(b.time)}から${r.name}さんの${b.prog}の${KIND(b.prog)}です。${/オンライン|Zoom/i.test(b.studio||'')?'オンライン、ズームです':b.studio+'です'}。`)}}});
+      annInit=true}
+    // 新しいメッセージ（1分ごと）
+    if(Date.now()-msgT>55000){msgT=Date.now();const M=await loadMsgs();if(M){M.filter(x=>x.un).forEach(x=>{if(msgSeen.has(x.id))return;msgSeen.add(x.id);if(msgInit)annSay(`${x._c==='gMsgs'?'ゲストの'+x.gname+'さん':x.from+'さん'}から、新しいメッセージです。「${String(x.text||'').slice(0,40)}」。メッセージのメニューで、全部聞けます。`)});msgInit=true}}
+  }catch(e){console.warn(e)}annBusy=0}
+let msgT=0,msgInit=false;const msgSeen=new Set();
+setInterval(annTick,30000);setInterval(annFlush,3000);
+
 // ---------- 🏆 番付（v204 MITSUさん）----------
 const N=n=>Math.round(n||0).toLocaleString();
 function todayXp(){const [t0]=dayRange(0),o={};(S.feed||[]).forEach(p=>{if(p.t>=t0&&p.xp>0){const id=p.to||p.who;if(id)o[id]=(o[id]||0)+p.xp}});return o}
@@ -363,9 +419,10 @@ async function gPlan(){
 // ---------- ⑧ 設定と使い方 ----------
 const HOWTO='使い方。画面は、上のはしが「もどる」、下のはしが「声で言う」、そのあいだに大きなボタンがならんでいます。ボタンを1回タップすると読み上げます。同じボタンをもう一度タップすると決定です。左右にスワイプすると、前や次のボタンに移ります。下の「声で言う」を押してから、「入室」「予定」「メッセージ」「もどる」「もう一度」などと話しても操作できます。';
 async function settings(){
-  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
+  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:`自動のお知らせ（${isTr()?'入室・予約・':''}メッセージ）：${annOn()?'ON':'OFF'}`,v:'ann',k:['お知らせ','自動']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
     if(!v)return;if(v==='how'){speak(HOWTO);await afterSpeak()}
     if(v==='time')speak(timeSay());
+    if(v==='ann'){ls.set(ANN,annOn()?'off':null);speak(annOn()?'自動のお知らせをONにしました。ゲストの入室、予約の10分前、新しいメッセージを読み上げます。':'自動のお知らせをOFFにしました。')}
     if(v==='rate'){const x=await ask('読む速さ',[{l:'ゆっくり',v:'slow'},{l:'ふつう',v:'mid'},{l:'はやい',v:'fast'}]);if(x){ls.set(RATE,x==='mid'?null:x);speak('この速さで読みます。')}}
     if(v==='off'){if(await yes('ふつうの画面にもどしますか？左下の「音声モードにもどる」を押すと、またこの画面になります。')){hide();return 'off'}}}}
 function timeSay(){const d=new Date();return `今は、${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}曜日、${d.getHours()}時${d.getMinutes()}分です。`}
@@ -373,7 +430,7 @@ function timeSay(){const d=new Date();return `今は、${d.getMonth()+1}月${d.g
 // ---------- メニュー ----------
 async function home(){
   for(;;){if(hidden)return;let items;
-    if(isTr())items=[{l:'📅 今日の予定（予約）',v:trPlan,k:['予定','予約']},{l:'🚪 入室を記録する',v:trCheckin,k:['入室']},{l:'🕘 昨日来たゲストと記録',v:trYesterday,k:['昨日','レポート','記録を聞く']},{l:'📅 明日来るゲスト',v:()=>trPlan(1,true),k:['明日']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ','連絡']},{l:'🌸 宿題の花マル',v:trHomework,k:['宿題','花マル']},{l:'🏋 自分のトレーニングを記録',v:record,k:['記録','自分の']},{l:'🏆 番付',v:rankMenu,k:['番付','ランキング']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'📖 アプリのページを読み上げる',v:pageMenu,k:['ページ','読み上げ']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
+    if(isTr())items=[{l:'📅 今日の予定（予約）',v:trPlan,k:['予定','予約']},{l:'📋 今日のゲストの確認',v:trBrief,k:['今日のゲスト','確認','ボード']},{l:'🚪 入室を記録する',v:trCheckin,k:['入室']},{l:'✏ ゲストの記録をつける',v:trGuestRec,k:['ゲストの記録']},{l:'🕘 昨日来たゲストと記録',v:trYesterday,k:['昨日','レポート','記録を聞く']},{l:'📅 明日来るゲスト',v:()=>trPlan(1,true),k:['明日']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ','連絡']},{l:'🌸 宿題の花マル',v:trHomework,k:['宿題','花マル']},{l:'🏋 自分のトレーニングを記録',v:record,k:['記録','自分の']},{l:'🏆 番付',v:rankMenu,k:['番付','ランキング']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'📖 アプリのページを読み上げる',v:pageMenu,k:['ページ','読み上げ']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
     else items=[{l:'🙂 今日のわたし',v:'me',k:['わたし','レベル']},{l:'✏ トレーニング・レッスンを記録',v:record,k:['記録']},{l:'📅 わたしの予約',v:gPlan,k:['予約','予定']},{l:'💌 メッセージ',v:msgMenu,k:['メッセージ']},{l:'📝 トレーナーからの宿題',v:gHomework,k:['宿題']},{l:'🏆 番付',v:rankMenu,k:['番付','ランキング']},{l:'📣 お知らせを聞く',v:newsMenu,k:['お知らせ','ニュース']},{l:'📖 アプリのページを読み上げる',v:pageMenu,k:['ページ','読み上げ']},{l:'⚙ 設定と使い方',v:settings,k:['設定','使い方']}];
     if(isTr()&&window.KQ_STAFF)items.splice(items.length-1,0,{l:'👔 出勤・退勤',v:staffMenu,k:['出勤','退勤','休憩']});
     const it=await pick({title:'メニュー',home:1,noBack:1,intro:'',items});
