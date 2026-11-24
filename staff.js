@@ -196,7 +196,7 @@ const st=document.createElement('style');st.textContent=`
 .kstl i{position:absolute;top:0;bottom:0;font-style:normal;font-size:10px;color:#fff;font-weight:800;overflow:hidden;white-space:nowrap;padding:0 2px;line-height:30px}.kstl .sh{background:rgba(142,68,173,.18);border:2px dashed #8e44ad;top:2px;bottom:2px;border-radius:6px}.kstl .bk{background:#e8452c;top:6px;bottom:6px;border-radius:5px;line-height:18px}.kstl .bk.on{background:#2f8fb0}.kstl .wk{background:#3f7d20;top:auto;height:5px;bottom:0}
 .kshr{display:flex;justify-content:space-between;font-size:9.5px;color:#9a9a8a;padding:0 1px}
 .kscal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.kscal>div{background:#fff;border:2px solid #ece4f2;border-radius:8px;min-height:62px;padding:2px 3px;font-size:10.5px;line-height:1.35;overflow:hidden;cursor:pointer}.kscal .h{background:none;border:none;min-height:0;text-align:center;font-weight:900;color:#5b2a75;cursor:default}.kscal .cl{background:#f1f1ec;color:#a0a090}.kscal .td{border-color:#f6c445;background:#fffbe6}.kscal .o{visibility:hidden}.kscal b{font-size:12px;color:#3c2350}.kscal .s{color:#8e44ad;font-weight:800}.kscal .r{color:#e8452c;font-weight:800}.kscal .w{color:#3f7d20;font-weight:800}.kscal .off{color:#2f6fb0;font-weight:800}
-.ksf{display:grid;gap:8px}.ksf label{display:grid;gap:3px;font-size:13px;font-weight:800;color:#3c2350}.ksf input,.ksf select,.ksf textarea{font:inherit;font-size:15px;border:2px solid #d9c8e6;border-radius:10px;padding:7px 9px;background:#fff}.ksf .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ntl{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.ntl li{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:#fff7d6;border:2px solid #f6dd84}.ntl b{font-size:15px;color:#3c2350}.ntl small{font-size:12px;color:#6b5a78;line-height:1.5}.ksf{display:grid;gap:8px}.ksf label{display:grid;gap:3px;font-size:13px;font-weight:800;color:#3c2350}.ksf input,.ksf select,.ksf textarea{font:inherit;font-size:15px;border:2px solid #d9c8e6;border-radius:10px;padding:7px 9px;background:#fff}.ksf .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ksbtn{border:none;background:#8e44ad;color:#fff;border-radius:12px;padding:10px 14px;font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #5b2a75}.ksbtn.g{background:#3f7d20;box-shadow:0 3px 0 #2c5a14}.ksbtn.w{background:#fff;color:#5b2a75;border:2px solid #8e44ad;box-shadow:none}.ksbtn.sm{padding:5px 10px;font-size:12.5px}.ksbtn:disabled{opacity:.4;cursor:default}
 .ksface{display:flex;gap:4px;justify-content:center;margin:4px 0 8px}.ksface button{border:3px solid #e3d4ee;background:#fff;border-radius:14px;font-size:30px;width:56px;height:60px;cursor:pointer;display:grid;place-items:center;line-height:1}.ksface button small{font-size:9px;color:#6a5a75;font-weight:800}.ksface button.on{border-color:#8e44ad;background:#f3e9fa;transform:translateY(-2px)}
 .kslv{display:flex;gap:12px;align-items:center}.kslv .em{font-size:46px}.kslv b{font-size:22px;color:#3c2350}.ksprog{height:12px;background:#eee4f4;border-radius:999px;overflow:hidden;margin-top:4px}.ksprog i{display:block;height:100%;background:linear-gradient(90deg,#8cc63f,#f6c445)}
@@ -671,6 +671,45 @@ function placeGo(){if(tab!=='guild'||!isTr())return;const v=document.getElementB
   b.innerHTML=`👔<span><b>スタッフルーム${D.at?`<em style="background:${ST_L[s][1]}">${s==='none'?'まだ出勤していません':ST_L[s][0]}</em>`:''}${warn?`<em>👑⚠${warn}人</em>`:''}</b><small>⏰ 出勤・退勤　📅 日・週・月のスケジュール　📊 勤怠・CSV　💖 げんき・ありがとうの木</small></span><i>›</i>`;
   b.onclick=()=>open(s==='none'?'clock':null);const kd=document.getElementById('kdgo');if(kd)kd.after(b);else v.insertBefore(b,v.firstChild)}
 
+// ---------- v207 📰 Talkの女神「ネタトーク」→ 日報：ゲストに話したネタ ----------
+// Talkの女神で「ゲストに話した！」を押すと /admin?neta=見出し&nc=分野&from=talk が開く → ここで記録
+// 保存先：その日の work/{date}_{uid} の neta:[{title,cat,guest,memo,t}]（本人と運営代表責任者だけが読める日報）
+// まだ出勤していないときは、この端末にためておき、出勤の打刻で日報に入れる
+const NETA_PK='kq-neta-pending';
+const netaPend=()=>{try{return JSON.parse(localStorage.getItem(NETA_PK)||'[]')}catch(e){return []}};
+const netaPendSet=a=>{try{localStorage.setItem(NETA_PK,JSON.stringify(a.slice(-50)))}catch(e){}};
+const NETA_CATS=['健康管理室','トレーニング','ヨガ','食事セラピー','季節・くらし'];
+async function netaSave(x){const k=today(),w=myWork(k);
+  if(!w||!w.in){netaPendSet(netaPend().concat([Object.assign({day:k},x)]));say('📰 記録しました。出勤の打刻をすると日報に入ります');return 'pending'}
+  const neta=(w.neta||[]).concat([x]);await db().doc('work/'+wid(k)).update({neta});w.neta=neta;say('📰 日報に記録しました！');return 'ok'}
+async function netaFlush(){const p=netaPend();if(!p.length)return;const k=today(),w=myWork(k);if(!w||!w.in)return;
+  const mine=p.filter(x=>x.day===k).map(({day,...x})=>x),rest=p.filter(x=>x.day!==k&&x.day>=addD(k,-1));if(!mine.length){netaPendSet(rest);return}
+  try{const neta=(w.neta||[]).concat(mine);await db().doc('work/'+wid(k)).update({neta});w.neta=neta;netaPendSet(rest);say(`📰 話したネタ${mine.length}件を日報に入れました`)}catch(e){console.warn('neta flush',e)}}
+const _clockIn=clockIn;clockIn=async function(){const r=await _clockIn.apply(this,arguments);try{await netaFlush()}catch(e){}return r};
+function netaGuests(){try{return S.members.filter(m=>!m.tr&&!m.left&&m.name).map(m=>m.name).sort((a,b)=>a.localeCompare(b,'ja'))}catch(e){return []}}
+function netaForm(pre){pre=pre||{};const gs=netaGuests();
+  const o=ov(`<h3>📰 ゲストに話したネタ</h3><div class="ksf">
+   <label>話したネタ<input id="ntt" maxlength="60" value="${E(pre.title||'')}" placeholder="例：冬の朝の血圧"></label>
+   <label>分野<select id="ntc">${NETA_CATS.map(c=>`<option ${c===pre.cat?'selected':''}>${E(c)}</option>`).join('')}</select></label>
+   <label>話したゲスト（えらばなくてもOK）<select id="ntg"><option value="">（えらばない）</option>${gs.map(n=>`<option>${E(n)}</option>`).join('')}</select></label>
+   <label>ゲストの反応・ひとこと（なくてもOK）<input id="ntm" maxlength="200" placeholder="例：さっそく今夜やってみると言っていた"></label>
+   <button type="button" class="ksbtn w" id="ntok">🎉 日報に記録する</button></div>`);
+  o.querySelector('#ntok').onclick=async()=>{const title=o.querySelector('#ntt').value.trim();if(!title){alert('話したネタを入れてね');return}
+    const x={title,cat:o.querySelector('#ntc').value,guest:o.querySelector('#ntg').value,memo:o.querySelector('#ntm').value.trim(),t:Date.now(),from:pre.from||''};
+    o.querySelector('#ntok').disabled=true;try{await netaSave(x);o.remove();draw()}catch(e){o.querySelector('#ntok').disabled=false;alert('記録できませんでした：'+(e.code||e.message||e)+'\nFirestoreのルールで work の neta を書けるようにしてください。')}}}
+function netaCardHTML(){const k=today(),w=myWork(k),list=((w&&w.neta)||[]).slice().sort((a,b)=>b.t-a.t),pend=netaPend().filter(x=>x.day===k);
+  const row=x=>`<li><b>${E(x.title)}</b><small>${hm(x.t)}　${E(x.cat||'')}${x.guest?`　🙋 ${E(x.guest)}さん`:''}${x.memo?`　💬 ${E(x.memo)}`:''}</small></li>`;
+  let own='';if(isOwn()&&D.allWork){const all=D.allWork.filter(x=>x.date===k&&(x.neta||[]).length&&!same(x.name,TNm()));
+    if(all.length)own=`<h4 style="margin:10px 0 4px">👑 今日みんなが話したネタ</h4><ul class="ntl">${all.map(x=>`<li><b>${E(x.name)}さん　${x.neta.length}件</b><small>${x.neta.map(n=>E(n.title)+(n.guest?`（${E(n.guest)}さん）`:'')).join('／')}</small></li>`).join('')}</ul>`}
+  return `<div class="ksc"><h3>📰 今日ゲストに話したネタ（日報）</h3>
+   ${list.length||pend.length?`<ul class="ntl">${list.map(row).join('')}${pend.map(x=>row(x).replace('</small>','　⏳出勤後に日報へ</small>')).join('')}</ul>`:`<div class="ksnote">Talkの女神の「ネタトーク」でネタを読んで、ゲストに話したら「ゲストに話した！」を押そう。ここに記録されます。</div>`}
+   <button type="button" class="ksbtn w sm" data-act="netaadd">＋ 話したネタを記録する</button>${own}</div>`}
+const _vClock=vClock;vClock=function(){return _vClock.apply(this,arguments)+netaCardHTML()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="netaadd"]');if(b&&tab==='kqstaff'){e.stopPropagation();netaForm({})}},true);
+// Talkの女神から開かれたとき
+(function(){let q=null;try{const p=new URLSearchParams(location.search);if(p.get('neta')){q={title:p.get('neta').slice(0,60),cat:p.get('nc')||'',from:p.get('from')||'talk'};sessionStorage.setItem('kq-neta-in',JSON.stringify(q));p.delete('neta');p.delete('nc');p.delete('from');const s=p.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash)}else q=JSON.parse(sessionStorage.getItem('kq-neta-in')||'null')}catch(e){}
+  if(!q)return;let n=0;const tick=async()=>{if(!isTr()){if(++n<180)setTimeout(tick,1000);return}
+    try{sessionStorage.removeItem('kq-neta-in')}catch(e){}try{await load(1)}catch(e){}open('clock');setTimeout(()=>netaForm(q),300)};setTimeout(tick,800)})();
 // ---------- 声だけモードなど外から使う API ----------
 const ready=async()=>{if(!isTr())throw new Error('トレーナーでログインしてください');await load()};
 window.KQ_STAFF={open,
