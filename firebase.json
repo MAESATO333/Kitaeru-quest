@@ -7,7 +7,8 @@
       "README.md",
       ".github/**",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "functions/**"
     ],
     "headers": [
       {
@@ -40,6 +41,11 @@
         "source": "/talk/",
         "destination": "https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB",
         "type": 302
+      },
+      {
+        "source": "/talkapp",
+        "destination": "/talkapp/",
+        "type": 301
       }
     ],
     "rewrites": [
@@ -104,5 +110,16 @@
         "destination": "/index.html"
       }
     ]
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.log"
+      ]
+    }
+  ]
 }
