@@ -140,6 +140,7 @@ async function aiModel(){if(AIX)return AIX;const [A,B]=await Promise.all([import
   const app=(A.getApps().find(a=>a.name==='kqai'))||A.initializeApp(cfg,'kqai');AIX={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()}),i:0};return AIX}
 async function aiDraft(g,f){
   const key='kq-rcai-'+ymd(Date.now());let n=0;try{n=+localStorage.getItem(key)||0}catch(e){}if(n>=60)throw new Error('limit');
+  if(window.KQ_AICAP&&!(await KQ_AICAP.take('draft')))throw new Error('cap');/* v223 ジム全体の月の上限 */
   const facts={月:monL(f.mon),今月のEXP:f.exp||0,先月のEXP:f.expPrev||0,レベル:f.lv1>f.lv0?`Lv${f.lv0}→Lv${f.lv1}`:(f.lv?`Lv${f.lv}`:null),記録した日数:f.days||0,記録の内訳:f.rec,花マルの回数:f.hana||0,花マルの宿題:f.hanaTxt,
     食事ノート:f.meal?{つけた日数:f.meal.days,野菜の皿数:f.meal.veg}:null,フォーム:f.forms?{撮影回数:f.forms,いちばん伸びた種目:f.formUp||null}:null,からだ美人:f.body?{測った回数:f.body.n,良くなった項目:f.body.up.map(x=>`${x.l} ${x.dir>0?'+':'-'}${x.df}${x.u}`)}:null,チーム対抗戦1位の回数:f.wins||0,
     トレーナー評価でよかった項目:f.teval||[],半年のEXPの推移:(f.series||[]).map(x=>`${monL(x.m)} ${x.v}`),トレーナーのメモから良いところ:f.memo,ほかの良いこと:f.extra};
@@ -150,7 +151,7 @@ async function aiDraft(g,f){
 JSONだけを返す：{"hello":"あいさつ（60字くらい）","good":["いいところ（1つ40〜70字）を3〜6こ"],"growth":"成長のようす（80字くらい）","msg":"トレーナーからのことば（80字くらい）"}
 データ：${JSON.stringify(facts)}`;
   const X=await aiModel();let last=null;
-  for(let i=X.i;i<AIM.length;i++){try{const mdl=X.B.getGenerativeModel(X.ai,{model:AIM[i],generationConfig:{responseMimeType:'application/json',temperature:0.6}});
+  for(let i=X.i;i<AIM.length;i++){try{const mdl=X.B.getGenerativeModel(X.ai,{model:AIM[i],generationConfig:Object.assign({responseMimeType:'application/json',temperature:0.6},/2\.5/.test(AIM[i])?{thinkingConfig:{thinkingBudget:0}}:{})});
     const r=await mdl.generateContent(P);X.i=i;try{localStorage.setItem(key,String(n+1))}catch(e){}
     const j=JSON.parse(r.response.text().replace(/^```(json)?|```$/g,'').trim());const nm=s=>E(safeText(String(s||'').replace(/〇〇|○○/g,g.name)));
     const good=(Array.isArray(j.good)?j.good:[]).map(nm).filter(Boolean).slice(0,7);if(!good.length)throw new Error('empty');
@@ -158,7 +159,7 @@ JSONだけを返す：{"hello":"あいさつ（60字くらい）","good":["い�
   throw last||new Error('ai')}
 
 async function makeDraft(g,mon,mode){const f=await gather(g,mon);let d=null;
-  if(mode!=='tpl'){try{d=await aiDraft(g,f)}catch(e){console.warn('report AI',e);if(mode==='ai')say('🤖 AIが使えなかったので、テンプレートで作りました（AIの設定待ちかもしれません）')}}
+  if(mode!=='tpl'){try{d=await aiDraft(g,f)}catch(e){console.warn('report AI',e);if(mode==='ai'&&!(e&&e.message==='cap'))say('🤖 AIが使えなかったので、テンプレートで作りました（AIの設定待ちかもしれません）')}}
   if(!d)d=tplDraft(g,f);
   const nums={exp:f.exp||0,expPrev:f.expPrev||0,lv0:f.lv0||0,lv1:f.lv1||f.lv||0,total:f.total||0,days:f.days||0,hana:f.hana||0,meal:f.meal?f.meal.days:0,forms:f.forms||0,body:f.body?f.body.n:0,wins:f.wins||0};
   return Object.assign(d,{nums,series:f.series||[],uid:f.uid})}

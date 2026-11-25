@@ -170,7 +170,8 @@ function shrink(file,max){return new Promise((ok,ng)=>{const fr=new FileReader()
 
 // ---------- AI判定（設定されたときだけ） ----------
 // window.KQ_MEAL_AI = async (jpegDataUrl) => [{n,k,p,f,c,q}] を入れると「🤖 AIで判定」が使えるようになる。
-const aiReady=()=>typeof window.KQ_MEAL_AI==='function'&&!!(window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length);
+const aiFull=()=>!!(window.KQ_AICAP&&KQ_AICAP.full);
+const aiReady=()=>!aiFull()&&typeof window.KQ_MEAL_AI==='function'&&!!(window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length);
 function matchFood(name){const s=String(name||'').replace(/\s/g,'');if(!s)return null;let best=null,bs=0;FD.forEach(f=>{const b=f.n.replace(/（.*?）/g,'');let sc=0;if(s===b)sc=100;else if(s.includes(b)||b.includes(s))sc=50+Math.min(b.length,s.length);if(sc>bs){bs=sc;best=f}});return bs>=52?best:null}
 
 
@@ -275,8 +276,9 @@ const AIP=`この写真の食事に写っている料理・食品をすべて見
 食べ物が写っていなければ空の配列。JSONの配列だけを返す：[{"n":"料理名","k":数値,"p":数値,"f":数値,"c":数値,"cat":"veg"}]`;
 if(!window.KQ_MEAL_AI)window.KQ_MEAL_AI=async function(dataUrl){
   if(!fbOk())throw new Error('login');const key='kq-ai-'+dk(Date.now());let n=0;try{n=+localStorage.getItem(key)||0}catch(e){}if(n>=20){say('🤖 AI判定は1日20回までです');throw new Error('limit')}
+  if(window.KQ_AICAP&&!(await KQ_AICAP.take('photo'))){try{render()}catch(e){}throw new Error('cap')}/* v223 ジム全体の月の上限 */
   const X=await aiModel();const b64=dataUrl.split(',')[1];let last=null;
-  for(let i=X.i;i<AIM.length;i++){try{const mdl=X.B.getGenerativeModel(X.ai,{model:AIM[i],generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+  for(let i=X.i;i<AIM.length;i++){try{const mdl=X.B.getGenerativeModel(X.ai,{model:AIM[i],generationConfig:Object.assign({responseMimeType:'application/json',temperature:0.2},/2\.5/.test(AIM[i])?{thinkingConfig:{thinkingBudget:0}}:{})});
     const r=await mdl.generateContent([AIP,{inlineData:{data:b64,mimeType:'image/jpeg'}}]);X.i=i;try{localStorage.setItem(key,String(n+1))}catch(e){}
     const t=r.response.text().replace(/^```(json)?|```$/g,'').trim();const a=JSON.parse(t);return Array.isArray(a)?a.slice(0,12):[]}catch(e){last=e;if(!/not.?found|404|unsupported|is not supported/i.test(String(e&&e.message)))break}}
   console.warn('AI',last);const msg=String(last&&(last.code||last.message)||'');if(/api-not-enabled|PERMISSION|403|not been used|disabled/i.test(msg))say('🤖 AIの準備がまだです（管理人の設定待ち）。リストからえらんでください');throw last||new Error('ai')};
@@ -421,7 +423,7 @@ function addHtml(m,rich){const a=VIEW.add,sl=SLOTS.find(s=>s[0]===a.slot);const 
    ${a.ph?`<img class="mnprev" src="${a.ph}" alt="撮った写真"><div class="mnrow"><button type="button" class="mnbig g" data-mncam>📷 撮りなおす</button><button type="button" class="mnbig" style="background:#b0a890;box-shadow:none" data-mnphx>写真を外す</button></div>`
     :`<div class="mnrow"><button type="button" class="mnbig" data-mncam>📷 カメラで撮る</button><button type="button" class="mnbig g" data-mnalb>🖼 アルバムから</button></div>`}
    <input type="file" id="mncam" accept="image/*" capture="environment" hidden><input type="file" id="mnalb" accept="image/*" hidden>
-   ${a.ph?(aiReady()?`<button type="button" class="mnbig ai" data-mnai ${a.busy?'disabled':''}>${a.busy?'🤖 判定中…':'🤖 AIで料理とカロリーを判定'}</button>`:`<div class="mnnote">📷 写真に写っている料理を、下のリストからえらんでください。カロリーの目安を自動で計算します。<br>🤖 AIが写真から自動で判定する機能は、ただいま準備中です。</div>`):''}
+   ${a.ph?(aiReady()?`<button type="button" class="mnbig ai" data-mnai ${a.busy?'disabled':''}>${a.busy?'🤖 判定中…':'🤖 AIで料理とカロリーを判定'}</button>`:`<div class="mnnote">📷 写真に写っている料理を、下のリストからえらんでください。カロリーの目安を自動で計算します。<br>${aiFull()?'🤖 今月はAI判定の回数が上限になったので、来月1日までお休みです。':'🤖 AIが写真から自動で判定する機能は、ただいま準備中です。'}</div>`):''}
   </div>
   <div class="mnc"><div class="mnh">🍱 食べたもの <small>${a.items.length?`合計 ${Math.round(s.k)} kcal`:''}</small></div>
    ${a.items.length?`<div class="mnsel">${a.items.map((i,x)=>`<div><span>${E(i.n)}<br><small>${Math.round(i.k*i.q)} kcal${rich?`・P${Math.round(i.p*i.q)} F${Math.round(i.f*i.q)} C${Math.round(i.c*i.q)}`:''}</small></span><select data-mnq="${x}">${QN.map(([v,l])=>`<option value="${v}" ${v===i.q?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="mnx" data-mnrm="${x}">✕</button></div>`).join('')}</div>`:'<div class="mnnote">下のリストからタップして追加します（何品でもOK）。</div>'}
@@ -491,7 +493,7 @@ function bindAdd(v,m,rich){const a=VIEW.add;const re=()=>{a.memo=(v.querySelecto
     const dd=DY(m,VIEW.d);if(!dd.xp&&VIEW.d===dk(now0())){dd.xp=1;const lt=window.logType;try{window.logType='none'}catch(e){}gain(m,'end',rich?15:8,rich?'🥗 食事セラピー：💖カロリー美人をつけました':'💖 カロリー美人（食事ノート）をつけました')}
     save();const cel=checkGoals(m,VIEW.d);const s=sumOf([r]);VIEW.add=null;
     {const g=GL(m).kcal,tot=sumOf(dayRec(m,VIEW.d)).k,h=HN(pickHero(m,r.id));if(!cel&&g&&VIEW.d===dk(now0())){say(`${h.name}「${tot<=g?CHEER.under[0].replace('{n}',Math.round(g-tot)):pick(CHEER.over,r.id)}」`)}else if(!cel)say(`記録しました（${Math.round(s.k)} kcal）`)}draw();window.scrollTo(0,0)};
-  async function runAI(){if(!aiReady()||!a.ph||a.busy)return;a.busy=1;re();try{const res=await window.KQ_MEAL_AI(a.ph);let n=0;(res||[]).forEach(x=>{if(!x||!x.n)return;const mf=matchFood(x.n);a.items.push({n:String(x.n).slice(0,40),k:+x.k||(mf?mf.k:0),p:+x.p||(mf?mf.p:0),f:+x.f||(mf?mf.f:0),c:+x.c||(mf?mf.c:0),cat:x.cat||(mf?mf.cat:''),q:+x.q||1});n++});a.ai=n?1:0;say(n?`🤖 ${n}品みつけました。ちがっていたら✕で消して、リストから追加してください`:'🤖 料理を見つけられませんでした。リストからえらんでください')}catch(e){say('🤖 AI判定ができませんでした。リストからえらんでください')}a.busy=0;re()}}
+  async function runAI(){if(!aiReady()||!a.ph||a.busy)return;a.busy=1;re();try{const res=await window.KQ_MEAL_AI(a.ph);let n=0;(res||[]).forEach(x=>{if(!x||!x.n)return;const mf=matchFood(x.n);a.items.push({n:String(x.n).slice(0,40),k:+x.k||(mf?mf.k:0),p:+x.p||(mf?mf.p:0),f:+x.f||(mf?mf.f:0),c:+x.c||(mf?mf.c:0),cat:x.cat||(mf?mf.cat:''),q:+x.q||1});n++});a.ai=n?1:0;say(n?`🤖 ${n}品みつけました。ちがっていたら✕で消して、リストから追加してください`:'🤖 料理を見つけられませんでした。リストからえらんでください')}catch(e){if(!/^(cap|limit)$/.test(e&&e.message))say('🤖 AI判定ができませんでした。リストからえらんでください')}a.busy=0;re()}}
 
 // ---------- 入口（冒険者・記録・マイページ） ----------
 function entryBtn(m){const rich=isRich(m);const s=sumOf(dayRec(m,dk(now0())));return `<button type="button" class="mnentry ${rich?'rich':''}" data-mngo><span class="ic">💖</span><span><b>カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}📓 食事ノート ・ ${s.k?`今日 ${Math.round(s.k)} kcal ・ `:''}📷 写真でカロリーの目安</small></span></button>`}
