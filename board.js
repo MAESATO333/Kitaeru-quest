@@ -14,6 +14,8 @@ const P2=n=>String(n).padStart(2,'0');
 const ONL=n=>window.kqOnline?kqOnline(n):/オンライン|Zoom/i.test(n||''),KIND=p=>window.kqKind?kqKind(p):(/YOGA|ヨガ|食事/.test(p||'')?'レッスン':'トレーニング');
 const dkey=t=>{const d=new Date(t);return `${d.getFullYear()}-${P2(d.getMonth()+1)}-${P2(d.getDate())}`};
 const today=()=>dkey(Date.now()+((S.dayShift||0)*864e5));
+/* MITSUさん 2026-11-25：入室QR（毎日かわる）は朝6時に切りかえ。0時〜6時は前の日のQRのまま */
+const QR_HOUR=6,qday=()=>dkey(Date.now()-QR_HOUR*36e5+((S.dayShift||0)*864e5));
 const hmOf=t=>{const d=new Date(t);return `${d.getHours()}:${P2(d.getMinutes())}`};
 const WD='日月火水木金土';
 const jpDay=k=>{const [y,m,d]=k.split('-').map(Number);const w=new Date(y,m-1,d).getDay();return `${m}月${d}日（${WD[w]}）`};
@@ -60,8 +62,8 @@ const st=document.createElement('style');st.textContent=`
 // =====================================================================
 const rnd=()=>{const a=new Uint8Array(9);crypto.getRandomValues(a);return Array.from(a,b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('')};
 async function qrDoc(){const r=db().doc('qrcode/today');const d=await r.get();let x=d.exists?d.data():null;
-  if(!x||!x.code||(!x.fixed&&x.date!==today())){x={code:rnd(),date:today(),fixed:!!(x&&x.fixed),by:TNm(),t:Date.now()};await r.set(x)}return x}
-async function setFixed(f){const x={code:rnd(),date:today(),fixed:!!f,by:TNm(),t:Date.now()};await db().doc('qrcode/today').set(x);return x}
+  if(!x||!x.code||(!x.fixed&&x.date!==qday())){x={code:rnd(),date:qday(),fixed:!!(x&&x.fixed),by:TNm(),t:Date.now()};await r.set(x)}return x}
+async function setFixed(f){const x={code:rnd(),date:qday(),fixed:!!f,by:TNm(),t:Date.now()};await db().doc('qrcode/today').set(x);return x}
 async function qrImg(text){await loadLib('/lib/qrcode.js',()=>typeof window.qrcode==='function');const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:8,margin:2,scalable:true})}
 async function showQR(){if(!isTr()){alert('受付のQRは、トレーナーのアカウントでログインした時に出せます。');return}
   const ov=document.createElement('div');ov.className='kqov';ov.innerHTML='<div class="kqbox"><p>QRコードを用意しています…</p></div>';document.body.appendChild(ov);
@@ -71,15 +73,15 @@ async function showQR(){if(!isTr()){alert('受付のQRは、トレーナーの�
      <div style="font-size:13px;color:#6b7550">333GYM ・ キタエル・クエスト</div><h3>🚪 入室QRコード</h3>
      <div class="qr">${svg}</div>
      <p><b>スマホのカメラで読みとってね！</b><br>キタエル・クエストにログインしたまま開くと、入室が記録されます（根性＋20）。<br><small>アプリの「📷 QRで入室」からも読めます。</small></p>
-     <p style="font-size:12px;color:#7a8460">${x.fixed?'🖨 印刷用：このQRはずっと同じです（作りなおすまで）':`📅 ${jpDay(today())} 専用：毎日0時すぎに新しいQRに変わります`}</p>
+     <p style="font-size:12px;color:#7a8460">${x.fixed?'🖨 印刷用：このQRはずっと同じです（作りなおすまで）':`📅 ${jpDay(qday())} 朝6時〜翌朝6時：毎朝6時に新しいQRに変わります`}</p>
      <div class="row"><button type="button" data-m="0" class="${x.fixed?'':'on'}">📅 毎日かわる（タブレット用）</button><button type="button" data-m="1" class="${x.fixed?'on':''}">🖨 ずっと同じ（印刷用）</button><button type="button" data-p>🖨 印刷する</button></div>
-     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">「毎日かわる」は、受付のタブレットにこの画面を出しておく使い方です（家から入室できないので安心）。<br>「ずっと同じ」は紙に印刷して貼る使い方です。印刷したQRを無効にしたい時は、もう一度「ずっと同じ」を押すと新しいQRになります。</p>`;
+     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">「毎日かわる」は、受付のタブレットにこの画面を出しておく使い方です（毎朝6時に新しくなるので、家から入室できなくて安心）。<br>「ずっと同じ」は紙に印刷して貼る使い方です。印刷したQRを無効にしたい時は、もう一度「ずっと同じ」を押すと新しいQRになります。</p>`;
     ov.querySelector('.x').onclick=close;
     ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{const f=b.dataset.m==='1';if(f&&!(cur&&cur.fixed)&&!confirm('印刷用のQR（ずっと同じ）にしますか？\n今までのQRは使えなくなります。'))return;if(f&&cur&&cur.fixed&&!confirm('新しい印刷用QRを作りなおしますか？\n前に印刷したQRは使えなくなります。'))return;try{draw(await setFixed(f))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}});
     ov.querySelector('[data-p]').onclick=()=>{document.body.classList.add('kqprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('kqprint'),500)},100)}}
   try{await draw(await qrDoc())}catch(e){ov.firstChild.innerHTML=`<button type="button" class="x">✕</button><p>QRコードを出せませんでした。<br><small>［${E(e.code||e.message||e)}］${e.code==='permission-denied'?'Firestoreのルール（qrcode）の貼りかえが必要です。':'通信を確認して、もう一度ためしてください。'}</small></p>`;ov.querySelector('.x').onclick=close;return}
   // 毎日かわるモード：日付が変わったら自動で新しいQRに
-  tm=setInterval(async()=>{if(!document.body.contains(ov)){clearInterval(tm);return}if(cur&&!cur.fixed&&cur.date!==today()){try{await draw(await qrDoc())}catch(e){}}},60000)}
+  tm=setInterval(async()=>{if(!document.body.contains(ov)){clearInterval(tm);return}if(cur&&!cur.fixed&&cur.date!==qday()){try{await draw(await qrDoc())}catch(e){}}},60000)}
 
 // ---------- 💻 オンライン（Zoom）参加の合言葉 v201 ----------
 // トレーナーがZoomの画面共有でこの画面を見せる → ゲストはスマホでQRを読むか、アプリに合言葉（6文字）を入れる。
