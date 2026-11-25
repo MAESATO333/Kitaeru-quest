@@ -32,20 +32,26 @@ const lsPut=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const ST=()=>window.KQ_STAFF||null;
 const heroCv=(k,w)=>`<canvas data-hero="${E(k)}" style="width:${w||44}px;height:auto;aspect-ratio:27/22;image-rendering:pixelated;flex:0 0 ${w||44}px" aria-hidden="true"></canvas>`;
 function ov(html){const o=document.createElement('div');o.className='kqov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.innerHTML=`<div class="kqbox" style="text-align:left"><button type="button" class="x" aria-label="閉じる">✕</button>${html}</div>`;document.body.appendChild(o);o.querySelector('.x').onclick=()=>o.remove();return o}
-function giveExp(xp,text,stat){if(!xp)return;try{if(typeof trMember!=='function'||typeof gain!=='function')return;gain(trMember(TNm()),stat||'grit',xp,text)}catch(e){console.warn('exp',e)}}
+// v212 MITSUさん：営業トーク練習（Talkの女神）のEXPだとゲストには絶対に分からないように、キタ酒場などでは「🌟 トレーナーの特訓」と出す。
+// 本当の中身は f.adm（管理ページのトレーナーだけが見る）。
+const TALK_LABEL='🌟 トレーナーの特訓';
+function giveExp(xp,text,stat){if(!xp)return;try{if(typeof trMember!=='function'||typeof gain!=='function')return;gain(trMember(TNm()),stat||'grit',xp,TALK_LABEL);
+  const f=(S.feed||[])[0];if(f&&String(f.text||'').startsWith(TALK_LABEL)){f.adm=text;f.src='talk';save()}}catch(e){console.warn('exp',e)}}
+// 前のバージョンで入った「💼 営業トーク練習…」の記録も、ゲストに見える文字を言いかえる
+try{let ch=0;(S.feed||[]).forEach(f=>{if(typeof f.text==='string'&&f.text.startsWith('💼 営業トーク練習')){f.adm=f.text;f.text=TALK_LABEL;f.src='talk';ch=1}});if(ch)save()}catch(e){}
 
 const st=document.createElement('style');st.textContent=`
 .kkgo{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;border:3px solid #2f8f5b;background:linear-gradient(135deg,#e9fbef,#fffbe6);border-radius:16px;padding:10px 12px;font:inherit;text-align:left;cursor:pointer;color:#1d4a30;box-shadow:0 3px 0 #1f6a40}
 .kkgo span{flex:1;display:grid;min-width:0}.kkgo b{font-size:17px}.kkgo small{font-size:12px;color:#4d6a58;line-height:1.5}.kkgo i{font-style:normal;font-size:26px;color:#2f8f5b}
 .kkgo em{font-style:normal;background:#e8452c;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:900;margin-left:4px}.kkgo em.g{background:#2f8f5b}
 .kksal .kkhero{display:flex;gap:8px;align-items:flex-start;background:#fbfff3;border:2px dashed #cfe3a8;border-radius:12px;padding:6px 8px;margin:6px 0}.kksal .kkhero p{margin:0;font-size:13px;line-height:1.6}
-.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
+.kktx{margin:8px 0;background:#f3f0fa;border:1px solid #d9cfee;border-radius:12px;padding:8px 10px}.kktxh{font-weight:900;font-size:13.5px;margin-bottom:4px}.kktxh small{font-weight:700;color:#7a6fb0;font-size:11px;margin-left:4px}.kktx table{width:100%;border-collapse:collapse;font-size:13px}.kktx th,.kktx td{padding:3px 4px;text-align:right;border-bottom:1px solid #e6e0f3}.kktx th:first-child,.kktx td:first-child{text-align:left}.kktx tr.me td{background:#fff6c9;font-weight:800}.kktx tfoot td{border:0;font-weight:800}.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
 `;document.head.appendChild(st);
 
 // ---------- 💼 営業トーク練習 ----------
 const D={at:0,busy:0,sales:[],err:''};
 async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<60000)return;D.busy=1;
-  try{const s=await db().collection('salesTalk').where('date','>=',addD(today(),-60)).get();const a=[];s.forEach(d=>a.push(Object.assign({id:d.id},d.data())));D.sales=a;D.err=''}catch(e){console.warn('salesTalk',e);D.err=e.code||e.message||String(e)}
+  try{const s=await db().collection('salesTalk').get();const a=[];s.forEach(d=>a.push(Object.assign({id:d.id},d.data())));D.sales=a;D.err=''}catch(e){console.warn('salesTalk',e);D.err=e.code||e.message||String(e)}
   D.at=Date.now();D.busy=0}
 const SXP_DAY=100;
 function salesExp(min,score){let x=Math.min(30,Math.max(5,Math.round(+min||0)));const s=+score;if(score!==''&&score!=null&&s>=80)x+=20;else if(score!==''&&score!=null&&s>=60)x+=10;return x}
@@ -70,10 +76,18 @@ function salesCard(){const me0=TNm(),td=today(),k0=addD(td,-((new Date(now()).ge
   return `<h3>💼 営業トーク練習</h3><div class="kkhero">${heroCv(h.key)}<p><b>${E(h.name)}</b>：${mine.some(s=>s.date===td)?'今日も練習したね！ 話す力は、使うほどきたえられるよ。':`${E(me0)}さん、今日の営業トーク練習はまだだよ。Talkの女神で5分だけやってみよう！`}</p></div>
    <div class="ksnums"><div><b>${mw.length}</b>今週の回数</div><div><b>${mw.reduce((a,s)=>a+(+s.min||0),0)}</b>今週の分</div><div><b>${todayExp()}</b>今日のEXP</div></div>
    <div class="ksbar"><a class="ksbtn g sm" href="${E((ST()&&ST().talkApp)||'/talk')}" target="_blank" rel="noopener" style="text-decoration:none">🎙 Talkの女神で練習する</a><button type="button" class="ksbtn w sm" data-kksadd>＋ 練習を記録する</button></div>
+   ${talkExpTable(me0,td,k0)}
    ${rk.length?`<div style="font-weight:900;font-size:13.5px;margin:8px 0 4px">🏆 今週の営業トーク番付（練習した分）</div><ol class="kkrank">${rk.map(([n,v],i)=>`<li>${['🥇','🥈','🥉'][i]||'・'} <b>${E(n)}</b><small>${v.n}回</small><i>${v.m}分</i></li>`).join('')}</ol>`:''}
    ${mine.length?`<details style="margin-top:6px"><summary>📒 わたしの練習（${mine.length}）</summary><ul class="ksl">${mine.slice(0,20).map(s=>`<li><b>${E(jpDay(s.date))}</b><span>${s.src==='talk'?'🎙 ':''}${E(s.theme)} ${s.min}分${s.score!=null?`　${s.score}点`:''}${s.note?`<br><small>${E(s.note)}</small>`:''}</span><small>+${s.exp}</small></li>`).join('')}</ul></details>`:''}
    ${D.err?`<div class="ksmsg">読みこめませんでした（${E(D.err)}）。Firestoreのルールを貼りかえると直ります。</div>`:''}
    <div class="ksnote" style="margin:6px 0 0">EXP：1分＝1EXP（5〜30）、点数80点以上＋20・60点以上＋10。1日${SXP_DAY}EXPまで。「💪 自分のトレーニング」の冒険者（根性）に入ります。</div>`}
+// v212 管理ページだけ：Talkの女神（営業トーク練習）でもらったEXPを、トレーナーごとにはっきり見せる
+function talkExpTable(me0,td,k0){const mo=td.slice(0,7),T={};D.sales.forEach(s=>{const n=s.name||'?',x=+s.exp||0;const r=T[n]=T[n]||{d:0,w:0,m:0,a:0,n:0};r.a+=x;r.n++;if(s.date===td)r.d+=x;if(s.date>=k0)r.w+=x;if(String(s.date||'').slice(0,7)===mo)r.m+=x});
+  const L=Object.entries(T).sort((a,b)=>b[1].a-a[1].a);if(!L.length)return '';const sum=L.reduce((a,[,r])=>a+r.a,0);
+  return `<div class="kktx"><div class="kktxh">🎙 Talkの女神でもらったEXP <small>トレーナーだけに見えます</small></div>
+   <table><thead><tr><th>トレーナー</th><th>今日</th><th>今週</th><th>今月</th><th>合計</th></tr></thead><tbody>${L.map(([n,r])=>`<tr class="${n===me0?'me':''}"><td>${E(n)}</td><td>${r.d}</td><td>${r.w}</td><td>${r.m}</td><td><b>${r.a}</b></td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>みんなの合計</td><td></td><td></td><td></td><td><b>${sum}</b></td></tr></tfoot></table>
+   <div class="ksnote" style="margin:4px 0 0">ゲストの画面（キタ酒場など）では「${TALK_LABEL}」とだけ出ます。営業の練習だとは分かりません。</div></div>`}
 // スタッフルームの「📋 タスク」タブに、営業トーク練習のカードを入れる
 function placeSales(force){if(tab!=='kqstaff'||!isTr())return;const sel=document.querySelector('.ks .kstabs [data-sub="task"][aria-selected="true"]');let c=document.getElementById('kksal');
   if(!sel){if(c)c.remove();return}const ks=document.querySelector('.ks');if(!ks)return;
