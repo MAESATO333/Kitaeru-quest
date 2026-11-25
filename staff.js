@@ -726,7 +726,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="netaa
 //   smeet/{id} {title,date,minutes[],dec[],open[],next[],src,by,byUid,t}  議事録
 //   stask/{id} {mid,mtitle,x,who,due,min,steps:[{x,done}],pct,st:'open'|'done',log:[{t,date,by,pct,note}],cheer:{名前:t},doneT,by,byUid,t}
 // 声かけ（AIは使わない）：シフトから予約と予定をひいた「空き時間」を出し、今日まだ進めていなければ十勇士が声をかける
-const TALK_APP='https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB';
+const TALK_APP='https://kitaeru-quest.web.app/talk';
 const TK_HERO=['carrot','piman','onion','cabbage','daikon','tomato','pumpkin','broccoli','shoga','imo'];
 const TK_SAY={carrot:'いくぞ！小さな一歩でいいんだ！',piman:'あきらめない心、ちゃんと見てるよ。',onion:'ちょっとずつが、いちばんの近道だよ。',cabbage:'むりしないでね。少しでも進めば花マルだよ。',daikon:'まっすぐ、ひとつだけ。ねらいを決めよう！',tomato:'にっこり始めよう！5分でもOK！',pumpkin:'コツコツが、ゆたかな実りになるよ。',broccoli:'みんなで勝とう！あなたの一歩がチームの力！',shoga:'朝のうちに少しやると、1日がらくになるよ。',imo:'土の中でも根は育つ。見えない努力も大事！'};
 const tkOpen=t=>t.st!=='done';
