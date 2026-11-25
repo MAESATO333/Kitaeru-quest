@@ -2418,7 +2418,7 @@ const lpInfo=x=>{const q=x.leavePlan;if(!q)return '';const at=new Date(q.at||0);
 (function(){
 const P=location.pathname,base=P.replace(/admin\/?$/,'').replace(/[^/]*$/,''),byQ=/[?&]admin=1/.test(location.search);
 window.KQ_GUEST_URL=byQ?P:base;const adminUrl=base+'admin';
-/* v207 MITSUさん：管理ページだけに、スタッフ用の営業練習アプリ「Talkの女神」へのボタン */const TALK_URL='https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB';
+/* v207 MITSUさん：管理ページだけに、スタッフ用の営業練習アプリ「Talkの女神」へのボタン */const TALK_URL='https://kitaeru-quest.web.app/talk';/* MITSUさん 2026-11-25：Talkの女神の正式アドレス */
 function sw(){/* MITSUさん 2026-11-25：ゲストにはトレーナー専用画面へのボタンを出さない。トレーナーとしてログインしたことのある端末だけに出す */let trDev=false;try{if(AUTH.role==='trainer')localStorage.setItem('kq-trdev','1');trDev=localStorage.getItem('kq-trdev')==='1'}catch(e){}const loc=/^(localhost|127\.)/.test(location.hostname);const show=AUTH.role==='trainer'||(!AUTH.on&&(trDev||loc))||(AUTH.on&&!AUTH.user&&trDev);/* ゲスト画面⇄管理ページの切替：いまはトレーナー全員（MITSUさん 2026-11-21） */let d=document.getElementById('pvsw');if(!show){if(d)d.remove();return}
   if(!d){d=document.createElement('div');d.id='pvsw';d.className='pvsw';document.body.appendChild(d)}
   /* v206 MITSUさん：「お試し画面」→ ゲスト画面では「トレーナー・管理画面」。管理ページでは行き先の「ゲスト画面」 */d.innerHTML=(ADMIN?'<span class="pvlb">🔒 管理ページ</span>':'<span class="pvlb g">ゲスト用ページ</span>')+`<a href="${ADMIN?KQ_GUEST_URL:(byQ?P+'?admin=1':adminUrl)}" class="on" title="${ADMIN?'ゲスト画面に移動します':'トレーナー専用画面へ（ログインが必要です）'}">${ADMIN?'ゲスト画面に移動 ➡':'🔒 トレーナー専用画面'}</a>`+(ADMIN?`<a href="${TALK_URL}" target="_blank" rel="noopener" class="talk" title="Talkの女神（営業トークの練習アプリ）を別のタブで開く">🗽 Talkの女神へ</a>`:'')}
