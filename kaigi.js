@@ -45,7 +45,7 @@ const st=document.createElement('style');st.textContent=`
 .kkgo span{flex:1;display:grid;min-width:0}.kkgo b{font-size:17px}.kkgo small{font-size:12px;color:#4d6a58;line-height:1.5}.kkgo i{font-style:normal;font-size:26px;color:#2f8f5b}
 .kkgo em{font-style:normal;background:#e8452c;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:900;margin-left:4px}.kkgo em.g{background:#2f8f5b}
 .kksal .kkhero{display:flex;gap:8px;align-items:flex-start;background:#fbfff3;border:2px dashed #cfe3a8;border-radius:12px;padding:6px 8px;margin:6px 0}.kksal .kkhero p{margin:0;font-size:13px;line-height:1.6}
-.kktx{margin:8px 0;background:#f3f0fa;border:1px solid #d9cfee;border-radius:12px;padding:8px 10px}.kktxh{font-weight:900;font-size:13.5px;margin-bottom:4px}.kktxh small{font-weight:700;color:#7a6fb0;font-size:11px;margin-left:4px}.kktx table{width:100%;border-collapse:collapse;font-size:13px}.kktx th,.kktx td{padding:3px 4px;text-align:right;border-bottom:1px solid #e6e0f3}.kktx th:first-child,.kktx td:first-child{text-align:left}.kktx tr.me td{background:#fff6c9;font-weight:800}.kktx tfoot td{border:0;font-weight:800}.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
+.kktx{margin:8px 0;background:#f3f0fa;border:1px solid #d9cfee;border-radius:12px;padding:8px 10px}.kktxh{font-weight:900;font-size:13.5px;margin-bottom:4px}.kktxh small{font-weight:700;color:#7a6fb0;font-size:11px;margin-left:4px}.kktx table{width:100%;border-collapse:collapse;font-size:13px}.kktx th,.kktx td{padding:3px 4px;text-align:right;border-bottom:1px solid #e6e0f3}.kktx th:first-child,.kktx td:first-child{text-align:left}.kktx tr.me td{background:#fff6c9;font-weight:800}.kktx tfoot td{border:0;font-weight:800}.kktg{margin-top:8px}.kktg details{background:#fff;border:1px solid #e6e0f3;border-radius:10px;padding:6px 8px;margin-top:4px}.kktg details.me{background:#fff6c9}.kktg summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px}.kktg summary span{color:#5a4f80}.kktg .up{color:#1f8a3a}.kktg .dn{color:#c0392b}.kktgb{font-size:12px;color:#6a5f90;margin:4px 0}.kktg ul{margin:0;padding-left:1.1em;font-size:12.5px;line-height:1.6}.kktg li span{color:#7a6fb0}.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
 `;document.head.appendChild(st);
 
 // ---------- 💼 営業トーク練習 ----------
@@ -87,7 +87,17 @@ function talkExpTable(me0,td,k0){const mo=td.slice(0,7),T={};D.sales.forEach(s=>
   return `<div class="kktx"><div class="kktxh">🎙 Talkの女神でもらったEXP <small>トレーナーだけに見えます</small></div>
    <table><thead><tr><th>トレーナー</th><th>今日</th><th>今週</th><th>今月</th><th>合計</th></tr></thead><tbody>${L.map(([n,r])=>`<tr class="${n===me0?'me':''}"><td>${E(n)}</td><td>${r.d}</td><td>${r.w}</td><td>${r.m}</td><td><b>${r.a}</b></td></tr>`).join('')}</tbody>
    <tfoot><tr><td>みんなの合計</td><td></td><td></td><td></td><td><b>${sum}</b></td></tr></tfoot></table>
+   ${talkGrowth(L.map(([n])=>n),me0,td,k0)}
    <div class="ksnote" style="margin:4px 0 0">ゲストの画面（キタ酒場など）では「${TALK_LABEL}」とだけ出ます。営業の練習だとは分かりません。</div></div>`}
+// v222 MITSUさん：練習の回数・時間・何をやったか・どう伸びているかを、トレーナー全員と代表者が見られるように
+function talkGrowth(names,me0,td,k0){const by={};D.sales.forEach(s=>{(by[s.name||'?']=by[s.name||'?']||[]).push(s)});
+  const avg=a=>{const v=a.map(s=>+s.score).filter(x=>x>0);return v.length?Math.round(v.reduce((p,q)=>p+q,0)/v.length):null};
+  return `<div class="kktg"><div class="kktxh">📈 練習の中身と成長 <small>回数・時間・点数</small></div>${names.map(n=>{const a=(by[n]||[]).slice().sort((x,y)=>(y.t||0)-(x.t||0)),w=a.filter(s=>s.date>=k0),p4=a.filter(s=>s.date<k0&&s.date>=addD(k0,-28));
+    const aw=avg(w),ap=avg(p4),tr=aw!=null&&ap!=null?(aw>ap?`<b class="up">↗ +${aw-ap}点</b>`:aw<ap?`<b class="dn">↘ ${aw-ap}点</b>`:'→ 同じ'):'';
+    const mn=w.reduce((p,s)=>p+(+s.min||0),0),all=a.reduce((p,s)=>p+(+s.min||0),0);
+    return `<details class="${n===me0?'me':''}"><summary><b>${E(n)}</b><span>今週 ${w.length}回・${mn}分${aw!=null?`・平均${aw}点`:''} ${tr}</span></summary>
+     <div class="kktgb">これまで ${a.length}回・${all}分　／　前の4週の平均 ${ap!=null?ap+'点':'—'}</div>
+     <ul>${a.slice(0,6).map(s=>`<li><small>${E(jpDay(s.date))}</small> ${E(s.theme||'練習')} <span>${+s.min||0}分${s.score!=null&&s.score!==''?`・${E(s.score)}点`:''}</span></li>`).join('')||'<li>まだありません</li>'}</ul></details>`}).join('')}</div>`}
 // スタッフルームの「📋 タスク」タブに、営業トーク練習のカードを入れる
 function placeSales(force){if(tab!=='kqstaff'||!isTr())return;const sel=document.querySelector('.ks .kstabs [data-sub="task"][aria-selected="true"]');let c=document.getElementById('kksal');
   if(!sel){if(c)c.remove();return}const ks=document.querySelector('.ks');if(!ks)return;
