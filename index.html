@@ -611,6 +611,18 @@ body.admnog header .whol>.dd,body.admnog #who{display:none!important}body.admnog
 body:has(#pvsw) .kqplz{margin-bottom:64px}
 @media (prefers-reduced-motion:reduce){#kqpar .kqpr,.kqpw,.kqpp,.kqsun{animation:none}}
 body.navmin #kqpar{}
+/* 色のつながり（MITSUさん 2026-11-25）：管理ページ＝ビーツ紫、ゲスト画面＝葉っぱ緑。ボタンの色＝行き先・持ち主の色 */
+:root{--admc:#9b2f5e;--gstc:#3f7d20}
+body.adminv .admb,.admb.owb{background:var(--admc)!important;color:#fff!important}
+body.adminv header .whol{border-color:var(--admc)!important}
+body.adminv header .whol>span,header .whol>span.ownp{background:var(--admc)!important;color:#fff!important}
+header .whol>span.ownp{border:0!important}
+body.adminv #whoName{color:var(--admc)!important}
+body.ownerv header .whol{border-color:var(--admc)!important}
+.pvsw .pvlb{background:var(--admc)!important}.pvsw .pvlb.g{background:var(--gstc)!important}
+body.adminv .pvsw{border-color:var(--admc)}body.guestv .pvsw{border-color:var(--gstc)}
+body.adminv .pvsw a.on{background:var(--gstc)!important;color:#fff}
+body.guestv .pvsw a.on{background:var(--admc)!important;color:#fff}
 </style>
 
 </head>
