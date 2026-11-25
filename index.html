@@ -349,7 +349,7 @@ header .whol>.dd{background:none!important;padding:0!important;border-radius:999
 header #modeBtn,header>.hbr{display:none!important}body.member nav [data-t="guild"]{display:none!important}.tnbox{display:flex!important;width:fit-content;margin-left:auto!important}
 body.guestv header .whol>.dd,body.guestv #who{display:none!important}body.adminv #whoName{display:none}
 .whon{font-size:14px;font-weight:800;color:var(--ink,#2b3a1e);padding:3px 12px 3px 6px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
-.admb{display:none}body.adminv .admb{display:inline-block;order:-1;background:#7a2350;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}
+.gstb{display:inline-block;order:-1;background:#3f7d20;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}body.adminv .gstb{display:none}.admb{display:none}body.adminv .admb{display:inline-block;order:-1;background:#7a2350;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}
 body.adminv header{box-shadow:inset 0 -4px 0 #9b2f5e}
 .pvsw{position:fixed;left:8px;bottom:96px;z-index:60;display:flex;gap:2px;background:#fff;border:2px solid #2f6d2a;border-radius:999px;padding:2px;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .pvsw span{padding:3px 6px;color:#2f6d2a}.pvsw a{padding:3px 9px;border-radius:999px;color:#2f6d2a;text-decoration:none}.pvsw a.on{background:#2f6d2a;color:#fff}
@@ -618,7 +618,7 @@ body.navmin #kqpar{}
 <div class="app">
   <header>
     <div class="logo"><div class="vlogo" role="img" aria-label="キタエル・クエスト"><b>キタエル・クエスト</b><span>KITAERU <i>●</i> QUEST</span></div><small style="color:var(--leaf);font-weight:700">試作版</small></div>
-    <span id="admBadge" class="admb">トレーナー管理ページ</span><label class="whol"><span>ゲスト</span><select id="who" aria-label="表示するゲスト"></select><b id="whoName" class="whon"></b></label>
+    <span id="admBadge" class="admb">トレーナー管理ページ</span><span id="gstBadge" class="gstb">ゲスト用ページ</span><label class="whol"><span>ゲスト</span><select id="who" aria-label="表示するゲスト"></select><b id="whoName" class="whon"></b></label>
     <button id="myBtn" class="mode" type="button">マイページ</button><button id="hwBtn" class="mode" type="button">宿題</button><i class="hbr"></i><button id="modeBtn" class="mode" type="button">トレーナー</button>
   </header>
   <main id="view"></main>
