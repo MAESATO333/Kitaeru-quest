@@ -50,7 +50,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
 const SXP_DAY=100;
 function salesExp(min,score){let x=Math.min(30,Math.max(5,Math.round(+min||0)));const s=+score;if(score!==''&&score!=null&&s>=80)x+=20;else if(score!==''&&score!=null&&s>=60)x+=10;return x}
 const todayExp=()=>D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
-async function addSales(r){await load(1);const exp=Math.min(Math.max(0,SXP_DAY-todayExp()),salesExp(r.min,r.score));
+async function addSales(r,quiet){await load(1);const exp=Math.min(Math.max(0,SXP_DAY-todayExp()),salesExp(r.min,r.score));
   const doc={uid:uid(),name:TNm(),date:today(),min:Math.max(1,Math.min(240,Math.round(+r.min||0))),score:r.score===''||r.score==null||isNaN(+r.score)?null:Math.max(0,Math.min(100,Math.round(+r.score))),theme:String(r.theme||'営業トーク').slice(0,60),note:String(r.note||'').slice(0,300),src:r.src==='talk'?'talk':'self',exp,t:Date.now()};
   if(r.rid){const id=`tg_${uid()}_${String(r.rid).replace(/[^\w-]/g,'').slice(0,40)}`;const ref=db().doc('salesTalk/'+id);if((await ref.get()).exists){say('この練習はもう記録されています');return false}await ref.set(doc)}
   else await db().collection('salesTalk').add(doc);
@@ -99,14 +99,22 @@ const dec64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
   if(q.get('sales'))d=dec64(q.get('sales'));else if(q.get('talk')&&q.get('type')==='sales')d={theme:q.get('theme'),min:q.get('min'),score:q.get('score'),note:q.get('note'),id:q.get('id')};
   if(!d)return;sessionStorage.setItem('kq-salesin',JSON.stringify(d));['sales','talk','type','theme','min','score','note','id','from'].forEach(k=>q.delete(k));history.replaceState(null,'',u.pathname+(q.toString()?'?'+q:'')+u.hash)}catch(e){console.warn('sales in',e)}})();
 let gotIn=false;
-function useInbound(){let d=null;try{d=JSON.parse(sessionStorage.getItem('kq-salesin')||'null')}catch(e){}if(!d||!isTr())return false;sessionStorage.removeItem('kq-salesin');gotIn=true;
-  if(ST()&&ST().open)ST().open('task');setTimeout(()=>salesForm({src:'talk',rid:d.id,theme:d.theme||d.title,min:d.min,score:d.score,note:d.note}),400);return true}
+// v219 MITSUさん「自動的に送信する仕組みにして」：とどいた練習は、ボタンを押さなくても自動で記録してEXP（同じIDは1回だけ）
+async function useInbound(){let d=null;try{d=JSON.parse(sessionStorage.getItem('kq-salesin')||'null')}catch(e){}if(!d||!isTr())return false;sessionStorage.removeItem('kq-salesin');gotIn=true;
+  const items=(Array.isArray(d)?d:Array.isArray(d.items)?d.items:[d]).slice(0,30);let n=0,x0=D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
+  for(const it of items){try{if(await addSales({src:'talk',rid:it.id,theme:it.theme||it.title,min:it.min,score:it.score,note:it.note}))n++}catch(e){console.warn('sales auto',e);if(e&&e.code==='permission-denied'){say('営業トーク練習を保存できませんでした（Firestoreのルールの貼りかえが必要です）');break}}}
+  const x1=D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
+  if(ST()&&ST().open)ST().open('task');
+  if(n){const h=HS()[hash(TNm()+today())%Math.max(1,HS().length)]||{key:'carrot',name:'キャロット'};
+    const o=ov(`<div style="text-align:center">${heroCv(h.key,110)}<h3>${E(h.name)}より</h3><p style="font-size:15px;line-height:1.7">🎙 Talkの女神の営業トーク練習が<b>${n}件</b>とどいたよ！<br>自動で記録しておいたよ。話す力、どんどんきたえよう！</p><p style="font-size:20px;font-weight:900;color:#1f6a40">+${Math.max(0,x1-x0)} EXP</p><button type="button" class="ksbtn g" data-ok>やったね！</button></div>`);o.querySelector('[data-ok]').onclick=()=>o.remove()}
+  else say('この練習はもう記録されています');
+  return true}
 
 window.KQ_SALES={add:addSales,form:salesForm,load:()=>load(1),list:()=>D.sales.slice()};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{placeGo();placeSales(1)}catch(e){console.warn(e)}return r};
 // スタッフルームはボタンを押すたびに描きなおすので、見はって入れなおす
 try{const vw=document.getElementById('view');if(vw)new MutationObserver(()=>{if(tab==='kqstaff'&&!document.getElementById('kksal'))try{placeSales(1)}catch(e){}}).observe(vw,{childList:true})}catch(e){}
 let tries=0;const iv=setInterval(()=>{if(++tries>60){clearInterval(iv);return}if(!isTr())return;clearInterval(iv);
-  (ST()&&ST().ready?ST().ready():Promise.resolve()).catch(()=>{}).then(()=>load()).then(()=>{const g=document.getElementById('kkgo');if(g)g.remove();placeGo();if(!useInbound()&&!gotIn&&tab==='guild')setTimeout(daily,1500)})},2500);
+  (ST()&&ST().ready?ST().ready():Promise.resolve()).catch(()=>{}).then(()=>load()).then(()=>{const g=document.getElementById('kkgo');if(g)g.remove();placeGo();if(sessionStorage.getItem('kq-salesin'))useInbound();else if(!gotIn&&tab==='guild')setTimeout(daily,1500)})},2500);
 render();
 })();
