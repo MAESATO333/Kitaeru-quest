@@ -84,8 +84,8 @@ async function gather(g,mon){
   // 🔐 担当トレーナーの記録簿（担当だけ読める）→ 良い文だけ
   try{const q=await FS().collection('ledger').where('gid','==',g.id).get();q.forEach(d=>{const x=d.data();if(!inM(x.t)||x.kind==='care'||x.kind==='body')return;f.memo.push(...posOnly(x.text))})}catch(e){}
   // 💖 カロリー美人（食事ノート）
-  if(uid){try{const q=await FS().collection('meals').where('uid','==',uid).get();const ds=new Set();let n=0,veg=0,st2=0;q.forEach(d=>{const x=d.data();if(!inM(x.t))return;n++;ds.add(x.d);veg+=x.veg||0;st2+=(x.cm||[]).length;(x.cm||[]).forEach(c=>{if(c.text)f.memo.push(...posOnly(c.text))})});
-    if(n)f.meal={n,days:ds.size,veg:Math.round(veg*10)/10,cm:st2}}catch(e){}}
+  if(uid){try{const q=await FS().collection('meals').where('uid','==',uid).get();const ds=new Set();let n=0,veg=0,st2=0,rich=0;q.forEach(d=>{const x=d.data();if(!inM(x.t))return;n++;if(x.rich)rich=1;ds.add(x.d);veg+=x.veg||0;st2+=(x.cm||[]).length;(x.cm||[]).forEach(c=>{if(c.text)f.memo.push(...posOnly(c.text))})});
+    if(n)f.meal={n,days:ds.size,veg:Math.round(veg*10)/10,cm:st2,rich}}catch(e){}}
   // 💗 からだ美人（体の測定）：測った回数と、良くなった項目だけ（体重は目標の向きが人それぞれなので出さない）
   {const BM=[['fat','体脂肪率','%',-1],['waist','ウエスト','cm',-1],['mus','筋肉量','kg',1],['hip','ヒップ','cm',-1],['thigh','太もも','cm',-1],['arm','二の腕','cm',-1],['vis','内臓脂肪','レベル',-1]];
    const L=[],seen=new Set();const add=q=>q.forEach(d=>{if(seen.has(d.id))return;seen.add(d.id);const x=d.data();if(inM(x.t||0)&&x.v)L.push(x)});
@@ -110,7 +110,7 @@ function tplDraft(g,f){const nm=g.name,mo=monL(f.mon),co=f.coach||TN(),sd=nm+f.m
   if(f.days>=2)good.push(`<b>${f.days}日</b>、アプリでトレーニングを記録しました。コツコツ続ける力がすばらしいです。`);
   const rec=Object.entries(f.rec||{}).sort((p,q)=>q[1]-p[1]);if(rec.length)good.push(`${rec.slice(0,3).map(([l,n])=>`${l}を <b>${n}回</b>`).join('、')}記録しました。`);
   if(f.hana)good.push(`宿題をやりとげて、花マル🌸を <b>${f.hana}回</b> もらいました${f.hanaTxt&&f.hanaTxt.length?`（「${E(f.hanaTxt[0])}」など）`:''}。`);
-  if(f.meal)good.push(`💖 カロリー美人（食事ノート）を <b>${f.meal.days}日</b> つけました${f.meal.veg>=3?`。お野菜は合計 <b>${f.meal.veg}皿</b>`:''}！ 食事を見つめる習慣が身についています。`);
+  if(f.meal)good.push(`${f.meal.rich?'💖 カロリー美人（食事ノート）':'📷 食事日記'}を <b>${f.meal.days}日</b> つけました${f.meal.veg>=3?`。お野菜は合計 <b>${f.meal.veg}皿</b>`:''}！ 食事を見つめる習慣が身についています。`);
   if(f.body)good.push(`💗 からだ美人で体を <b>${f.body.n}回</b> 測りました${f.body.up.length?`。${f.body.up.map(x=>`${x.l}が <b>${x.df}${x.u}</b> ${x.dir>0?'アップ':'すっきり'}`).join('、')}！`:'。自分の体と向き合う姿勢がすてきです！'}`);
   if(f.forms)good.push(f.formUp?`📹 フォーム美人で「${E(f.formUp.ex)}」のフォーム点が <b>${f.formUp.from} → ${f.formUp.to}点</b> に！ 見た目にもきれいになっています。`:`📹 フォーム美人でフォームを <b>${f.forms}回</b> 撮って、ていねいにチェックしました。`);
   if(f.wins)good.push(`チーム対抗戦で <b>${f.wins}回</b> 1位に！ チームのみんなの力になりました。`);

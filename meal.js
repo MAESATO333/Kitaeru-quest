@@ -99,7 +99,7 @@ const GF=[// key, アイコン, ラベル, 単位, 説明, プレミアムだけ
  ['asa','🌅','朝ごはんを食べる','','','','on'],['fruit','🍎','くだもの','回','例：1','',''],['snk','🍫','甘いもの・お菓子（まで）','回','例：1（0＝食べない）','','max'],
  ['kan','🍪','間食（まで）','回','例：1','','max'],['late','🌙','夜○時以降は食べない','時','例：21','','late'],
  ['w','💧','水分','杯','例：6','1',''],['p','💪','たんぱく質','g','例：60','1',''],['fat','🧈','脂質（まで）','g','例：50','1','max']];
-const GL=m=>{const r=isRich(m),d=GDEF(r),g=Object.assign({},d,m.mgoals||{});if(m.mgoal&&!g.kcal)g.kcal=+m.mgoal;if(!r){delete g.w;delete g.p;delete g.fat}return g};
+const GL=m=>{const r=isRich(m),d=GDEF(r),g=Object.assign({},d,m.mgoals||{});if(m.mgoal&&!g.kcal)g.kcal=+m.mgoal;if(!r){delete g.kcal;delete g.w;delete g.p;delete g.fat}return g};/* v224 食事日記（食事セラピー以外）はカロリーを使わない */
 const CUS=m=>(m.mcustom||[]).filter(c=>c&&c.l);
 const hinOf=rs=>new Set(rs.flatMap(r=>(r.items||[]).filter(i=>i.n!=='水・お茶').map(i=>i.n.replace(/（≒.*?）/,'')))).size;
 const catCnt=(rs,cat)=>Math.round(rs.reduce((t,r)=>t+(r.items||[]).filter(i=>i.cat===cat).reduce((u,i)=>u+i.q,0),0)*10)/10;
@@ -129,14 +129,14 @@ const wkClr=(m,k,key)=>weekDays(k).some(x=>((DY(m,x).clr||{})[key]));
 function checkGoals(m,k){if(k!==dk(now0()))return;const dd=DY(m,k);dd.clr=dd.clr||{};const R=goalRows(m,k);const nw=R.filter(r=>r.ok&&!(r.week?wkClr(m,k,r.key):dd.clr[r.key]));
   if(!nw.length)return;let xp=0;nw.forEach(r=>{dd.clr[r.key]=1;xp+=r.xp});const D1=R.filter(r=>!r.week);const all=D1.length>=3&&D1.every(r=>dd.clr[r.key]);let t=nw.map(r=>r.ic+r.l.replace(/（.*?）/,'')).join('・');
   if(all&&!dd.clr.all){dd.clr.all=1;xp+=30;t+='　🌟ぜんぶクリア！'}
-  try{window.logType='none'}catch(e){}gain(m,'end',xp,`💖 カロリー美人${isRich(m)?'（食事セラピー）':''}の目標クリア：${t}`);
+  try{window.logType='none'}catch(e){}gain(m,'end',xp,`${isRich(m)?'💖 カロリー美人（食事セラピー）':'📷 食事日記'}の目標クリア：${t}`);
   const top=dd.clr.all&&nw.length?'all':(nw.find(r=>r.key==='kcal')||nw[0]).key,hero=pickHero(m,k+top),text=pick(CHEER[top]||(top.startsWith('w_')?CHEER.week:CHEER.san),k+top+m.id),st=top==='kcal'||top==='all'?'🌸':'🎉';
   addMsg(m,{hero,st,text,xp});save();setTimeout(()=>celebrate(m,{hero,st,title:top==='all'?'🌟 今日の目標 ぜんぶクリア！':top==='kcal'?'🎯 カロリー目標クリア！':top.startsWith('w_')?'📅 今週の目標クリア！':'🏅 目標クリア！',text:text+(nw.length>1?`（${t}）`:''),xp}),350);return true}
 // 自由な目標のテンプレート（トレーナー・ゲストが追加できる）
 const CTPL=[['🫙','発酵食品を食べる','',1,'回','d'],['🦷','よく噛む（ひと口30回）','',1,'','d'],['🥗','野菜から先に食べる','',1,'','d'],['🍵','白湯・お茶を飲む','',3,'杯','d'],['🍚','腹八分目でやめる','',1,'','d'],
  ['⏱','16時間あける（食べない時間）','',1,'','d'],['🌾','玄米・雑穀にする','',1,'回','d'],['🍳','自炊する','',1,'回','w',3],['🚫','お菓子をがまんする','',1,'','w',5],['🐟','お魚を食べる','',1,'回','w',3],['🫘','豆・大豆製品を食べる','',1,'回','d'],['🍺','お酒はおやすみ','',1,'','w',5]];
 function goalEd(g,cus,rich,pfx){return `<div class="mngsb" data-ged="${pfx}">
-  ${GF.filter(f=>rich||!f[5]).map(([k,ic,l,u,ph,,t])=>t==='on'?`<label class="mnchk"><input type="checkbox" data-gk="${k}" ${g[k]?'checked':''}> ${ic} ${l}</label>`
+  ${GF.filter(f=>rich||(!f[5]&&f[0]!=='kcal')).map(([k,ic,l,u,ph,,t])=>t==='on'?`<label class="mnchk"><input type="checkbox" data-gk="${k}" ${g[k]?'checked':''}> ${ic} ${l}</label>`
    :`<label class="mnlab">${ic} ${l}${u?`（${u}）`:''}${t==='max'?' <small>空なら目標なし</small>':''}<input class="mnin" type="number" inputmode="numeric" data-gk="${k}" value="${has(g[k])&&(g[k]||t==='max')?g[k]:''}" placeholder="${ph}"></label>`).join('')}
   <div class="mnh" style="margin-top:6px">⭐ 自由な目標（項目・回数・頻度）</div>
   <div class="mncus" data-gcus>${cus.map(c=>cusRow(c)).join('')}</div>
@@ -275,7 +275,7 @@ const AIP=`この写真の食事に写っている料理・食品をすべて見
 食品の分類catは shu(主食) main(肉・魚・卵・大豆のおかず) veg(野菜・海藻・きのこ) soup(汁物) set(定食・丼) fruit milk snack drink から1つ。
 食べ物が写っていなければ空の配列。JSONの配列だけを返す：[{"n":"料理名","k":数値,"p":数値,"f":数値,"c":数値,"cat":"veg"}]`;
 if(!window.KQ_MEAL_AI)window.KQ_MEAL_AI=async function(dataUrl){
-  if(!fbOk())throw new Error('login');const key='kq-ai-'+dk(Date.now());let n=0;try{n=+localStorage.getItem(key)||0}catch(e){}if(n>=20){say('🤖 AI判定は1日20回までです');throw new Error('limit')}
+  if(!fbOk())throw new Error('login');if(!isRich(me()))throw new Error('notmeal');/* v224 カロリー判定は食事セラピーのゲストだけ */const key='kq-ai-'+dk(Date.now());let n=0;try{n=+localStorage.getItem(key)||0}catch(e){}if(n>=20){say('🤖 AI判定は1日20回までです');throw new Error('limit')}
   if(window.KQ_AICAP&&!(await KQ_AICAP.take('photo'))){try{render()}catch(e){}throw new Error('cap')}/* v223 ジム全体の月の上限 */
   const X=await aiModel();const b64=dataUrl.split(',')[1];let last=null;
   for(let i=X.i;i<AIM.length;i++){try{const mdl=X.B.getGenerativeModel(X.ai,{model:AIM[i],generationConfig:Object.assign({responseMimeType:'application/json',temperature:0.2},/2\.5/.test(AIM[i])?{thinkingConfig:{thinkingBudget:0}}:{})});
@@ -378,9 +378,10 @@ const CSS=`
 `;
 {const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)}
 
-function header(m,rich){return `<h2>💖 カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}<small>${rich?'食事セラピーの食事ノート':'食事ノート'}・</small><small>${E(m.name)}</small></h2>`}
+function header(m,rich){if(!rich)return `<h2>📷 食事日記<small>写真でつけるごはんの日記・</small><small>${E(m.name)}</small></h2>`;return `<h2>💖 カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}<small>${rich?'食事セラピーの食事ノート':'食事ノート'}・</small><small>${E(m.name)}</small></h2>`}
 function dayNav(k){const t=dk(now0());return `<div class="mnc"><div class="mnday"><button type="button" data-mnd="-1">‹ 前の日</button><b>${lbl(k)}${k===t?' 今日':''}</b><button type="button" data-mnd="1" ${k>=t?'disabled':''}>次の日 ›</button></div></div>`}
 function kcalCard(m,k,rich){const rs=dayRec(m,k),s=sumOf(rs),goal=GL(m).kcal||0;
+  if(!rich)return `<div class="mnc"><div class="mnh">🍽 この日のごはん</div><div class="mnmini"><div>🍽 回数<b>${rs.length}</b>回</div><div>🥦 野菜<b>${Math.round(s.veg*10)/10}</b>皿</div><div>📷 写真<b>${rs.filter(r=>r.ph).length}</b>枚</div><div>🔥 連続<b>${streak(m)}</b>日</div></div></div>`;
   const pct=goal?Math.min(100,s.k/goal*100):0;
   let h=`<div class="mnc"><div class="mnh">🍽 この日のカロリー<small>${goal?'🎯 目標 '+goal+' kcal':''}</small></div>
    <div class="mntot"><b>${Math.round(s.k)}</b><span>kcal</span>${goal?`<span>／ 目標 ${goal} kcal（${s.k<=goal?'あと '+Math.round(goal-s.k):Math.round(s.k-goal)+' オーバー'}）</span>`:''}</div>
@@ -393,10 +394,10 @@ function kcalCard(m,k,rich){const rs=dayRec(m,k),s=sumOf(rs),goal=GL(m).kcal||0;
   else h+=`<div class="mnmini"><div>🍽 回数<b>${rs.length}</b>回</div><div>🥦 野菜<b>${Math.round(s.veg*10)/10}</b>皿</div><div>📷 写真<b>${rs.filter(r=>r.ph).length}</b>枚</div><div>🔥 連続<b>${streak(m)}</b>日</div></div>`;
   return h+`</div>`}
 function streak(m){let n=0,k=dk(now0());const has=new Set(NB(m).mnote.map(r=>r.d));if(!has.has(k))k=addDay(k,-1);while(has.has(k)){n++;k=addDay(k,-1)}return n}
-function recHtml(r){const s=sumOf([r]);const meta=[r.tm&&`🕒${E(r.tm)}`,r.hb!=null&&`空腹${r.hb}%→満腹${r.ha}%`,r.sp&&`食べる速さ：${E(r.sp)}`,r.mood&&`気分 ${E(r.mood)}`,r.g!=null&&`我慢度${r.g}%`,r.s!=null&&`満足度${r.s}%`,r.ai&&'🤖AI判定'].filter(Boolean).join('　');
-  return `<div class="mnrec">${r.ph?`<img class="ph" data-ph="${r.id}" alt="食事の写真">`:'<div class="noph">🍽</div>'}<div><ul>${(r.items||[]).map(i=>`<li>${E(i.n)}${i.q!==1?` <small>×${i.q}</small>`:''} <small>${Math.round(i.k*i.q)}kcal</small></li>`).join('')||'<li><small>（料理の記録なし）</small></li>'}</ul>${r.memo?`<div class="meta">📝 ${E(r.memo)}</div>`:''}${meta?`<div class="meta">${meta}</div>`:''}${cmHtml(r.id)}</div><div style="display:grid;gap:4px;justify-items:end"><span class="k">${Math.round(s.k)}<small>kcal</small></span><button type="button" class="mnx" data-mndel="${r.id}" aria-label="消す">✕</button></div></div>`}
+function recHtml(r,rich){if(rich===undefined)rich=true;const s=sumOf([r]);const meta=[r.tm&&`🕒${E(r.tm)}`,r.hb!=null&&`空腹${r.hb}%→満腹${r.ha}%`,r.sp&&`食べる速さ：${E(r.sp)}`,r.mood&&`気分 ${E(r.mood)}`,r.g!=null&&`我慢度${r.g}%`,r.s!=null&&`満足度${r.s}%`,r.ai&&'🤖AI判定'].filter(Boolean).join('　');
+  return `<div class="mnrec">${r.ph?`<img class="ph" data-ph="${r.id}" alt="食事の写真">`:'<div class="noph">🍽</div>'}<div><ul>${(r.items||[]).map(i=>`<li>${E(i.n)}${i.q!==1?` <small>×${i.q}</small>`:''} ${rich?` <small>${Math.round(i.k*i.q)}kcal</small>`:''}</li>`).join('')||'<li><small>（料理の記録なし）</small></li>'}</ul>${r.memo?`<div class="meta">📝 ${E(r.memo)}</div>`:''}${meta?`<div class="meta">${meta}</div>`:''}${cmHtml(r.id)}</div><div style="display:grid;gap:4px;justify-items:end">${rich?`<span class="k">${Math.round(s.k)}<small>kcal</small></span>`:''}<button type="button" class="mnx" data-mndel="${r.id}" aria-label="消す">✕</button></div></div>`}
 function slotsCard(m,k,rich){const rs=dayRec(m,k);
-  return `<div class="mnc">${SLOTS.map(([sk,sl,si])=>{const a=rs.filter(r=>r.slot===sk),s=sumOf(a);return `<div class="mnslot"><div class="mnsh"><span>${si} ${sl}</span><small>${a.length?Math.round(s.k)+' kcal':''}</small></div>${a.map(recHtml).join('')}<button type="button" class="mnadd" data-mnadd="${sk}">＋ ${sl}を記録する（📷写真もOK）</button></div>`}).join('')}</div>`}
+  return `<div class="mnc">${SLOTS.map(([sk,sl,si])=>{const a=rs.filter(r=>r.slot===sk),s=sumOf(a);return `<div class="mnslot"><div class="mnsh"><span>${si} ${sl}</span><small>${rich&&a.length?Math.round(s.k)+' kcal':''}</small></div>${a.map(r=>recHtml(r,rich)).join('')}<button type="button" class="mnadd" data-mnadd="${sk}">＋ ${sl}を記録する（📷写真もOK）</button></div>`}).join('')}</div>`}
 function weekSvg(m,k,rich){const goal=GL(m).kcal||0,ks=[...Array(7)].map((_,i)=>addDay(k,i-6)),v=ks.map(x=>sumOf(dayRec(m,x)).k),mx=Math.max(goal,...v,800)*1.1,W=320,H=150,bw=W/7;
   let s=`<svg class="mnchart" viewBox="0 0 ${W} ${H+22}" role="img" aria-label="7日間のカロリー">`;
   v.forEach((x,i)=>{const h=x/mx*H;s+=`<rect x="${i*bw+8}" y="${H-h}" width="${bw-16}" height="${h}" rx="5" fill="${goal&&x>goal?'#f39a1e':'#9ccc3c'}"/>${x?`<text x="${i*bw+bw/2}" y="${H-h-3}" font-size="10" text-anchor="middle" fill="#55603a">${Math.round(x)}</text>`:''}<text x="${i*bw+bw/2}" y="${H+15}" font-size="10.5" text-anchor="middle" fill="${ks[i]===k?'#e8452c':'#7a8460'}" font-weight="${ks[i]===k?900:400}">${dOf(ks[i]).getMonth()+1}/${dOf(ks[i]).getDate()}</text>`});
@@ -423,14 +424,14 @@ function addHtml(m,rich){const a=VIEW.add,sl=SLOTS.find(s=>s[0]===a.slot);const 
    ${a.ph?`<img class="mnprev" src="${a.ph}" alt="撮った写真"><div class="mnrow"><button type="button" class="mnbig g" data-mncam>📷 撮りなおす</button><button type="button" class="mnbig" style="background:#b0a890;box-shadow:none" data-mnphx>写真を外す</button></div>`
     :`<div class="mnrow"><button type="button" class="mnbig" data-mncam>📷 カメラで撮る</button><button type="button" class="mnbig g" data-mnalb>🖼 アルバムから</button></div>`}
    <input type="file" id="mncam" accept="image/*" capture="environment" hidden><input type="file" id="mnalb" accept="image/*" hidden>
-   ${a.ph?(aiReady()?`<button type="button" class="mnbig ai" data-mnai ${a.busy?'disabled':''}>${a.busy?'🤖 判定中…':'🤖 AIで料理とカロリーを判定'}</button>`:`<div class="mnnote">📷 写真に写っている料理を、下のリストからえらんでください。カロリーの目安を自動で計算します。<br>${aiFull()?'🤖 今月はAI判定の回数が上限になったので、来月1日までお休みです。':'🤖 AIが写真から自動で判定する機能は、ただいま準備中です。'}</div>`):''}
+   ${a.ph&&!rich?`<div class="mnnote">📷 写真だけでもOK。食べたものを下からえらんでおくと、あとで見返しやすくなります。</div>`:a.ph?(aiReady()?`<button type="button" class="mnbig ai" data-mnai ${a.busy?'disabled':''}>${a.busy?'🤖 判定中…':'🤖 AIで料理とカロリーを判定'}</button>`:`<div class="mnnote">📷 写真に写っている料理を、下のリストからえらんでください。カロリーの目安を自動で計算します。<br>${aiFull()?'🤖 今月はAI判定の回数が上限になったので、来月1日までお休みです。':'🤖 AIが写真から自動で判定する機能は、ただいま準備中です。'}</div>`):''}
   </div>
-  <div class="mnc"><div class="mnh">🍱 食べたもの <small>${a.items.length?`合計 ${Math.round(s.k)} kcal`:''}</small></div>
-   ${a.items.length?`<div class="mnsel">${a.items.map((i,x)=>`<div><span>${E(i.n)}<br><small>${Math.round(i.k*i.q)} kcal${rich?`・P${Math.round(i.p*i.q)} F${Math.round(i.f*i.q)} C${Math.round(i.c*i.q)}`:''}</small></span><select data-mnq="${x}">${QN.map(([v,l])=>`<option value="${v}" ${v===i.q?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="mnx" data-mnrm="${x}">✕</button></div>`).join('')}</div>`:'<div class="mnnote">下のリストからタップして追加します（何品でもOK）。</div>'}
+  <div class="mnc"><div class="mnh">🍱 食べたもの <small>${rich&&a.items.length?`合計 ${Math.round(s.k)} kcal`:rich?'':'（えらばなくてもOK）'}</small></div>
+   ${a.items.length?`<div class="mnsel">${a.items.map((i,x)=>`<div><span>${E(i.n)}${rich?`<br><small>${Math.round(i.k*i.q)} kcal`:''}${rich?`・P${Math.round(i.p*i.q)} F${Math.round(i.f*i.q)} C${Math.round(i.c*i.q)}`:''}${rich?'</small>':''}</span><select data-mnq="${x}">${QN.map(([v,l])=>`<option value="${v}" ${v===i.q?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="mnx" data-mnrm="${x}">✕</button></div>`).join('')}</div>`:'<div class="mnnote">下のリストからタップして追加します（何品でもOK）。</div>'}
    <input class="mnin" id="mnq" placeholder="🔍 料理名でさがす（例：さば、サラダ、カレー）" value="${E(a.q||'')}">
    <div class="mnchips">${cats.map(([k,l])=>`<button type="button" data-mncat="${k}" class="${k===a.cat?'on':''}">${l}</button>`).join('')}</div>
-   <div class="mnfl">${list.map(f=>`<button type="button" data-mnf="${E(f.n)}">${E(f.n)}<small>${f.k} kcal・${E(f.u)}</small></button>`).join('')||'<div class="mnnote">見つかりません。下の「リストにないもの」で入れてください。</div>'}</div>
-   <details><summary class="mnlab" style="cursor:pointer">✏ リストにないもの（お肉・お魚・外食なども自由に）</summary><div class="mnrow" style="margin-top:6px"><input class="mnin" id="mnfn" maxlength="40" placeholder="料理名（例：チキン南蛮）"><input class="mnin" id="mnfk" type="number" inputmode="numeric" placeholder="kcal（わからなければ空でOK）" style="flex:0 1 150px"><button type="button" class="mnbig g" data-mnfree style="flex:0 0 auto">追加</button></div></details>
+   <div class="mnfl">${list.map(f=>`<button type="button" data-mnf="${E(f.n)}">${E(f.n)}<small>${rich?f.k+' kcal・':''}${E(f.u)}</small></button>`).join('')||'<div class="mnnote">見つかりません。下の「リストにないもの」で入れてください。</div>'}</div>
+   <details><summary class="mnlab" style="cursor:pointer">✏ リストにないもの（お肉・お魚・外食なども自由に）</summary><div class="mnrow" style="margin-top:6px"><input class="mnin" id="mnfn" maxlength="40" placeholder="料理名（例：チキン南蛮）">${rich?'<input class="mnin" id="mnfk" type="number" inputmode="numeric" placeholder="kcal（わからなければ空でOK）" style="flex:0 1 150px">':''}<button type="button" class="mnbig g" data-mnfree style="flex:0 0 auto">追加</button></div></details>
   </div>
   ${rich?`<div class="mnc"><div class="mnh">🕒 くわしく（食事セラピー）</div>
    <label class="mnlab">食べた時刻<input class="mnin" type="time" id="mntm" value="${E(a.tm)}"></label>
@@ -440,13 +441,13 @@ function addHtml(m,rich){const a=VIEW.add,sl=SLOTS.find(s=>s[0]===a.slot);const 
   </div>`:''}
   <div class="mnc"><label class="mnlab">📝 メモ<textarea class="mnin" id="mnmemo" rows="2" maxlength="200" placeholder="${rich?'例：よく噛んで食べた／外食でサラダを先に食べた':'例：外食・家族と・トレーニング後'}">${E(a.memo||'')}</textarea></label>
    <button type="button" class="mnbig g" data-mnsave>この内容で記録する</button>
-   <div class="mnnote">カロリーは1人前の目安です。量や作り方で変わるので「だいたい」の参考にしてください。お肉・お魚も、食べたものは自由に記録してOKです。</div></div>`}
+   <div class="mnnote">${rich?'カロリーは1人前の目安です。量や作り方で変わるので「だいたい」の参考にしてください。':''}お肉・お魚も、食べたものは自由に記録してOKです。</div></div>`}
 
 function draw(){const v=document.getElementById('view');if(!v)return;const m=me();if(!m)return;const rich=isRich(m);
   document.querySelectorAll('#entrow .on,#tabs2 .on,#tabs .on').forEach(b=>b.classList.remove('on'));
   if(!VIEW.d)VIEW.d=dk(now0());const k=VIEW.d;
   if(VIEW.add){v.innerHTML=`<div class="mn ${rich?'rich':''}">${addHtml(m,rich)}</div>`;bindAdd(v,m,rich);return}
-  v.innerHTML=`<button type="button" class="subback" data-mnout>‹ もどる</button><div class="mn ${rich?'rich':''}">${header(m,rich)}${dayNav(k)}${kcalCard(m,k,rich)}${goalsCard(m,k)}${msgsCard(m)}${slotsCard(m,k,rich)}${rich?richCards(m,k):''}${weekSvg(m,k,rich)}
+  v.innerHTML=`<button type="button" class="subback" data-mnout>‹ もどる</button><div class="mn ${rich?'rich':''}">${header(m,rich)}${dayNav(k)}${kcalCard(m,k,rich)}${goalsCard(m,k)}${msgsCard(m)}${slotsCard(m,k,rich)}${rich?richCards(m,k)+weekSvg(m,k,rich):''}
    ${rich?`<div class="mnnote">🥗 食事セラピーノートは、担当トレーナーと一緒にふりかえるためのノートです。我慢しすぎず、「見続けること」が心の筋肉になります。</div>`:`<div class="mnnote">📓 写真を撮っておくだけでもOK。毎日つづけると、自分の食べ方のクセが見えてきます。</div>`}</div>`;
   v.querySelectorAll('img[data-ph]').forEach(i=>loadPh(i.dataset.ph,i));
   setTimeout(()=>markSeen(dayRec(m,k).map(r=>r.id)),4000);pullMine();
@@ -464,7 +465,7 @@ function openAdd(slot,photo){const t=new Date(now0());VIEW.add={slot:slot||slotO
 function bindAdd(v,m,rich){const a=VIEW.add;const re=()=>{a.memo=(v.querySelector('#mnmemo')||{}).value||a.memo;const tm=v.querySelector('#mntm');if(tm)a.tm=tm.value;draw()};
   v.querySelector('[data-mnback]').onclick=()=>{if((a.items.length||a.ph)&&!confirm('記録しないでもどりますか？'))return;VIEW.add=null;draw();window.scrollTo(0,0)};
   v.querySelectorAll('[data-mnslot]').forEach(b=>b.onclick=()=>{a.slot=b.dataset.mnslot;re()});
-  const pick=async(inp)=>{const f=inp.files&&inp.files[0];if(!f)return;try{a.ph=await shrink(f,720);re();if(aiReady())runAI()}catch(e){say('写真を読みこめませんでした')}};
+  const pick=async(inp)=>{const f=inp.files&&inp.files[0];if(!f)return;try{a.ph=await shrink(f,720);re();if(rich&&aiReady())runAI()}catch(e){say('写真を読みこめませんでした')}};
   const cam=v.querySelector('#mncam'),alb=v.querySelector('#mnalb');cam.onchange=()=>pick(cam);alb.onchange=()=>pick(alb);
   v.querySelectorAll('[data-mncam]').forEach(b=>b.onclick=()=>cam.click());const ab=v.querySelector('[data-mnalb]');if(ab)ab.onclick=()=>alb.click();
   const px=v.querySelector('[data-mnphx]');if(px)px.onclick=()=>{a.ph=null;re()};
@@ -474,7 +475,7 @@ function bindAdd(v,m,rich){const a=VIEW.add;const re=()=>{a.memo=(v.querySelecto
   v.querySelectorAll('[data-mnf]').forEach(b=>b.onclick=()=>{const f=FD.find(x=>x.n===b.dataset.mnf);if(f){a.items.push({n:f.n,k:f.k,p:f.p,f:f.f,c:f.c,cat:f.cat,q:1});say(`「${f.n}」を追加`);re()}});
   v.querySelectorAll('[data-mnq]').forEach(s=>s.onchange=()=>{a.items[+s.dataset.mnq].q=+s.value;re()});
   v.querySelectorAll('[data-mnrm]').forEach(b=>b.onclick=()=>{a.items.splice(+b.dataset.mnrm,1);re()});
-  const fr=v.querySelector('[data-mnfree]');if(fr)fr.onclick=()=>{const n=v.querySelector('#mnfn').value.trim();if(!n){say('料理名を入れてください');return}const kk=parseInt(v.querySelector('#mnfk').value,10);const mf=matchFood(n);
+  const fr=v.querySelector('[data-mnfree]');if(fr)fr.onclick=()=>{const n=v.querySelector('#mnfn').value.trim();if(!n){say('料理名を入れてください');return}const kk=parseInt((v.querySelector('#mnfk')||{}).value,10);const mf=matchFood(n);
     const it=kk>0?{n,k:kk,p:0,f:0,c:0,cat:'',q:1}:mf?{n:n+`（≒${mf.n}）`,k:mf.k,p:mf.p,f:mf.f,c:mf.c,cat:mf.cat,q:1}:{n,k:0,p:0,f:0,c:0,cat:'',q:1};a.items.push(it);re()};
   v.querySelectorAll('[data-mnr]').forEach(i=>{i.oninput=()=>{a[i.dataset.mnr]=+i.value;document.getElementById('mnr'+i.dataset.mnr).textContent=i.value+'%'}});
   v.querySelectorAll('[data-mnsp]').forEach(b=>b.onclick=()=>{a.sp=b.dataset.mnsp;re()});
@@ -490,13 +491,13 @@ function bindAdd(v,m,rich){const a=VIEW.add;const re=()=>{a.memo=(v.querySelecto
     const wp=m.mnote.filter(x=>x.ph).sort((x,y)=>x.t-y.t);while(wp.length>120){const o=wp.shift();delete o.ph;IDB.del(o.id).catch(()=>{})}
     if(m.mnote.length>1500)m.mnote.splice(0,m.mnote.length-1500);
     // 1日1回だけ EXP（キタ酒場にはカロリーや写真は出さない）
-    const dd=DY(m,VIEW.d);if(!dd.xp&&VIEW.d===dk(now0())){dd.xp=1;const lt=window.logType;try{window.logType='none'}catch(e){}gain(m,'end',rich?15:8,rich?'🥗 食事セラピー：💖カロリー美人をつけました':'💖 カロリー美人（食事ノート）をつけました')}
+    const dd=DY(m,VIEW.d);if(!dd.xp&&VIEW.d===dk(now0())){dd.xp=1;const lt=window.logType;try{window.logType='none'}catch(e){}gain(m,'end',rich?15:8,rich?'🥗 食事セラピー：💖カロリー美人をつけました':'📷 食事日記をつけました')}
     save();const cel=checkGoals(m,VIEW.d);const s=sumOf([r]);VIEW.add=null;
-    {const g=GL(m).kcal,tot=sumOf(dayRec(m,VIEW.d)).k,h=HN(pickHero(m,r.id));if(!cel&&g&&VIEW.d===dk(now0())){say(`${h.name}「${tot<=g?CHEER.under[0].replace('{n}',Math.round(g-tot)):pick(CHEER.over,r.id)}」`)}else if(!cel)say(`記録しました（${Math.round(s.k)} kcal）`)}draw();window.scrollTo(0,0)};
-  async function runAI(){if(!aiReady()||!a.ph||a.busy)return;a.busy=1;re();try{const res=await window.KQ_MEAL_AI(a.ph);let n=0;(res||[]).forEach(x=>{if(!x||!x.n)return;const mf=matchFood(x.n);a.items.push({n:String(x.n).slice(0,40),k:+x.k||(mf?mf.k:0),p:+x.p||(mf?mf.p:0),f:+x.f||(mf?mf.f:0),c:+x.c||(mf?mf.c:0),cat:x.cat||(mf?mf.cat:''),q:+x.q||1});n++});a.ai=n?1:0;say(n?`🤖 ${n}品みつけました。ちがっていたら✕で消して、リストから追加してください`:'🤖 料理を見つけられませんでした。リストからえらんでください')}catch(e){if(!/^(cap|limit)$/.test(e&&e.message))say('🤖 AI判定ができませんでした。リストからえらんでください')}a.busy=0;re()}}
+    {const g=GL(m).kcal,tot=sumOf(dayRec(m,VIEW.d)).k,h=HN(pickHero(m,r.id));if(!cel&&g&&VIEW.d===dk(now0())){say(`${h.name}「${tot<=g?CHEER.under[0].replace('{n}',Math.round(g-tot)):pick(CHEER.over,r.id)}」`)}else if(!cel)say(rich?`記録しました（${Math.round(s.k)} kcal）`:'📷 食事日記に記録しました')}draw();window.scrollTo(0,0)};
+  async function runAI(){if(!rich||!aiReady()||!a.ph||a.busy)return;a.busy=1;re();try{const res=await window.KQ_MEAL_AI(a.ph);let n=0;(res||[]).forEach(x=>{if(!x||!x.n)return;const mf=matchFood(x.n);a.items.push({n:String(x.n).slice(0,40),k:+x.k||(mf?mf.k:0),p:+x.p||(mf?mf.p:0),f:+x.f||(mf?mf.f:0),c:+x.c||(mf?mf.c:0),cat:x.cat||(mf?mf.cat:''),q:+x.q||1});n++});a.ai=n?1:0;say(n?`🤖 ${n}品みつけました。ちがっていたら✕で消して、リストから追加してください`:'🤖 料理を見つけられませんでした。リストからえらんでください')}catch(e){if(!/^(cap|limit)$/.test(e&&e.message))say('🤖 AI判定ができませんでした。リストからえらんでください')}a.busy=0;re()}}
 
 // ---------- 入口（冒険者・記録・マイページ） ----------
-function entryBtn(m){const rich=isRich(m);const s=sumOf(dayRec(m,dk(now0())));return `<button type="button" class="mnentry ${rich?'rich':''}" data-mngo><span class="ic">💖</span><span><b>カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}📓 食事ノート ・ ${s.k?`今日 ${Math.round(s.k)} kcal ・ `:''}📷 写真でカロリーの目安</small></span></button>`}
+function entryBtn(m){const rich=isRich(m);const s=sumOf(dayRec(m,dk(now0())));if(!rich){const n=dayRec(m,dk(now0())).length;return `<button type="button" class="mnentry" data-mngo><span class="ic">📷</span><span><b>食事日記</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}${n?`今日 ${n}回 記録 ・ `:''}写真でごはんを記録しよう</small></span></button>`}return `<button type="button" class="mnentry ${rich?'rich':''}" data-mngo><span class="ic">💖</span><span><b>カロリー美人${rich?'<span class="mnbadge">PREMIUM</span>':''}</b><small>${unreadCm(m)?`<i class="mnnew">💬 トレーナーからコメント ${unreadCm(m)}</i> `:''}📓 食事ノート ・ ${s.k?`今日 ${Math.round(s.k)} kcal ・ `:''}📷 写真でカロリーの目安</small></span></button>`}
 function placeEntry(){if(tab==='mnote')return;const m=me();if(!m||(ADMIN&&!m.tr&&false))return;const v=document.getElementById('view');if(!v||v.querySelector('[data-mngo]'))return;
   let at=null;
   if(tab==='hero'&&!ADMIN){at=document.getElementById('bmsg')||v.querySelector('.snapbtn')}
