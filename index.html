@@ -349,12 +349,12 @@ header .whol>.dd{background:none!important;padding:0!important;border-radius:999
 header #modeBtn,header>.hbr{display:none!important}body.member nav [data-t="guild"]{display:none!important}.tnbox{display:flex!important;width:fit-content;margin-left:auto!important}
 body.guestv header .whol>.dd,body.guestv #who{display:none!important}body.adminv #whoName{display:none}
 .whon{font-size:14px;font-weight:800;color:var(--ink,#2b3a1e);padding:3px 12px 3px 6px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
-.admb{display:none}body.adminv .admb{display:inline-block;order:-1;background:#7a2350;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}
+.gstb{display:inline-block;order:-1;background:#3f7d20;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}body.adminv .gstb{display:none}.admb{display:none}body.adminv .admb{display:inline-block;order:-1;background:#7a2350;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}
 body.adminv header{box-shadow:inset 0 -4px 0 #9b2f5e}
 .pvsw{position:fixed;left:8px;bottom:96px;z-index:60;display:flex;gap:2px;background:#fff;border:2px solid #2f6d2a;border-radius:999px;padding:2px;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .pvsw span{padding:3px 6px;color:#2f6d2a}.pvsw a{padding:3px 9px;border-radius:999px;color:#2f6d2a;text-decoration:none}.pvsw a.on{background:#2f6d2a;color:#fff}
 body.adminv .pvsw a.on{background:#9b2f5e}
-.pvsw a.talk{background:#fff7d6;color:#7a4a00;border:1px solid #e0b000}
+.pvsw a.talk{background:#fff7d6;color:#7a4a00;border:1px solid #e0b000}.pvsw .pvlb{background:#7a2350;color:#fff;border-radius:999px;padding:3px 8px;white-space:nowrap}.pvsw .pvlb.g{background:#3f7d20}header .whol>span.ownp{background:#b8860b!important;color:#fff}.admb.owb{background:#b8860b!important;color:#fff}body.ownerv header .whol{border-color:#b8860b!important}.pvsw{max-width:calc(100vw - 16px);flex-wrap:wrap;align-items:center}
 .admintro .talkgo{display:block;margin-top:8px;background:linear-gradient(135deg,#4f7d2a,#8cc63f);color:#ffe600;font-weight:800;font-size:15px;text-decoration:none;border-radius:12px;padding:9px 12px;box-shadow:0 3px 0 #33501a;text-align:center}
 .admintro{background:#fbeef4;border:2px solid #e3b4cb;border-radius:14px;padding:8px 12px;font-size:12.5px;line-height:1.6;color:#5a2440;margin:10px 0 4px}
 .nbadge{position:absolute;top:2px;right:4px;min-width:20px;height:20px;border-radius:999px;background:#e8452c;color:#fff;font-style:normal;font-size:12px;font-weight:800;line-height:20px;text-align:center;padding:0 5px;box-shadow:0 0 0 2px #fff}#tabs button{position:relative!important}
@@ -618,7 +618,7 @@ body.navmin #kqpar{}
 <div class="app">
   <header>
     <div class="logo"><div class="vlogo" role="img" aria-label="キタエル・クエスト"><b>キタエル・クエスト</b><span>KITAERU <i>●</i> QUEST</span></div><small style="color:var(--leaf);font-weight:700">試作版</small></div>
-    <span id="admBadge" class="admb">トレーナー管理ページ</span><label class="whol"><span>ゲスト</span><select id="who" aria-label="表示するゲスト"></select><b id="whoName" class="whon"></b></label>
+    <span id="admBadge" class="admb">トレーナー管理ページ</span><span id="gstBadge" class="gstb">ゲスト用ページ</span><label class="whol"><span>ゲスト</span><select id="who" aria-label="表示するゲスト"></select><b id="whoName" class="whon"></b></label>
     <button id="myBtn" class="mode" type="button">マイページ</button><button id="hwBtn" class="mode" type="button">宿題</button><i class="hbr"></i><button id="modeBtn" class="mode" type="button">トレーナー</button>
   </header>
   <main id="view"></main>
@@ -1215,7 +1215,7 @@ function seeded(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t
 let visCache={};
 const SITE_ADMIN='前里光秀';/* サイト管理人：管理ページだけのトレーナー一覧に出る（ゲスト画面には出さない） */
 const TRAINERS=['川満由希夫','石井麻美','佐々木美香','垣花 豊','佐藤みやこ','團野有花','前田悟'].concat(ADMIN?[SITE_ADMIN]:[]);
-function TN(){const a=window.AUTH&&AUTH.on&&AUTH.role==='trainer'&&AUTH.name;if(a&&a!=='オーナー')return a;return S.tname&&TRAINERS.includes(S.tname)?S.tname:TRAINERS[0]}
+function TN(){const a=window.AUTH&&AUTH.on&&AUTH.role==='trainer'&&AUTH.name;if(a&&a!=='オーナー')return a;const lock=window.AUTH&&AUTH.on&&!AUTH.owner;/* 代表者（前里光秀）の名前は代表者本人だけ */return S.tname&&TRAINERS.includes(S.tname)&&!(lock&&S.tname===SITE_ADMIN)?S.tname:TRAINERS[0]}
 // トレーナーも冒険者として参加（チーム対抗戦にトレーナーとして出る）
 function trId(n){return 'tr_'+hashStr(n).toString(36)}
 function trMember(n){let m=S.members.find(x=>x.id===trId(n));if(!m){m={id:trId(n),name:n,tr:true,team:'am',stats:{str:0,end:0,tec:0,grit:0},titles:[],streak:[0,0,0,0,0,0,0],weekXp:0,checkins:[],homework:[],boost:0,look:/美|香|子|花|麻|みや|有花/.test(n)?'f':'m',course:'lift',allow:['machine','yoga','kapala','meal']};S.members.push(m);for(const k in _teamCache)delete _teamCache[k];save()}return m}
@@ -1973,7 +1973,7 @@ function vGuild(){
   },0);
   setTimeout(()=>{const x=$('#tnm');if(x)x.onchange=e=>{S.tname=e.target.value;save();toast(`${S.tname}さんとして操作します`)}},0);
   const waitAll=S.members.flatMap(m=>m.homework.filter(h=>h.status==='done').map(h=>({m,h}))).sort((a,b)=>(b.h.doneAt||b.h.t||0)-(a.h.doneAt||a.h.t||0)),HM=window.hwMine||(()=>true),waiting=waitAll.filter(x=>HM(x.m)),waitOther=waitAll.filter(x=>!HM(x.m));
-  $('#view').innerHTML=`${(window.AUTH&&AUTH.on&&AUTH.role==='trainer')?`<div class="tnbox"><span class="tnl">ログイン中のトレーナー</span><b class="tnfix">${esc(TN())}${AUTH.owner?'（サイト管理人）':''}</b><span class="tnlk">🔒 切りかえ不可</span></div>`:`<label class="tnbox"><span class="tnl">担当トレーナー</span><select id="tnm">${TRAINERS.map(t=>`<option ${TN()===t?'selected':''}>${t}</option>`).join('')}</select></label>`}<h2 id="hwnotice">🔔 宿題完了のお知らせ（${waiting.length}件）</h2><p class="muted hmnote">${window.AUTH&&AUTH.on&&AUTH.role==='trainer'?`${esc(TN())}さんの担当ゲストの分だけ届きます（花マルは担当トレーナーが押します）。`:''}ゲストが家で宿題をやって「完了した！」を押すと、ここに届きます。ジムに来ていなくても、その場で花マル🌸スタンプを押してOKです。</p>
+  $('#view').innerHTML=`${(window.AUTH&&AUTH.on&&AUTH.role==='trainer')?`<div class="tnbox"><span class="tnl">${AUTH.owner?'ログイン中の代表者':'ログイン中のトレーナー'}</span><b class="tnfix">${AUTH.owner?'👑 代表者 ':''}${esc(TN())}</b><span class="tnlk">🔒 切りかえ不可</span></div>`:`<label class="tnbox"><span class="tnl">担当トレーナー</span><select id="tnm">${TRAINERS.map(t=>`<option ${TN()===t?'selected':''}>${t}</option>`).join('')}</select></label>`}<h2 id="hwnotice">🔔 宿題完了のお知らせ（${waiting.length}件）</h2><p class="muted hmnote">${window.AUTH&&AUTH.on&&AUTH.role==='trainer'?`${esc(TN())}さんの担当ゲストの分だけ届きます（花マルは担当トレーナーが押します）。`:''}ゲストが家で宿題をやって「完了した！」を押すと、ここに届きます。ジムに来ていなくても、その場で花マル🌸スタンプを押してOKです。</p>
   <div class="stack">${waiting.length?waiting.map(({m,h})=>`<div class="card hw"><div style="min-width:0"><div class="hwn"><small>ゲスト</small>${esc(m.name)}<span>さん</span></div><div class="muted">${esc(h.text)}</div><div class="hwwhen">✅ 完了の報告：${ago(h.doneAt||h.t||Date.now())}</div></div>
     <button type="button" class="btn-main hmbtn" data-st="${m.id}:${h.id}">花マル🌸スタンプ</button></div>`).join(''):'<div class="card muted">新しい完了のお知らせはありません。</div>'}</div>${waitOther.length?`<details class="hwoth"><summary>👀 ほかのトレーナーの担当ゲスト（${waitOther.length}件・見るだけ）</summary>${waitOther.map(({m,h})=>`<div class="card hw"><div style="min-width:0"><div class="hwn"><small>ゲスト</small>${esc(m.name)}<span>さん</span></div><div class="muted">${esc(h.text)}</div><div class="hwwhen">✅ ${ago(h.doneAt||h.t||Date.now())}・担当：${esc(window.coachOf?coachOf(m):'')}さんが花マルを押します</div></div></div>`).join('')}</details>`:''}
   <h2>宿題を出す</h2>
@@ -2280,7 +2280,9 @@ boot().then(()=>{
     if(JOIN){location.replace(role==='trainer'?'/admin':(window.KQ_GUEST_URL||'/'));return}
     /* サイト管理人（オーナー本人のGoogleアカウント）は「前里光秀」として入る。メールはコードに書かず、ハッシュで確認 */
     AUTH.owner=false;if(role==='trainer'&&u.emailVerified&&em){try{const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(em));const hx=[...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hx==='74933ede2c82fa570047fbcc8a1dd24b985c979d4b98455984ae35a15bf16936'){AUTH.owner=true;if(name!=='前里光秀'){name='前里光秀';try{await ref.update({name})}catch(e){}}}}catch(e){console.warn(e)}}
-    AUTH.role=role;AUTH.name=name;document.body.classList.remove('locked','authwait');applyRole();
+    /* MITSUさん 2026-11-25：社員がまちがえて代表者（前里光秀）として入れないように */
+    if(!AUTH.owner&&(name===SITE_ADMIN||String(name||'').replace(/\s/g,'')===SITE_ADMIN)){msg(`このアカウント（${u.email}）は「${SITE_ADMIN}（代表者）」の名前で登録されていますが、代表者本人のアカウントではありません。代表者のページには入れません。代表者に名前の登録を直してもらってください。`);console.warn('owner-name denied',u.email);await auth.signOut();return}
+    AUTH.role=role;AUTH.name=name;document.body.classList.toggle('ownerv',!!AUTH.owner);document.body.classList.remove('locked','authwait');applyRole();
     try{const hb2=document.querySelector('header'),hasPw=(u.providerData||[]).some(p=>p&&p.providerId==='password');let pb=$g('pwLinkBtn');
       if(hb2&&isG&&!hasPw&&u.email){if(!pb){pb=document.createElement('button');pb.id='pwLinkBtn';pb.className='mode';pb.type='button';pb.textContent='🔑 パスワード設定';hb2.appendChild(pb)}
         pb.onclick=async()=>{const a=prompt(`${u.email} にパスワードを設定します。\nホーム画面アプリでも「メールとパスワード」で、同じアカウントに入れるようになります。\n6文字以上のパスワードを入れてください`);if(!a)return;if(a.length<6){alert('6文字以上にしてください');return}const b=prompt('確認のため、もう一度入れてください');if(a!==b){alert('2回のパスワードがちがいます');return}
@@ -2314,9 +2316,9 @@ function staffPanel(re){const v=document.getElementById('view');if(!v)return;let
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{if(AUTH.role==='trainer'&&tab==='guild')acctPanel();if(AUTH.role==='trainer'&&ADMIN){if(!window._snLoaded){window._snLoaded=1;loadSN();setInterval(loadSN,90000)}setTimeout(staffLine,0);if(tab==='guild')setTimeout(()=>staffPanel(),0)}}catch(e){console.warn(e)}return r};
 function acctPanel(){const v=document.getElementById('view');if(!v||document.getElementById('acct'))return;const d=document.createElement('div');d.className='acct';d.id='acct';
   d.innerHTML=`<details class="acctd"><summary>👔 トレーナーを登録する <small>（普段は使いません・タップで開く）</small></summary><div class="muted" style="font-size:12px">ジムのトレーナーは、ここで登録した人だけが管理ページに入れます。<br>① 名前と、その人のメールアドレス（Gmailなら Gmail）を入れる → ②「トレーナーとして登録」を押す → ③ その人は「Googleでログイン」で入るだけ。<br>先にお客さんとして登録していても、トレーナーに切りかわります。</div>
-  <div class="r2"><input id="an" placeholder="名前（例：佐藤みやこ）" maxlength="30"><select id="ar"><option value="trainer" selected>トレーナー</option><option value="member">会員</option></select></div>
+  <div class="r2"><input id="an" placeholder="名前（例：佐藤みやこ）" maxlength="30"><select id="ar">${AUTH.owner?'<option value="trainer" selected>トレーナー</option>':''}<option value="member">会員</option></select></div>
   <input id="ae" type="email" placeholder="メールアドレス"><input id="ap" type="text" placeholder="パスワード（Googleで入る人は空のまま）" maxlength="40">
-  <button type="button" class="btn-main" id="amk">トレーナーとして登録</button><div class="gm" id="amsg" style="font-size:13px"></div>
+  ${AUTH.owner?'':'<div class="muted" style="font-size:12px;color:#7a2350">🔒 トレーナー（管理ページに入れる人）の登録は、サイト管理人（MITSUさん）だけができます。</div>'}<button type="button" class="btn-main" id="amk">${AUTH.owner?'トレーナーとして登録':'会員として登録'}</button><div class="gm" id="amsg" style="font-size:13px"></div>
   <details id="alist"><summary style="cursor:pointer;font-size:13px;color:#2f6d2a;font-weight:700">登録されているアカウントを見る</summary><ul></ul></details></details>`;
   v.appendChild(d);
   const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);
@@ -2340,6 +2342,8 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
   const am=(t,ok)=>{const m=document.getElementById('amsg');m.textContent=t;m.style.color=ok?'#2f6d2a':'#c0392b'};
   document.getElementById('ar').onchange=e=>{document.getElementById('amk').textContent=e.target.value==='trainer'?'トレーナーとして登録':'会員として登録'};
   document.getElementById('amk').onclick=async()=>{const name=document.getElementById('an').value.trim(),role=document.getElementById('ar').value,email=document.getElementById('ae').value.trim(),pw=document.getElementById('ap').value;if(!email){am('メールアドレスを入れてください');return}
+    if(role==='trainer'&&!AUTH.owner){am('トレーナーの登録はサイト管理人（MITSUさん）だけができます');return}
+    if(name.replace(/\s/g,'')===SITE_ADMIN||name==='オーナー'){am(`「${SITE_ADMIN}」は代表者の名前なので、ほかのアカウントには付けられません`);return}
     const RL=role==='trainer'?'トレーナー':'会員',em=email.toLowerCase(),db=firebase.firestore();
     const invite=async()=>{await db.doc('roles/g_'+em).set({role,email:em,name,google:true,t:Date.now()});let n=0;try{const qs=await db.collection('roles').where('email','==',em).get();const ps=[];qs.forEach(x=>{if(x.id!=='g_'+em&&x.data().role!==role){n++;ps.push(x.ref.update({role,name:name||x.data().name||''}))}});await Promise.all(ps)}catch(e){console.warn(e)}return n};
     if(!pw){am('登録しています…',1);try{const n=await invite();am(`${name||email} を${RL}として登録しました。${n?'（すでにあったアカウントも'+RL+'に切りかえました）':''}この人は「Googleでログイン」で入れます。もう開いていたら、一度ログアウトして入り直してもらってください`,1);['an','ae','ap'].forEach(i=>document.getElementById(i).value='');listAcc()}catch(e){am(JA(e))}return}
@@ -2414,10 +2418,10 @@ const lpInfo=x=>{const q=x.leavePlan;if(!q)return '';const at=new Date(q.at||0);
 (function(){
 const P=location.pathname,base=P.replace(/admin\/?$/,'').replace(/[^/]*$/,''),byQ=/[?&]admin=1/.test(location.search);
 window.KQ_GUEST_URL=byQ?P:base;const adminUrl=base+'admin';
-/* v207 MITSUさん：管理ページだけに、スタッフ用の営業練習アプリ「Talkの女神」へのボタン */const TALK_URL='https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB';
-function sw(){const show=!AUTH.on||AUTH.role==='trainer';/* ゲスト画面⇄管理ページの切替：いまはトレーナー全員（MITSUさん 2026-11-21） */let d=document.getElementById('pvsw');if(!show){if(d)d.remove();return}
+/* v207 MITSUさん：管理ページだけに、スタッフ用の営業練習アプリ「Talkの女神」へのボタン */const TALK_URL='https://kitaeru-quest.web.app/talk';/* MITSUさん 2026-11-25：Talkの女神の正式アドレス */
+function sw(){/* MITSUさん 2026-11-25：ゲストにはトレーナー専用画面へのボタンを出さない。トレーナーとしてログインしたことのある端末だけに出す */let trDev=false;try{if(AUTH.role==='trainer')localStorage.setItem('kq-trdev','1');trDev=localStorage.getItem('kq-trdev')==='1'}catch(e){}const loc=/^(localhost|127\.)/.test(location.hostname);const show=AUTH.role==='trainer'||(!AUTH.on&&(trDev||loc))||(AUTH.on&&!AUTH.user&&trDev);/* ゲスト画面⇄管理ページの切替：いまはトレーナー全員（MITSUさん 2026-11-21） */let d=document.getElementById('pvsw');if(!show){if(d)d.remove();return}
   if(!d){d=document.createElement('div');d.id='pvsw';d.className='pvsw';document.body.appendChild(d)}
-  /* v206 MITSUさん：「お試し画面」→ ゲスト画面では「トレーナー・管理画面」。管理ページでは行き先の「ゲスト画面」 */d.innerHTML=`<a href="${ADMIN?KQ_GUEST_URL:(byQ?P+'?admin=1':adminUrl)}" class="on" title="${ADMIN?'ゲスト画面へ':'管理ページへ'}">${ADMIN?'ゲスト画面':'トレーナー・管理画面'}</a>`+(ADMIN?`<a href="${TALK_URL}" target="_blank" rel="noopener" class="talk" title="Talkの女神（営業トークの練習アプリ）を別のタブで開く">🗽 Talkの女神へ</a>`:'')}
+  /* v206 MITSUさん：「お試し画面」→ ゲスト画面では「トレーナー・管理画面」。管理ページでは行き先の「ゲスト画面」 */d.innerHTML=(ADMIN?'<span class="pvlb">🔒 管理ページ</span>':'<span class="pvlb g">ゲスト用ページ</span>')+`<a href="${ADMIN?KQ_GUEST_URL:(byQ?P+'?admin=1':adminUrl)}" class="on" title="${ADMIN?'ゲスト画面に移動します':'トレーナー専用画面へ（ログインが必要です）'}">${ADMIN?'ゲスト画面に移動 ➡':'🔒 トレーナー専用画面'}</a>`+(ADMIN?`<a href="${TALK_URL}" target="_blank" rel="noopener" class="talk" title="Talkの女神（営業トークの練習アプリ）を別のタブで開く">🗽 Talkの女神へ</a>`:'')}
 function myTrBtn(){if(!ADMIN)return;const v=document.getElementById('view');if(!v||document.getElementById('mytr'))return;const n=TN(),m=trMember(n),on=S.current===m.id,L=levelOf(total(m)),t=teamOf(m);
   const d=document.createElement('div');d.id='mytr';d.className='mytr'+(on?' on':'');
   const ex=`<div class="mtx"><div class="${on?'cur':''}"><b>💪 自分のトレーニング</b>：トレーナー本人（${esc(n)}）の記録をつけるモード。EXPは自分のレベルと、チーム対抗戦${t?'「'+esc(tName(t))+'」':''}の点数になります。</div><div class="${on?'':'cur'}"><b>👥 ゲストの管理</b>：お客さんを選んで、その人の記録・宿題・花マル🌸スタンプ・評価を見たり、つけたりするモード。</div></div>`;
@@ -2429,7 +2433,7 @@ function myTrBtn(){if(!ADMIN)return;const v=document.getElementById('view');if(!
   d.querySelectorAll('[data-mtq]').forEach(b=>b.onclick=()=>{if(S.current!==m.id)S.prevCur=S.current;S.current=m.id;tab='log';logType=b.dataset.mtq;window._gm=null;save();render();setTimeout(()=>{const f=document.getElementById('form');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},120)});
   const g=document.getElementById('mytrgo');if(g)g.onclick=()=>{S.prevCur=S.current;S.current=m.id;tab='log';save();render();window.scrollTo(0,0)};
   const x=document.getElementById('mytrx');if(x)x.onclick=()=>{const b=S.prevCur&&S.members.find(y=>y.id===S.prevCur&&!y.tr);S.current=b?b.id:(S.members.find(y=>!y.tr)||{}).id;tab='guild';save();render();window.scrollTo(0,0)}}
-const _r2=render;render=function(){const r=_r2.apply(this,arguments);try{myTrBtn();const w=document.querySelector('.whol>span');if(ADMIN){/* 管理ページの上にはゲストを出さない：ログイン中のトレーナー名だけ */document.body.classList.add('admnog');if(w)w.textContent='👔 トレーナー';const wn=document.getElementById('whoName');if(wn)wn.textContent=TN()+(window.AUTH&&AUTH.owner?'（サイト管理人）':'')}else if(w)w.textContent=me()&&me().tr?'トレーナー':'ゲスト'}catch(e){console.warn(e)}try{sw();if(ADMIN&&tab==='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML='<b>トレーナー管理ページ</b>：全ゲストの宿題の花マル🌸スタンプ・宿題出し・称号やクエストの設定ができます。右上の「ゲスト」でだれでも選べて、下のメニューでその人の画面も見られます。<a class="talkgo" href="'+TALK_URL+'" target="_blank" rel="noopener">🗽 Talkの女神へ移動（営業トークの練習）›</a>';v.insertBefore(d,v.firstChild)}else if(ADMIN&&tab!=='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML=`いま <b>${esc(me().name)}</b> さんの画面を見ています（管理ページ）`;v.insertBefore(d,v.firstChild)}}catch(e){console.warn(e)}return r};
+const _r2=render;render=function(){const r=_r2.apply(this,arguments);try{myTrBtn();const w=document.querySelector('.whol>span');if(ADMIN){/* 管理ページの上にはゲストを出さない：ログイン中のトレーナー名だけ */document.body.classList.add('admnog');const own=!!(window.AUTH&&AUTH.owner);if(w){w.textContent=own?'👑 代表者':'👔 トレーナー';w.classList.toggle('ownp',own)}const wn=document.getElementById('whoName');if(wn)wn.textContent=TN()}else if(w)w.textContent=me()&&me().tr?'トレーナー':'ゲスト'}catch(e){console.warn(e)}try{sw();if(ADMIN&&tab==='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML='<b>トレーナー管理ページ</b>：全ゲストの宿題の花マル🌸スタンプ・宿題出し・称号やクエストの設定ができます。右上の「ゲスト」でだれでも選べて、下のメニューでその人の画面も見られます。<a class="talkgo" href="'+TALK_URL+'" target="_blank" rel="noopener">🗽 Talkの女神へ移動（営業トークの練習）›</a>';v.insertBefore(d,v.firstChild)}else if(ADMIN&&tab!=='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML=`いま <b>${esc(me().name)}</b> さんの画面を見ています（管理ページ）`;v.insertBefore(d,v.firstChild)}}catch(e){console.warn(e)}return r};
 window.hwMine=m=>{if(!(window.AUTH&&AUTH.on&&AUTH.role==='trainer'))return true;const c=window.coachOf?coachOf(m):'';return !c||c===TN()};
 function badge(){if(!ADMIN)return;const n=S.members.filter(hwMine).reduce((a,m)=>a+m.homework.filter(h=>h.status==='done').length,0);
   const t=document.querySelector('#tabs [data-t="guild"]');if(t&&n){const b=document.createElement('i');b.className='nbadge';b.textContent=n;t.appendChild(b)}
@@ -3255,7 +3259,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   if(isTr())d.querySelector('b').textContent=`💌 ${U.some(x=>x._c==='gMsgs')&&!U.some(x=>x._c==='trMsgs')?'ゲスト':'トレーナー'}からの新着${U.length?'！':''}`;
   const h=document.querySelector('header');if(h&&d.parentNode!==h)h.appendChild(d);
   d.onclick=()=>{tab=ADMIN?'guild':'hero';render();setTimeout(()=>{const p=document.getElementById('trmsg');if(p){p.open=true;p.scrollIntoView({behavior:'smooth',block:'start'});markRead()}},80)}}
- function badge(){if(!ADMIN)return;const b=document.getElementById('admBadge');if(!b)return;b.textContent=(window.AUTH&&AUTH.on&&AUTH.role==='trainer')?`${me()}専用管理ページ`:'トレーナー管理ページ'}
+ function badge(){if(!ADMIN)return;const b=document.getElementById('admBadge');if(!b)return;b.textContent=(window.AUTH&&AUTH.on&&AUTH.role==='trainer')?(AUTH.owner?`👑 代表者 ${me()} 専用管理ページ`:`トレーナー ${me()} 専用管理ページ`):'トレーナー管理ページ';b.classList.toggle('owb',!!(window.AUTH&&AUTH.owner))}
 
  // ---------- 1件の表示 ----------
  function item(x,mine){const k=KIND[x.kind]||KIND.msg,isGm=x._c==='gMsgs';
