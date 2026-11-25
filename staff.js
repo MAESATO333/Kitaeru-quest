@@ -793,6 +793,8 @@ function vTask(){const me0=TNm(),T=D.tasks||[],mine=T.filter(t=>same(t.who,me0)&
      ${L.length?`<h4>🏃 だれが・いつまでに・何を</h4><ul>${L.map(t=>`<li>${E(t.who||'未定')}：${E(t.x)}　${t.st==='done'?'🏁完了':(+t.pct||0)+'％'}　${tkDue(t)}</li>`).join('')}</ul>`:''}${(m.next||[]).length?`<h4>次回の議題</h4><ul>${m.next.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:''}
      ${isOwn()||m.byUid===uid()?`<button type="button" class="ksbtn w sm" data-mtdel="${m.id}">🗑 この議事録を消す</button>`:''}</details>`}).join(''):'<div class="ksnote" style="margin:0">まだありません。</div>'}</div>
    <div class="ksnote">📈 進めたら：その日の分 +10EXP（1つのタスクで1日1回）／🏁 完了 +50EXP／⏱ 期限内に完了 +20EXP／👏 応援を送る +3EXP（1日3回まで）。<br>🥕 お野菜十勇士は、シフトから予約と予定をひいた「空き時間」を見て、今日まだ進めていなければ声をかけます（AIは使いません）。</div>`}
+// v210 タスクのEXPは「💪 自分のトレーニング」の冒険者（v117）にも入れる → チーム対抗・番付につながる
+function trXp(xp,text,stat){if(!xp)return;try{if(typeof trMember!=='function'||typeof gain!=='function')return;gain(trMember(TNm()),stat||'tec',xp,text)}catch(e){console.warn('trXp',e)}}
 // 進めた！
 function tkProg(id){const t=(D.tasks||[]).find(x=>x.id===id);if(!t)return;const stt={pct:+t.pct||0,steps:(t.steps||[]).map(s=>Object.assign({},s))};
   const o=ov(`<h3>📈 進めた！</h3><p style="margin:0 0 6px"><b>${E(t.x)}</b></p>
@@ -805,12 +807,12 @@ function tkProg(id){const t=(D.tasks||[]).find(x=>x.id===id);if(!t)return;const 
   o.querySelector('#tkok').onclick=async()=>{if(!stt.pct){alert('どこまで進んだか、えらんでね');return}const b=o.querySelector('#tkok');b.disabled=true;const first=!tkToday(t),fin=stt.pct>=100;
     const log=(t.log||[]).concat([{t:now(),date:today(),by:TNm(),pct:stt.pct,note:o.querySelector('#tkn').value.trim()}]).slice(-60);
     const up={pct:stt.pct,steps:stt.steps,log,st:fin?'done':'open'};if(fin){up.doneT=now();up.doneD=today()}
-    try{await db().doc('stask/'+t.id).update(up);Object.assign(t,up);o.remove();
+    try{await db().doc('stask/'+t.id).update(up);Object.assign(t,up);o.remove();trXp((first?10:0)+(fin?50+(!t.due||today()<=t.due?20:0):0),`📋 タスク「${t.x}」${fin?'完了！':stt.pct+'％'}`);
       say(fin?`🏁 完了！おつかれさま！ +50EXP${!t.due||today()<=t.due?'＋期限内 +20EXP':''}${first?'＋10EXP':''}`:first?'📈 記録しました +10EXP　みんなのがんばりに出ました':'📈 記録しました（今日の分のEXPはもらっています）');
       if(fin)tkCheer();draw()}catch(e){b.disabled=false;alert('記録できませんでした：'+(e.code||e.message||e)+(e.code==='permission-denied'?'\nFirestoreのルールに stask を足してください。':''))}}}
 function tkCheer(){const h=TK_HERO[Math.floor(Math.random()*TK_HERO.length)];const o=ov(`<div style="text-align:center"><canvas data-hero="${h}" style="width:110px;height:auto;aspect-ratio:27/22;image-rendering:pixelated"></canvas><h3>🎉 タスク完了！</h3><p>${E(heroName(h))}「やったね！チームが1歩前に進んだよ。みんなにも伝わっているよ！」</p><button type="button" class="ksbtn" data-x2>ありがとう！</button></div>`);o.querySelector('[data-x2]').onclick=()=>o.remove()}
 async function tkCheerTo(id){const t=(D.tasks||[]).find(x=>x.id===id);if(!t||same(t.who,TNm()))return;const c=Object.assign({},t.cheer||{}),n=TNm();if(c[n]){say('もう応援しています');return}c[n]=now();
-  try{await db().doc('stask/'+id).update({cheer:c});t.cheer=c;say(`👏 ${t.who}さんを応援しました +3EXP`);draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}}
+  try{await db().doc('stask/'+id).update({cheer:c});t.cheer=c;if((D.tasks||[]).reduce((a,x)=>a+Object.entries(x.cheer||{}).filter(([k,v])=>same(k,n)&&dkey(+v||0)===today()).length,0)<=3)trXp(3,`👏 ${t.who}さんのタスクを応援`,'grit');say(`👏 ${t.who}さんを応援しました +3EXP`);draw()}catch(e){alert('できませんでした：'+(e.code||e.message||e))}}
 // タスクを入れる・なおす
 function tkForm(id){const t=id?(D.tasks||[]).find(x=>x.id===id):null;const st=STAFF();const who0=t?t.who:TNm();
   const o=ov(`<h3>${t?'✎ タスクをなおす':'＋ タスクを入れる'}</h3><div class="ksf"><label>やること<input id="tfx" maxlength="80" value="${E(t?t.x:'')}" placeholder="例：来月のキャンペーンのチラシ案を作る"></label>
@@ -860,7 +862,7 @@ setTimeout(()=>{if(!isTr())return;load().then(()=>{let seen=0;try{seen=+(localSt
   try{localStorage.setItem('kq-tkseen',String(ev[0][0].t))}catch(e){}const [l,t]=ev[0];say(`🔥 ${l.by}さんが「${t.x}」を${+l.pct>=100?'完了！':l.pct+'％まで進めました！'}${ev.length>1?`（ほか${ev.length-1}件）`:''}　スタッフルーム→📋タスクで応援しよう`)}).catch(()=>{})},9000);
 // ---------- 声だけモードなど外から使う API ----------
 const ready=async()=>{if(!isTr())throw new Error('トレーナーでログインしてください');await load()};
-window.KQ_STAFF={open,
+window.KQ_STAFF={open,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){return null}},tasks:()=>(D.tasks||[]).slice(),ready:()=>load(),talkApp:TALK_APP,
   status:async()=>{await ready();const k=today(),w=myWork(k),s=stOf(w),se=sessMin(TNm(),[k]),b=bkOf(TNm(),k).filter(x=>!['fu','rai'].includes(x.st)&&at(k,x.time||'0:00')>now());
     return `${TNm()}さん、${ST_L[s][0]}。`+(w&&w.in?`出勤は${hm(w.in)}${w.out?`、退勤は${hm(w.out)}`:''}、今日の勤務は${Math.floor(workMin(w)/60)}時間${Math.round(workMin(w)%60)}分です。`:'')+(b.length?`次のトレーニング・レッスンは${b[0].time}、${b[0].gname||''}さんです。`:'')+(se.n?`今日はここまで${se.n}回担当しました。`:'')},
   clockIn:async(place,mood)=>{await ready();return clockIn(place||'studio',mood||null)},
