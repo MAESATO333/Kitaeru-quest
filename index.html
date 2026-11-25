@@ -1827,7 +1827,7 @@ function vFeed(){
     const isT=p.who==='trainer', w=isT?null:byId(p.who), cheered=p.cheers.includes(m.id);
     return `<div class="card post"><canvas class="av" data-av="${isT?'':p.who}"></canvas><div style="min-width:0">
       <div class="who">${isT?'トレーナー '+(p.tn||TRAINERS[p.id%TRAINERS.length]):esc(w.name)} ${p.pb?'<span class="tag" style="background:var(--yellow)">自己ベスト</span>':''}</div>
-      <div class="what">${esc(p.text)}</div>
+      <div class="what">${esc(ADMIN&&p.adm?p.adm:p.text)}${ADMIN&&p.src==='talk'?' <span class="tag" style="background:#d9cfee">🎙 Talkの女神（トレーナーだけに見えます）</span>':''}</div>
       <div class="meta"><span class="muted"><span class="tag" style="background:${STAT[p.stat].c}">${STAT[p.stat].name}+${p.xp}</span> ${ago(p.t)}</span>
       <button type="button" class="cheer ${cheered?'done':''}" data-c="${p.id}" ${p.who===m.id?'disabled':''}>エール ${p.cheers.length}</button></div></div></div>`}).join('')}</div>`;
   document.querySelectorAll('canvas[data-av]').forEach(c=>{const w=byId(c.dataset.av);if(w)drawSprite(c,w);else{c.width=1;c.height=1;const x=c.getContext('2d');x.fillStyle='#e8578a';x.fillRect(0,0,1,1)}});
@@ -1935,6 +1935,8 @@ function mealTask(){if(logType!=='meal')return;const f=$('#form');if(!f)return;w
   bindAdd('mtn','mealt');if(window._pick){$('#mt').value=window._pick;window._pick=null}
   $('#go').onclick=()=>{const t=$('#mtx').value.trim();gain(m,'grit',30,`食事セラピー ${$('#mt').value}`+(t?`／${t}`:''));tab='hero';render()};
 }
+// v212 MITSUさん：営業トーク練習（Talkの女神）のEXPはゲストに分からないように「🌟 トレーナーの特訓」と出す（中身は管理ページだけ）
+try{if(typeof S!=='undefined'){let ch=0;(S.feed||[]).forEach(f=>{if(typeof f.text==='string'&&f.text.startsWith('💼 営業トーク練習')){f.adm=f.text;f.text='🌟 トレーナーの特訓';f.src='talk';ch=1}});if(ch)save()}}catch(e){}
 try{if(typeof S!=='undefined'&&!S.mealRen){const r=t=>typeof t==='string'?t.split('食事'+'トレ').join('食事セラピー'):t;(S.feed||[]).forEach(f=>f.text=r(f.text));(S.members||[]).forEach(m=>(m.homework||[]).forEach(h=>{h.text=r(h.text);if(h.items)h.items=h.items.map(r)}));(S.cart||[]).forEach(c=>c.g.forEach(g=>g[2]=r(g[2])));S.mealRen=1;save()}}catch(e){}
 const FA={yan:['yoga','#ya'],exn:['ex','#ex'],mcn:['machine','#ex'],man:['cardio','#ma'],kxn:['kapala','#kx'],mtn:['mealt','#mt']};
 function putOpt(k,sel,v){const S2=$(sel);if(!S2)return false;let o=[...S2.options].find(o=>o.value===v||o.textContent===v);if(!o){o=new Option(v,k==='yoga'?'cx:'+v:v);S2.appendChild(o);if(!CX(k).includes(v))CX(k).push(v);save()}S2.value=o.value;S2.dispatchEvent(new Event('change',{bubbles:true}));return true}
