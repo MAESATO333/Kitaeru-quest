@@ -118,7 +118,7 @@ function openIw(m,e,first){
   const written=trMsgs(e),wn=new Set(written.map(x=>x.from));
   const heroes=(typeof HEROES!=='undefined'?HEROES:[]).map(h=>`<div class="iwm"><canvas data-hero="${h.key}"></canvas><div class="iwb"><b>${E(h.name)}（${E(h.veg)}）</b>${E(fill((HM[h.key]||['おめでとう！','おめでとう！'])[ki],e,name))}</div></div>`).join('');
   const trs=written.map(x=>`<div class="iwm tr ${x.from===GSITE?'own':''}"><div class="ava">${x.from===GSITE?'👑':'💌'}</div><div class="iwb"><b>${E(x.from)}${x.from===GSITE?'（運営代表責任者）':'トレーナー'}より</b>${E(x.text).replace(/\n/g,'<br>')}</div></div>`).join('')
-   +STAFF().filter(t=>!wn.has(t)).map(t=>{const L=TPL[e.kind];return `<div class="iwm tr"><div class="ava">🎉</div><div class="iwb"><b>${E(t)}${t==='團野有花'?'（健康管理室）':'トレーナー'}より</b>${E(fill(L[(STAFF().indexOf(t)+hashI(e.key))%L.length],e,name))}</div></div>`}).join('');
+   +STAFF().filter(t=>!wn.has(t)).map(t=>{const L=TPL[e.kind];return `<div class="iwm tr"><div class="ava">${(window.kqStaffImg&&kqStaffImg(t,36))||'🎉'}</div><div class="iwb"><b>${E(t)}${t==='團野有花'?'（健康管理室）':'トレーナー'}より</b>${E(fill(L[(STAFF().indexOf(t)+hashI(e.key))%L.length],e,name))}</div></div>`}).join('');
   o.innerHTML=`<div class="iwbox"><button class="iwx" type="button" aria-label="とじる">×</button>
    <div class="iwtt">${e.kind==='bd'?'🎂':'🎉'} ${title(e,name)}</div><p class="iwsub">${md(e.date)}　お野菜十勇士とトレーナーのみんなから、お祝いのメッセージが届きました</p>
    ${got?`<p class="iwsub">🎁 ごほうび +${EXP_IWAI} EXP は受けとりずみです</p>`:`<div class="iwexp">🎁 ごほうび +${EXP_IWAI} EXP</div>`}

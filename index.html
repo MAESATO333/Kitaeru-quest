@@ -3302,7 +3302,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   else head=`<b>${esc(x.from)}</b> → ${x.to==='all'?'トレーナー全員':esc(x.to)}`;
   let rd='';if(mine){if(isGm){rd=x.dir==='t2g'?(x.readG?'👀 読みました':'まだ読まれていません'):(Object.keys(x.readT||{}).length?'👀 読んだ人：'+Object.keys(x.readT).map(esc).join('・'):'まだ読まれていません')}else{const r=Object.keys(x.read||{});rd=r.length?'👀 読んだ人：'+r.map(esc).join('・'):'まだだれも読んでいません'}}
   return `<li class="tmi${x.owner?' own':''}${isGm?' gm':''}" style="border-left-color:${x.owner?'#c2185b':k[2]}">
-   <div class="tmh">${x.owner?'<span class="tmo">📢 サイト管理人から</span>':''}${isGm&&ADMIN?'<span class="tmo tmg">🙋 ゲスト</span>':''}<span class="tmk" style="background:${k[2]}">${k[0]} ${k[1]}</span>${head}<small>${tt(x.t)}</small></div>
+   <div class="tmh">${x.owner?'<span class="tmo">📢 サイト管理人から</span>':''}${isGm&&ADMIN?'<span class="tmo tmg">🙋 ゲスト</span>':''}${(!isGm||x.dir==='t2g')&&window.kqStaffImg?kqStaffImg(x.from,30):''}<span class="tmk" style="background:${k[2]}">${k[0]} ${k[1]}</span>${head}<small>${tt(x.t)}</small></div>
    <p>${esc(x.text)}</p>${mine?`<div class="tmr">${rd}${canUndo(x)?` <button type="button" class="tmun" data-un="${x._c}:${esc(x.id)}">↩ 送信取消（${left(x)}）</button>`:''}</div>`:''}</li>`}
  async function undo(key,setDraft){const [c,id]=key.split(':');const L=c==='trMsgs'?TM:GM,x=L.find(y=>y.id===id);if(!x)return;
   if(!confirm('この送信を取り消しますか？\n（取り消したあと、直して送り直せます）'))return;
@@ -3855,5 +3855,6 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const _rV=render;render=function(){const r=_rV.apply(this,arguments);try{if(isTr()){if(!window._vsLoaded){window._vsLoaded=1;load();setInterval(load,30000)}setTimeout(line,0)}}catch(e){console.warn(e)}return r};
 })();
 </script>
+<script src="staffchar.js"></script>
 </body>
 </html>
