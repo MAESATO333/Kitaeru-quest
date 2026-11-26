@@ -2250,7 +2250,7 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
     <button type="button" class="gb" id="rqsend">入会を申しこむ</button>${out}`;
     $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}$g('rqsend').disabled=true;
       const coach=$g('rqcoach').value;if(!coach){msg('担当トレーナーをえらんでください（わからなければ受付で聞いてください）');$g('rqsend').disabled=false;return}
-      try{await rq.set({email:(u.email||'').toLowerCase(),name,msg:$g('rqmsg').value.trim(),coach,t:Date.now()});showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
+      try{await rq.set({email:(u.email||'').toLowerCase(),name,msg:$g('rqmsg').value.trim(),coach,t:Date.now()});if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
   if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(window.KQ_GUEST_URL||'/');return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
@@ -3240,16 +3240,20 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  // 司令塔がそのゲストの未読を数え直し、LINEとつないだゲストのメニューだけを付け外しする（LINEの通数は使わない）。
  const SHIREI='https://line-shireitou.goal0531.workers.dev',KQ_LIFF='https://liff.line.me/2012796339-wzZyhyIu/kq-link';
  let LINKED=null,lastUn=-1;
- async function lineSync(guestUid){try{if(!ready())return null;const t=await AUTH.user.getIdToken();
-   const r=await fetch(SHIREI+'/api/kq/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(guestUid?{fb_token:t,guest_uid:guestUid}:{fb_token:t})});
+ async function lineSync(guestUid,seen){try{if(!ready())return null;const t=await AUTH.user.getIdToken();
+   const r=await fetch(SHIREI+'/api/kq/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(guestUid?{fb_token:t,guest_uid:guestUid}:seen?{fb_token:t,seen:true}:{fb_token:t})});
    return await r.json().catch(()=>null)}catch(e){console.warn('line sync',e);return null}}
  window.kqLineSync=lineSync;
  async function lineLink(){try{const t=await AUTH.user.getIdToken(true);location.href=KQ_LIFF+'?t='+encodeURIComponent(t)}catch(e){alert('開けませんでした：'+(e.code||e.message))}}
  // ゲストがトレーナーに送った直後：あて先のトレーナーの社員メニューに「💌 ゲストから新着」
  async function lineNotify(msgId){try{if(!ready())return;const t=await AUTH.user.getIdToken();await fetch(SHIREI+'/api/kq/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,msg_id:msgId})})}catch(e){console.warn('line notify',e)}}
  window.kqLineNotify=lineNotify;
+ // ゲストの記録（stats・meals・body）・入会申請（requests）の直後：担当トレーナーの社員メニューに「🔔 お知らせ」
+ async function lineEvent(path){try{const u=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;if(!u)return;const t=await u.getIdToken();
+   await fetch(SHIREI+'/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path})})}catch(e){console.warn('line event',e)}}
+ window.kqLineEvent=lineEvent;
  // 未読の数が変わった時だけ司令塔に知らせる（30秒ごとの読みこみのたびには呼ばない）。ゲストは自分あて、トレーナーはゲストから自分あて
- function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;lastUn=n;lineSync().then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1)}})}
+ function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1)}})}
  const isG=()=>ready()&&AUTH.role==='member'&&!ADMIN;
  const me=()=>TN();
  const tt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -3393,7 +3397,8 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  let lastPush=0,lastSig='';
  function push(force){if(!ready()||AUTH.role!=='member'||ADMIN)return;const m=me();if(!m||m.tr)return;const st=localStats(m);delete st.local;st.uid=AUTH.user.uid;
   const sig=JSON.stringify([st.total,st.lv,Object.keys(st.daily).length,st.hana.length,Object.keys(st.weeks).length,(st.logs[0]||{}).t||0,JSON.stringify(st.forms||[]).length]);if(!force&&sig===lastSig&&Date.now()-lastPush<30*60000)return;
-  lastSig=sig;lastPush=Date.now();try{save()}catch(e){}fs().doc('stats/'+AUTH.user.uid).set(st).catch(e=>{console.warn('stats',e);lastSig=''})}
+  let ch=false;try{ch=localStorage.getItem('kq-statsig')!==sig}catch(e){}
+  lastSig=sig;lastPush=Date.now();try{save()}catch(e){}const su=AUTH.user.uid;fs().doc('stats/'+su).set(st).then(()=>{if(!ch)return;try{localStorage.setItem('kq-statsig',sig)}catch(e){}if(window.kqLineEvent)kqLineEvent('stats/'+su)}).catch(e=>{console.warn('stats',e);lastSig=''})}
  setInterval(()=>push(0),60000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push(1)});setTimeout(()=>push(1),8000);
 
  // ---------- カルテの表示（管理ページ・健康管理室で共通）----------

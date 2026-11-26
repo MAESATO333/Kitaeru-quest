@@ -155,7 +155,7 @@ async function pullMine(force){if(!isGuestLogin()||CL.busy)return;if(!force&&Dat
     const pend=REC(m).filter(r=>!r.c);m.body=L.concat(pend);for(const r of pend)await pushOne(m,r);
     try{const g=await FS().collection('bodyGoal').doc(AUTH.user.uid).get();if(g.exists){const x=g.data();if((x.t||0)>(GOAL(m).t||0))m.bodyGoal={h:x.h||'',g:x.g||{},by:x.by||'',t:x.t}}}catch(e){}
     save();claimFb(m);evaluate(m);dailyCheer(m);if(tab==='body')draw();else badge()}catch(e){console.warn('body pull',e)}finally{CL.busy=false}}
-async function pushOne(m,r){if(!isGuestLogin())return;try{await FS().collection('body').doc(r.id).set({uid:AUTH.user.uid,gid:'',gname:m.name||'',d:r.d,t:r.t,v:r.v,by:'本人',byUid:AUTH.user.uid,memo:r.memo||'',fb:r.fb||[]});r.c=1}catch(e){console.warn('body push',e)}}
+async function pushOne(m,r){if(!isGuestLogin())return;try{await FS().collection('body').doc(r.id).set({uid:AUTH.user.uid,gid:'',gname:m.name||'',d:r.d,t:r.t,v:r.v,by:'本人',byUid:AUTH.user.uid,memo:r.memo||'',fb:r.fb||[]});r.c=1;if(window.kqLineEvent)kqLineEvent('body/'+r.id)}catch(e){console.warn('body push',e)}}
 async function pushGoal(m){if(!isGuestLogin())return;const g=GOAL(m);try{await FS().collection('bodyGoal').doc(AUTH.user.uid).set({h:g.h||'',g:g.g||{},by:'本人',t:g.t||Date.now(),uid:AUTH.user.uid})}catch(e){console.warn('bodyGoal',e)}}
 // トレーナーからのスタンプ・プレゼントを受けとる
 const GIFTS=[['exp30','🎁 +30 EXP'],['exp50','🎁 +50 EXP'],['card','🃏 お野菜カード']];
