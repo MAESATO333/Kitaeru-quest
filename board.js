@@ -7,6 +7,8 @@
 // ■ v201 オンライン（Zoom）参加：トレーナーが合言葉＋QR（qrcode/online、4時間有効）をZoomで画面共有 → ゲストが入力 or 読みとり
 //   ・ゲストは「今日のQRの合言葉」が合っている時だけ、自分の分を1日1回だけ作れる（ルールで確認）
 //   ・トレーナーが予定ボードで「入室」を押しても同じ所に記録 → ゲストのアプリにも反映（根性+20）
+// ■ MITSUさん 2026-11-26：スタジオごとのタブレット。QRに「どのスタジオか」(&s=) を入れ、入室記録 checkins に studio を残す
+//   （QRの合言葉は3台とも同じ qrcode/today。スタジオはタブレットごとに選んで、その端末に記憶）
 (function(){
 if(typeof S==='undefined'||typeof render!=='function')return;
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,7 +29,12 @@ const isGuest=()=>fbOk()&&AUTH.role==='member'&&!ADMIN;
 const db=()=>firebase.firestore();
 const TNm=()=>{try{return TN()}catch(e){return ''}};
 const sayT=t=>{try{toast(t)}catch(e){}};
-const QR_URL=c=>`${location.origin}/in?c=${encodeURIComponent(c)}`;
+const QR_URL=(c,s)=>`${location.origin}/in?c=${encodeURIComponent(c)}${s?'&s='+encodeURIComponent(s):''}`;
+/* MITSUさん 2026-11-26：スタジオ別のタブレット（入室QRにスタジオを入れる） */
+const STUDIOS=[['3b','3Bスタジオ'],['1','第一スタジオ'],['4f','4Fスタジオ']];
+const stName=k=>{const x=STUDIOS.find(a=>a[0]===String(k||'').toLowerCase());return x?x[1]:''};
+const stShort=n=>String(n||'').replace(/スタジオ$/,'');
+const myStudio=()=>{try{return stName(localStorage.getItem('kq-qr-studio'))?localStorage.getItem('kq-qr-studio'):''}catch(e){return ''}};
 const ST_L={kari:['仮予約','ゲストの承認まち','#f39a1e'],gok:['承認ずみ','最終承認まち','#f39a1e'],kaku:['本予約','','#3f7d20'],hen:['変更の希望','','#8e44ad'],cxl:['キャンセル申請','','#c0392b'],rai:['来館','','#3f7d20'],fu:['不在','','#999']};
 const addMin=(hm,min)=>{const [h,m]=String(hm||'0:0').split(':').map(Number);const t=h*60+m+(+min||0);return `${Math.floor(t/60)}:${P2(t%60)}`};
 const loadLib=(src,test)=>new Promise((ok,ng)=>{if(test())return ok();const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=()=>ng(new Error('load'));document.head.appendChild(s)});
@@ -68,16 +75,19 @@ async function qrImg(text){await loadLib('/lib/qrcode.js',()=>typeof window.qrco
 async function showQR(){if(!isTr()){alert('受付のQRは、トレーナーのアカウントでログインした時に出せます。');return}
   const ov=document.createElement('div');ov.className='kqov';ov.innerHTML='<div class="kqbox"><p>QRコードを用意しています…</p></div>';document.body.appendChild(ov);
   const close=()=>{ov.remove();document.body.classList.remove('kqprint');clearInterval(tm)};let tm=0,cur=null;
-  async function draw(x){cur=x;const svg=await qrImg(QR_URL(x.code));
+  async function draw(x){cur=x;const sk=myStudio(),sn=stName(sk),svg=await qrImg(QR_URL(x.code,sk));
     ov.firstChild.innerHTML=`<button type="button" class="x" aria-label="閉じる">✕</button>
      <div style="font-size:13px;color:#6b7550">333GYM ・ キタエル・クエスト</div><h3>🚪 入室QRコード</h3>
+     ${sn?`<div style="font-size:28px;font-weight:900;color:#e8452c;margin:2px 0">📍 ${E(sn)}</div>`:'<div style="font-size:13px;color:#c0392b;font-weight:800">📍 スタジオが選ばれていません（下で選んでください）</div>'}
      <div class="qr">${svg}</div>
      <p><b>スマホのカメラで読みとってね！</b><br>キタエル・クエストにログインしたまま開くと、入室が記録されます（根性＋20）。<br><small>アプリの「📷 QRで入室」からも読めます。</small></p>
      <p style="font-size:12px;color:#7a8460">${x.fixed?'🖨 印刷用：このQRはずっと同じです（作りなおすまで）':`📅 ${jpDay(qday())} 朝6時〜翌朝6時：毎朝6時に新しいQRに変わります`}</p>
      <div class="row"><button type="button" data-m="0" class="${x.fixed?'':'on'}">📅 毎日かわる（タブレット用）</button><button type="button" data-m="1" class="${x.fixed?'on':''}">🖨 ずっと同じ（印刷用）</button><button type="button" data-p>🖨 印刷する</button></div>
-     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">「毎日かわる」は、受付のタブレットにこの画面を出しておく使い方です（毎朝6時に新しくなるので、家から入室できなくて安心）。<br>「ずっと同じ」は紙に印刷して貼る使い方です。印刷したQRを無効にしたい時は、もう一度「ずっと同じ」を押すと新しいQRになります。</p>`;
+     <div class="row"><span style="font-size:12.5px;color:#6b7550;align-self:center">📍 このタブレットのスタジオ：</span>${STUDIOS.map(a=>`<button type="button" data-s="${a[0]}" class="${a[0]===sk?'on':''}">${E(stShort(a[1]))}</button>`).join('')}</div>
+     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">スタジオは、タブレットごとに1回選べば覚えています。QRの中にスタジオが入るので、入室の記録に「どのスタジオに来たか」が残ります。<br>「毎日かわる」は、受付のタブレットにこの画面を出しておく使い方です（毎朝6時に新しくなるので、家から入室できなくて安心）。<br>「ずっと同じ」は紙に印刷して貼る使い方です。印刷したQRを無効にしたい時は、もう一度「ずっと同じ」を押すと新しいQRになります。</p>`;
     ov.querySelector('.x').onclick=close;
     ov.querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{const f=b.dataset.m==='1';if(f&&!(cur&&cur.fixed)&&!confirm('印刷用のQR（ずっと同じ）にしますか？\n今までのQRは使えなくなります。'))return;if(f&&cur&&cur.fixed&&!confirm('新しい印刷用QRを作りなおしますか？\n前に印刷したQRは使えなくなります。'))return;try{draw(await setFixed(f))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}});
+    ov.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('kq-qr-studio',b.dataset.s)}catch(e){}draw(cur)});
     ov.querySelector('[data-p]').onclick=()=>{document.body.classList.add('kqprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('kqprint'),500)},100)}}
   try{await draw(await qrDoc())}catch(e){ov.firstChild.innerHTML=`<button type="button" class="x">✕</button><p>QRコードを出せませんでした。<br><small>［${E(e.code||e.message||e)}］${e.code==='permission-denied'?'Firestoreのルール（qrcode）の貼りかえが必要です。':'通信を確認して、もう一度ためしてください。'}</small></p>`;ov.querySelector('.x').onclick=close;return}
   // 毎日かわるモード：日付が変わったら自動で新しいQRに
@@ -185,8 +195,8 @@ function drawBoard(){const v=document.getElementById('view');if(!v)return;const 
      return `<div class="kdc${ci?' in':''}${mine?' mine':''}">
       <div class="kdh">${b?`<div class="kdt">${E(b.time)}<small>〜${E(addMin(b.time,b.min))}</small></div>`:`<div class="kdt walk"${ci&&ci.via==='online'?' style="background:#2f8fb0"':''}>${ci?hmOf(ci.t):''}<small>${ci&&ci.via==='online'?'💻オンライン':'予約なし'}</small></div>`}
        <div class="kdn"><b>${E(r.name)}さん</b>${sl?`<span class="kdbadge" style="background:${sl[2]}">${sl[0]}</span>`:''}
-        <div class="kdm">${b?`${ONL(b.studio)?'💻 ':''}${E(b.studio||'')}・${E(b.prog||'')}（${KIND(b.prog)}）${b.min?`・${b.min}分`:''}<br>`:''}担当：<b>${E(r.coach||'未設定')}</b>${mine?' ⭐':''}${b&&b.memo?`<br>📌 ${E(String(b.memo).slice(0,60))}`:''}</div></div>
-       <div class="kdin">${ci?`<span class="ok">✅ ${hmOf(ci.t)} ${ci.via==='online'||(b&&ONL(b.studio))?'参加':'入室'}</span><small style="font-size:11px;color:#7a8460">${ci.via==='online'?'💻オンライン':ci.via==='qr'?'📱QRで':ci.via==='local'?'🚪この端末':`🚪${E(ci.by||'トレーナー')}`}</small>`:(b&&r.uid&&isTr()?`<button type="button" data-kin="${E(b.id)}">${ONL(b.studio)?'参加':'入室'}</button>`:'')}</div></div>
+        <div class="kdm">${!b&&ci&&ci.studio?`📍 ${E(ci.studio)}<br>`:''}${b&&ci&&ci.studio&&ci.studio!==b.studio?`<span style="color:#c0392b;font-weight:800">📍 ${E(ci.studio)}で入室（予約は${E(b.studio||'')}）</span><br>`:''}${b?`${ONL(b.studio)?'💻 ':''}${E(b.studio||'')}・${E(b.prog||'')}（${KIND(b.prog)}）${b.min?`・${b.min}分`:''}<br>`:''}担当：<b>${E(r.coach||'未設定')}</b>${mine?' ⭐':''}${b&&b.memo?`<br>📌 ${E(String(b.memo).slice(0,60))}`:''}</div></div>
+       <div class="kdin">${ci?`<span class="ok">✅ ${hmOf(ci.t)} ${ci.via==='online'||(b&&ONL(b.studio))?'参加':'入室'}</span><small style="font-size:11px;color:#7a8460">${ci.via==='online'?'💻オンライン':ci.via==='qr'?'📱QRで'+(ci.studio?'・'+E(stShort(ci.studio)):''):ci.via==='local'?'🚪この端末':`🚪${E(ci.by||'トレーナー')}`}</small>`:(b&&r.uid&&isTr()?`<button type="button" data-kin="${E(b.id)}">${ONL(b.studio)?'参加':'入室'}</button>`:'')}</div></div>
       <ul class="kdl">${detail(r).map(x=>`<li><i>${x[0]}</i><span>${x[1]}</span></li>`).join('')}</ul></div>`}).join('')
     :`<div class="kdempty">${BD.f==='mine'?'今日の担当ゲストの予約・入室はまだありません。':'今日の予約・入室はまだありません。<br>トレーニング予約が入るか、ゲストが入室すると、ここに並びます。'}</div>`}
    <p class="kdnote">・予約は「📅トレーニング予約」、入室は「📱QR」または「入室」ボタンの記録です。1分ごとに自動で更新します。<br>・🔐記録簿は担当トレーナーだけ、🩺体調は健康管理室（團野さん）だけに表示されます。<br>・宿題は、この端末で出した宿題が表示されます。</p></div>`;
@@ -217,17 +227,20 @@ function placeGo(){if(!ADMIN||tab!=='guild')return;const v=document.getElementBy
 // 📱 ゲスト：QRで入室
 // =====================================================================
 const QRIN=/^\/in\/?$/.test(location.pathname);
-let pend=null;try{const q=new URLSearchParams(location.search);pend=q.get('c')?(q.get('o')?'o:':'')+q.get('c'):null;if(pend)sessionStorage.setItem('kq-qrin',pend);else pend=sessionStorage.getItem('kq-qrin')}catch(e){}
+let pend=null;try{const q=new URLSearchParams(location.search);pend=q.get('c')?(q.get('o')?'o:':'')+q.get('c')+(q.get('s')?'|'+q.get('s'):''):null;if(pend)sessionStorage.setItem('kq-qrin',pend);else pend=sessionStorage.getItem('kq-qrin')}catch(e){}
 const clean=()=>{try{if(/^\/in\/?$/.test(location.pathname))history.replaceState(null,'','/')}catch(e){}};
 function localIn(m){return !!m&&typeof ymd==='function'&&(m.visits||[]).includes(ymd(new Date()))}
-function celebrate(name,already,on){const ov=document.createElement('div');ov.className='kqov';
+function celebrate(name,already,on,sn){const ov=document.createElement('div');ov.className='kqov';
   ov.innerHTML=`<div class="kqbox"><div class="kqbig">${already?'✅':on?'💻✨':'🚪✨'}</div><h3>${already?'今日はもう記録ずみです':on?'オンラインで参加しました！':'入室しました！'}</h3>
-   <p>${E(name||'')}さん、${already?'今日も来てくれてありがとう！':on?'おうちからの参加、ありがとう！<br><b>根性＋20</b>':'ようこそ333GYMへ！<br><b>根性＋20</b>'}</p><p style="font-size:13px;color:#6b7550">相棒たちが待ってたよ。今日もいっしょに鍛えよう 🥕🫑🧅</p>
+   <p>${E(name||'')}さん、${already?'今日も来てくれてありがとう！':on?'おうちからの参加、ありがとう！<br><b>根性＋20</b>':`ようこそ333GYM${sn?' '+E(sn):''}へ！<br><b>根性＋20</b>`}</p><p style="font-size:13px;color:#6b7550">相棒たちが待ってたよ。今日もいっしょに鍛えよう 🥕🫑🧅</p>
    <div class="row"><button type="button" class="on">はじめる</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('button').onclick=()=>{ov.remove();try{tab='hero';render()}catch(e){}}}
-async function doQrIn(code,on){const m=me();if(!m)return false;const td=today(),uid=AUTH.user.uid,ref=db().doc(`checkins/${td}_${uid}`);
+async function doQrIn(code,on,sk){const sn=on?'':stName(sk);const m=me();if(!m)return false;const td=today(),uid=AUTH.user.uid,ref=db().doc(`checkins/${td}_${uid}`);
   try{const d=await ref.get();if(d.exists){applyLocal(m);celebrate(m.name,true,on);return true}}catch(e){}
-  try{await ref.set({uid,name:m.name||AUTH.name||'',date:td,t:Date.now(),via:on?'online':'qr',code:on?normCode(code):String(code)});applyLocal(m,1,on);celebrate(m.name,false,on);return true}
+  const rec={uid,name:m.name||AUTH.name||'',date:td,t:Date.now(),via:on?'online':'qr',code:on?normCode(code):String(code)};
+  try{try{await ref.set(sn?Object.assign({studio:sn},rec):rec)}
+    catch(e1){if(!(sn&&e1.code==='permission-denied'))throw e1;console.warn('checkin studio（ルール未対応？）',e1);await ref.set(rec)}/* ルールが studio を許していない時は、今まで通りスタジオなしで記録 */
+    applyLocal(m,1,on);celebrate(m.name,false,on,sn);return true}
   catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?(on?'この合言葉は使えません。\nトレーナーがZoomで見せている合言葉を、もう一度たしかめてください。':'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）'):'入室を記録できませんでした：'+(e.code||e.message||e))}}
 function applyLocal(m,toastIt,on){if(localIn(m))return;if(typeof doCheckin!=='function')return;doCheckin(m);try{save();render()}catch(e){}if(toastIt)sayT(on?'💻 オンラインで参加しました　根性+20':'🚪 入室しました　根性+20')}
 // トレーナーが入室を押した時も、ゲストのアプリに反映
@@ -242,7 +255,7 @@ async function scan(){const ov=document.createElement('div');ov.className='kqov'
   let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
   if(!det){try{await loadLib('/lib/jsQR.js',()=>typeof window.jsQR==='function')}catch(e){msg.textContent='読みとりの準備ができませんでした。スマホのカメラアプリで読みとってください。';return}}
   msg.textContent='QRコードをさがしています…';const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  const found=txt=>{let c=null,o=false;try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname)){c=u.searchParams.get('c');o=!!u.searchParams.get('o')}}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付かZoomのQRを写してね。';return false}stop();doQrIn(c,o);return true};
+  const found=txt=>{let c=null,o=false,sk='';try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname)){c=u.searchParams.get('c');o=!!u.searchParams.get('o');sk=u.searchParams.get('s')||''}}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付かZoomのQRを写してね。';return false}stop();doQrIn(c,o,sk);return true};
   const tick=async()=>{if(!run)return;if(vd.readyState>=2){try{if(det){const r=await det.detect(vd);if(r&&r[0]&&found(r[0].rawValue))return}else{const w=vd.videoWidth,h=vd.videoHeight;if(w){const sc=Math.min(1,640/Math.max(w,h));cv.width=w*sc;cv.height=h*sc;cx.drawImage(vd,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r&&r.data&&found(r.data))return}}}catch(e){}}setTimeout(tick,250)};tick()}
 function placeScan(){if(ADMIN||tab!=='hero'||!isGuest())return;const v=document.getElementById('view');if(!v||document.getElementById('kqin'))return;const m=me();if(!m||m.tr)return;
   const done=localIn(m),b=document.createElement('button');b.type='button';b.id='kqin';b.className='kqin'+(done?' done':'');
@@ -264,7 +277,7 @@ window.KQ_QRIN={scan,doQrIn,codeIn};
 // ログインを待って、QRの入室を実行
 let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&AUTH.user&&AUTH.role){clearInterval(w);
    if(pend){const c=pend;pend=null;const fin=()=>{try{sessionStorage.removeItem('kq-qrin')}catch(e){}clean()};
-     if(AUTH.role==='member'&&!ADMIN)doQrIn(c.replace(/^o:/,''),/^o:/.test(c)).then(fin,fin);else if(AUTH.role==='trainer'){fin();alert('これはトレーナーのアカウントです。\nゲストのスマホで読みとると、そのゲストの入室になります。')}else fin()}
+     const [c0,s0]=c.split('|');if(AUTH.role==='member'&&!ADMIN)doQrIn(c0.replace(/^o:/,''),/^o:/.test(c0),s0).then(fin,fin);else if(AUTH.role==='trainer'){fin();alert('これはトレーナーのアカウントです。\nゲストのスマホで読みとると、そのゲストの入室になります。')}else fin()}
    syncIn()}
   if(tries>240)clearInterval(w)},500);
 setInterval(syncIn,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncedDay='';syncIn()}});
