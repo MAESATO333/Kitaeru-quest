@@ -45,7 +45,7 @@ const st=document.createElement('style');st.textContent=`
 .kkgo span{flex:1;display:grid;min-width:0}.kkgo b{font-size:17px}.kkgo small{font-size:12px;color:#4d6a58;line-height:1.5}.kkgo i{font-style:normal;font-size:26px;color:#2f8f5b}
 .kkgo em{font-style:normal;background:#e8452c;color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:900;margin-left:4px}.kkgo em.g{background:#2f8f5b}
 .kksal .kkhero{display:flex;gap:8px;align-items:flex-start;background:#fbfff3;border:2px dashed #cfe3a8;border-radius:12px;padding:6px 8px;margin:6px 0}.kksal .kkhero p{margin:0;font-size:13px;line-height:1.6}
-.kktx{margin:8px 0;background:#f3f0fa;border:1px solid #d9cfee;border-radius:12px;padding:8px 10px}.kktxh{font-weight:900;font-size:13.5px;margin-bottom:4px}.kktxh small{font-weight:700;color:#7a6fb0;font-size:11px;margin-left:4px}.kktx table{width:100%;border-collapse:collapse;font-size:13px}.kktx th,.kktx td{padding:3px 4px;text-align:right;border-bottom:1px solid #e6e0f3}.kktx th:first-child,.kktx td:first-child{text-align:left}.kktx tr.me td{background:#fff6c9;font-weight:800}.kktx tfoot td{border:0;font-weight:800}.kktg{margin-top:8px}.kktg details{background:#fff;border:1px solid #e6e0f3;border-radius:10px;padding:6px 8px;margin-top:4px}.kktg details.me{background:#fff6c9}.kktg summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px}.kktg summary span{color:#5a4f80}.kktg .up{color:#1f8a3a}.kktg .dn{color:#c0392b}.kktgb{font-size:12px;color:#6a5f90;margin:4px 0}.kktg ul{margin:0;padding-left:1.1em;font-size:12.5px;line-height:1.6}.kktg li span{color:#7a6fb0}.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
+.kktx{margin:8px 0;background:#f3f0fa;border:1px solid #d9cfee;border-radius:12px;padding:8px 10px}.kktxh{font-weight:900;font-size:13.5px;margin-bottom:4px}.kktxh small{font-weight:700;color:#7a6fb0;font-size:11px;margin-left:4px}.kktx table{width:100%;border-collapse:collapse;font-size:13px}.kktx th,.kktx td{padding:3px 4px;text-align:right;border-bottom:1px solid #e6e0f3}.kktx th:first-child,.kktx td:first-child{text-align:left}.kktx tr.me td{background:#fff6c9;font-weight:800}.kktx tfoot td{border:0;font-weight:800}.kkpb{margin:8px 0;background:#f6fbec;border:1px solid #cfe3a8;border-radius:12px;padding:8px 10px}.kkpbg{background:#fff;border:1px solid #e3efcc;border-radius:10px;padding:6px}.kkpbt{font-size:12.5px;font-weight:800;color:#4f7d2a;margin-bottom:2px}.kkpl{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11.5px;color:#2f4a17;margin-top:4px}.kkpl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}.kkpt{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.kkpt th,.kkpt td{padding:4px;text-align:right;border-bottom:1px solid #e3efcc;vertical-align:top}.kkpt th:first-child,.kkpt td:first-child{text-align:left}.kkpt tr.me td{background:#fff6c9}.kkpt tr.kkpc td{text-align:left;border-bottom:2px solid #cfe3a8;padding-top:0}.kkpc span{display:inline-block;border:1.5px solid;border-radius:999px;padding:0 7px;margin:2px 4px 2px 0;font-size:11.5px;background:#fff;color:#2f4a17}.kkpt small{color:#5d7343}.kktg{margin-top:8px}.kktg details{background:#fff;border:1px solid #e6e0f3;border-radius:10px;padding:6px 8px;margin-top:4px}.kktg details.me{background:#fff6c9}.kktg summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px}.kktg summary span{color:#5a4f80}.kktg .up{color:#1f8a3a}.kktg .dn{color:#c0392b}.kktgb{font-size:12px;color:#6a5f90;margin:4px 0}.kktg ul{margin:0;padding-left:1.1em;font-size:12.5px;line-height:1.6}.kktg li span{color:#7a6fb0}.kkrank{list-style:none;margin:0;padding:0;display:grid;gap:4px}.kkrank li{display:flex;gap:8px;align-items:center;background:#f7fbf6;border-radius:10px;padding:5px 9px;font-size:13.5px}.kkrank li b{flex:1}.kkrank li i{font-style:normal;font-weight:900;color:#1f6a40}
 `;document.head.appendChild(st);
 
 // ---------- 💼 営業トーク練習 ----------
@@ -54,14 +54,27 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
   try{const s=await db().collection('salesTalk').get();const a=[];s.forEach(d=>a.push(Object.assign({id:d.id},d.data())));D.sales=a;D.err=''}catch(e){console.warn('salesTalk',e);D.err=e.code||e.message||String(e)}
   D.at=Date.now();D.busy=0}
 const SXP_DAY=100;
+// v238 MITSUさん「練習の記録が、必ず記録されるように！名前がわかる形で…時間数・種類・回数でEXP、表やグラフ」
+// Talkの女神の「準備・コーチ・自分の強み・ネタ・学ぶ・チラシ」は、その日の分と回数がまとめてとどく（src:'prac'）
+// EXP：1分＝1EXP＋1回＝2EXP（1件40まで）、1日PXP_DAY EXPまで。ロープレ・本番・1分トレーニングは今までどおり（SXP_DAY）
+const PXP_DAY=100;
+const PCAT={rp:'🍅 ロープレ・本番トーク',tr:'⏱ 1分トレーニング',prep:'🧅 準備',coach:'💬 コーチ・宿題',jb:'🌟 自分の強み',neta:'📰 ネタ',learn:'📚 強み・競合を学ぶ',fly:'📣 チラシ練習'};
+const PCOL={rp:'#ff7a59',tr:'#f2b705',prep:'#b07cd8',coach:'#4aa3df',jb:'#ffb300',neta:'#2fb67c',learn:'#7bb342',fly:'#ef6c9a'};
+const catOf=s=>s.cat&&PCAT[s.cat]?s.cat:(/1分トレーニング/.test(String(s.theme||'')+String(s.note||''))?'tr':'rp');
+function pracExp(min,n){return Math.min(40,Math.max(0,Math.round(+min||0))+2*Math.max(0,Math.round(+n||0)))}
+const dayExp=(prac,date)=>D.sales.filter(s=>s.uid===uid()&&s.date===date&&((s.src==='prac')===!!prac)).reduce((a,s)=>a+(+s.exp||0),0);
+const nmKey=n=>String(n||'').replace(/[\s　]/g,'');
 function salesExp(min,score){let x=Math.min(30,Math.max(5,Math.round(+min||0)));const s=+score;if(score!==''&&score!=null&&s>=80)x+=20;else if(score!==''&&score!=null&&s>=60)x+=10;return x}
 const todayExp=()=>D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
-async function addSales(r,quiet){await load(1);const exp=Math.min(Math.max(0,SXP_DAY-todayExp()),salesExp(r.min,r.score));
-  const doc={uid:uid(),name:TNm(),date:today(),min:Math.max(1,Math.min(240,Math.round(+r.min||0))),score:r.score===''||r.score==null||isNaN(+r.score)?null:Math.max(0,Math.min(100,Math.round(+r.score))),theme:String(r.theme||'営業トーク').slice(0,60),note:String(r.note||'').slice(0,300),src:r.src==='talk'?'talk':'self',exp,t:Date.now()};
+async function addSales(r,quiet){await load(1);const td=today(),prac=!!(r.cat&&PCAT[r.cat]&&r.cat!=='rp'&&r.cat!=='tr');
+  const date=prac&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.day||''))&&r.day<=td&&r.day>=addD(td,-7)?r.day:td;
+  const exp=prac?Math.min(Math.max(0,PXP_DAY-dayExp(1,date)),pracExp(r.min,r.n)):Math.min(Math.max(0,SXP_DAY-dayExp(0,td)),salesExp(r.min,r.score));
+  const doc={uid:uid(),name:TNm(),date,min:Math.max(prac?0:1,Math.min(240,Math.round(+r.min||0))),score:prac||r.score===''||r.score==null||isNaN(+r.score)?null:Math.max(0,Math.min(100,Math.round(+r.score))),theme:String(r.theme||'営業トーク').slice(0,60),note:String(r.note||'').slice(0,300),src:prac?'prac':r.src==='talk'?'talk':'self',exp,t:Date.now()};
+  if(prac){doc.cat=r.cat;doc.n=Math.max(0,Math.min(500,Math.round(+r.n||0)));if(r.nm)doc.tname=String(r.nm).slice(0,30)}
   if(r.rid){const id=`tg_${uid()}_${String(r.rid).replace(/[^\w-]/g,'').slice(0,40)}`;const ref=db().doc('salesTalk/'+id);if((await ref.get()).exists){say('この練習はもう記録されています');return false}await ref.set(doc)}
   else await db().collection('salesTalk').add(doc);
-  giveExp(exp,`💼 営業トーク練習「${doc.theme}」${doc.min}分${doc.score!=null?` ${doc.score}点`:''}`);
-  await load(1);say(exp?`💼 営業トーク練習を記録！ +${exp}EXP`:`💼 記録しました（営業トーク練習のEXPは1日${SXP_DAY}まで）`);return true}
+  giveExp(exp,prac?`🎙 Talk練習「${PCAT[doc.cat]}」${doc.min}分・${doc.n}回`:`💼 営業トーク練習「${doc.theme}」${doc.min}分${doc.score!=null?` ${doc.score}点`:''}`);
+  await load(1);if(!quiet)say(exp?`🎙 練習を記録！ +${exp}EXP`:`🎙 記録しました（この練習のEXPは1日${prac?PXP_DAY:SXP_DAY}まで）`);return true}
 function salesForm(pre){pre=pre||{};const o=ov(`<h3>💼 営業トーク練習を記録</h3>${pre.src==='talk'?'<div class="ksmsg" style="background:#eef9f0;border-color:#9fd3b0">🎙 Talkの女神から練習の結果がとどきました。たしかめて「記録する」を押してください。</div>':''}<div class="ksf">
   <label>テーマ<input id="sth" maxlength="60" value="${E(pre.theme||'')}" placeholder="例：体験のあとの入会クロージング"></label>
   <div class="row2"><label>練習した時間（分）<input id="smn" type="number" min="1" max="240" value="${E(pre.min||10)}"></label><label>点数（なくてもOK）<input id="ssc" type="number" min="0" max="100" value="${E(pre.score==null?'':pre.score)}"></label></div>
@@ -73,14 +86,30 @@ function salesForm(pre){pre=pre||{};const o=ov(`<h3>💼 営業トーク練習�
 function salesCard(){const me0=TNm(),td=today(),k0=addD(td,-((new Date(now()).getDay()+6)%7)),mine=D.sales.filter(s=>s.uid===uid()).sort((a,b)=>b.t-a.t),wk={};
   D.sales.filter(s=>s.date>=k0).forEach(s=>{const n=s.name||'?';wk[n]=wk[n]||{m:0,n:0};wk[n].m+=+s.min||0;wk[n].n++});const rk=Object.entries(wk).sort((a,b)=>b[1].m-a[1].m);
   const h=HS()[hash(me0+td)%Math.max(1,HS().length)]||{key:'carrot',name:'キャロット'},mw=mine.filter(s=>s.date>=k0);
-  return `<h3>💼 営業トーク練習</h3><div class="kkhero">${heroCv(h.key)}<p><b>${E(h.name)}</b>：${mine.some(s=>s.date===td)?'今日も練習したね！ 話す力は、使うほどきたえられるよ。':`${E(me0)}さん、今日の営業トーク練習はまだだよ。Talkの女神で5分だけやってみよう！`}</p></div>
+  return `<h3>🎙 Talkの女神の練習</h3><div class="kkhero">${heroCv(h.key)}<p><b>${E(h.name)}</b>：${mine.some(s=>s.date===td)?'今日も練習したね！ 話す力は、使うほどきたえられるよ。':`${E(me0)}さん、今日の営業トーク練習はまだだよ。Talkの女神で5分だけやってみよう！`}</p></div>
    <div class="ksnums"><div><b>${mw.length}</b>今週の回数</div><div><b>${mw.reduce((a,s)=>a+(+s.min||0),0)}</b>今週の分</div><div><b>${todayExp()}</b>今日のEXP</div></div>
    <div class="ksbar"><a class="ksbtn g sm" href="${E((ST()&&ST().talkApp)||'/talk')}" target="_blank" rel="noopener" style="text-decoration:none">🎙 Talkの女神で練習する</a><button type="button" class="ksbtn w sm" data-kksadd>＋ 練習を記録する</button></div>
    ${talkExpTable(me0,td,k0)}
+   ${pracBoard(me0,td,k0)}
    ${rk.length?`<div style="font-weight:900;font-size:13.5px;margin:8px 0 4px">🏆 今週の営業トーク番付（練習した分）</div><ol class="kkrank">${rk.map(([n,v],i)=>`<li>${['🥇','🥈','🥉'][i]||'・'} <b>${E(n)}</b><small>${v.n}回</small><i>${v.m}分</i></li>`).join('')}</ol>`:''}
    ${mine.length?`<details style="margin-top:6px"><summary>📒 わたしの練習（${mine.length}）</summary><ul class="ksl">${mine.slice(0,20).map(s=>`<li><b>${E(jpDay(s.date))}</b><span>${s.src==='talk'?'🎙 ':''}${E(s.theme)} ${s.min}分${s.score!=null?`　${s.score}点`:''}${s.note?`<br><small>${E(s.note)}</small>`:''}</span><small>+${s.exp}</small></li>`).join('')}</ul></details>`:''}
    ${D.err?`<div class="ksmsg">読みこめませんでした（${E(D.err)}）。Firestoreのルールを貼りかえると直ります。</div>`:''}
-   <div class="ksnote" style="margin:6px 0 0">EXP：1分＝1EXP（5〜30）、点数80点以上＋20・60点以上＋10。1日${SXP_DAY}EXPまで。「💪 自分のトレーニング」の冒険者（根性）に入ります。</div>`}
+   <div class="ksnote" style="margin:6px 0 0">EXP：ロープレ・本番は1分＝1EXP（5〜30）、点数80点以上＋20・60点以上＋10（1日${SXP_DAY}まで）。準備・強み・ネタなどは1分＝1EXP＋1回＝2EXP（1日${PXP_DAY}まで）。「💪 自分のトレーニング」の冒険者（根性）に入ります。</div>`}
+// v238 表とグラフ：だれが・いつ・どの種類を・何分・何回（トレーナー全員と代表者が見られる）
+function pracBoard(me0,td,k0){const mo=td.slice(0,7),d14=addD(td,-13),P={},day={},cats=new Set();
+  D.sales.forEach(s=>{const n=s.name||'?',c=catOf(s),m=+s.min||0,k=+s.n||(s.src==='prac'?0:1),dt=String(s.date||'');
+    const r=P[n]=P[n]||{d:0,w:0,m:0,wn:0,c:{},sp:{}};if(dt===td)r.d+=m;if(dt>=k0){r.w+=m;r.wn+=k;(r.c[c]=r.c[c]||{m:0,n:0});r.c[c].m+=m;r.c[c].n+=k}if(dt.slice(0,7)===mo)r.m+=m;
+    if(dt>=d14&&dt<=td){r.sp[dt]=(r.sp[dt]||0)+m;const x=day[dt]=day[dt]||{};x[c]=(x[c]||0)+m;cats.add(c)}});
+  const L=Object.entries(P).sort((a,b)=>b[1].w-a[1].w);if(!L.length)return '';
+  const ks=Array.from({length:14},(_,i)=>addD(td,i-13)),tot=ks.map(k=>Object.values(day[k]||{}).reduce((a,v)=>a+v,0)),mx=Math.max(30,...tot),W=320,H=130,bw=(W-10)/14,cl=Object.keys(PCAT).filter(c=>cats.has(c));
+  const bars=ks.map((k,i)=>{let y=H-18;const x=5+i*bw;return Object.keys(PCAT).map(c=>{const v=(day[k]||{})[c]||0;if(!v)return '';const h=Math.max(2,v/mx*(H-36));y-=h;return `<rect x="${(x+2).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-4).toFixed(1)}" height="${h.toFixed(1)}" fill="${PCOL[c]}"><title>${E(jpDay(k))} ${E(PCAT[c])} ${v}分</title></rect>`}).join('')+(tot[i]?`<text x="${(x+bw/2).toFixed(1)}" y="${(y-3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#2f4a17">${tot[i]}</text>`:'')+`<text x="${(x+bw/2).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="9" fill="#5d7343">${+k.slice(8)}</text>`}).join('');
+  const spark=sp=>{const v=ks.map(k=>sp[k]||0),m=Math.max(10,...v);return `<svg viewBox="0 0 70 18" width="70" height="18" aria-hidden="true">${v.map((x,i)=>x?`<rect x="${i*5}" y="${(18-Math.max(1.5,x/m*17)).toFixed(1)}" width="4" height="${Math.max(1.5,x/m*17).toFixed(1)}" fill="#4f7d2a"/>`:'').join('')}</svg>`};
+  return `<div class="kkpb"><div class="kktxh">📊 練習の表とグラフ <small>名前・種類・分・回数</small></div>
+   <div class="kkpbg"><div class="kkpbt">みんなの練習時間（14日・分）</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="14日間の練習時間（種類別）" style="width:100%;height:auto;display:block">${bars}</svg>
+   <div class="kkpl">${cl.map(c=>`<span><i style="background:${PCOL[c]}"></i>${E(PCAT[c])}</span>`).join('')}</div></div>
+   <table class="kkpt"><thead><tr><th>トレーナー</th><th>今日</th><th>今週</th><th>今月</th></tr></thead><tbody>${L.map(([n,r])=>`<tr class="${nmKey(n)===nmKey(me0)?'me':''}"><td><b>${E(n)}</b><br>${spark(r.sp)}</td><td>${r.d}分</td><td>${r.w}分<br><small>${r.wn}回</small></td><td>${r.m}分</td></tr>
+    <tr class="kkpc${nmKey(n)===nmKey(me0)?' me':''}"><td colspan="4">${Object.keys(PCAT).filter(c=>r.c[c]).map(c=>`<span style="border-color:${PCOL[c]}">${E(PCAT[c])} ${r.c[c].m}分・${r.c[c].n}回</span>`).join('')||'<small>今週はまだありません</small>'}</td></tr>`).join('')}</tbody></table>
+   <div class="ksnote" style="margin:4px 0 0">今週＝月曜から。グラフの数字はその日の合計（分）。小さなグラフは14日間のその人の練習です。</div></div>`}
 // v212 管理ページだけ：Talkの女神（営業トーク練習）でもらったEXPを、トレーナーごとにはっきり見せる
 function talkExpTable(me0,td,k0){const mo=td.slice(0,7),T={};D.sales.forEach(s=>{const n=s.name||'?',x=+s.exp||0;const r=T[n]=T[n]||{d:0,w:0,m:0,a:0,n:0};r.a+=x;r.n++;if(s.date===td)r.d+=x;if(s.date>=k0)r.w+=x;if(String(s.date||'').slice(0,7)===mo)r.m+=x});
   const L=Object.entries(T).sort((a,b)=>b[1].a-a[1].a);if(!L.length)return '';const sum=L.reduce((a,[,r])=>a+r.a,0);
@@ -126,11 +155,13 @@ let gotIn=false;
 // v219 MITSUさん「自動的に送信する仕組みにして」：とどいた練習は、ボタンを押さなくても自動で記録してEXP（同じIDは1回だけ）
 async function useInbound(){let d=null;try{d=JSON.parse(sessionStorage.getItem('kq-salesin')||'null')}catch(e){}if(!d||!isTr())return false;sessionStorage.removeItem('kq-salesin');gotIn=true;
   const items=(Array.isArray(d)?d:Array.isArray(d.items)?d.items:[d]).slice(0,30);let n=0,x0=D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
-  for(const it of items){try{if(await addSales({src:'talk',rid:it.id,theme:it.theme||it.title,min:it.min,score:it.score,note:it.note}))n++}catch(e){console.warn('sales auto',e);if(e&&e.code==='permission-denied'){say('営業トーク練習を保存できませんでした（Firestoreのルールの貼りかえが必要です）');break}}}
+  const miss=new Set();
+  for(const it of items){if(it&&it.nm&&nmKey(it.nm)!==nmKey(TNm()))miss.add(String(it.nm).slice(0,30));
+    try{if(await addSales({src:'talk',rid:it.id,theme:it.theme||it.title,min:it.min,score:it.score,note:it.note,cat:it.cat,n:it.n,day:it.day,nm:it.nm},1))n++}catch(e){console.warn('sales auto',e);if(e&&e.code==='permission-denied'){say('営業トーク練習を保存できませんでした（Firestoreのルールの貼りかえが必要です）');break}}}
   const x1=D.sales.filter(s=>s.uid===uid()&&s.date===today()).reduce((a,s)=>a+(+s.exp||0),0);
   if(ST()&&ST().open)ST().open('task');
   if(n){const h=HS()[hash(TNm()+today())%Math.max(1,HS().length)]||{key:'carrot',name:'キャロット'};
-    const o=ov(`<div style="text-align:center">${heroCv(h.key,110)}<h3>${E(h.name)}より</h3><p style="font-size:15px;line-height:1.7">🎙 Talkの女神の営業トーク練習が<b>${n}件</b>とどいたよ！<br>自動で記録しておいたよ。話す力、どんどんきたえよう！</p><p style="font-size:20px;font-weight:900;color:#1f6a40">+${Math.max(0,x1-x0)} EXP</p><button type="button" class="ksbtn g" data-ok>やったね！</button></div>`);o.querySelector('[data-ok]').onclick=()=>o.remove()}
+    const o=ov(`<div style="text-align:center">${heroCv(h.key,110)}<h3>${E(h.name)}より</h3><p style="font-size:15px;line-height:1.7">🎙 Talkの女神の練習が<b>${n}件</b>とどいたよ！<br>${E(TNm())}さんの練習として自動で記録しておいたよ。話す力、どんどんきたえよう！</p>${miss.size?`<p class="ksmsg" style="text-align:left">⚠️ Talkの女神では「${E([...miss].join('、'))}」さんの練習でした。キタエルにログインしている人（${E(TNm())}さん）とちがいます。本人のスマホで練習・送信してください。</p>`:''}<p style="font-size:20px;font-weight:900;color:#1f6a40">+${Math.max(0,x1-x0)} EXP</p><button type="button" class="ksbtn g" data-ok>やったね！</button></div>`);o.querySelector('[data-ok]').onclick=()=>o.remove()}
   else say('この練習はもう記録されています');
   return true}
 
