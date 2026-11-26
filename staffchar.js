@@ -330,7 +330,12 @@ function intro(){if(typeof tab==='undefined'||tab!=='hero')return;const v=docume
   d.innerHTML=`<h3>👔 333GYM スタッフ勇者 <small>お野菜十勇士といっしょにミドリ村を守る7人</small></h3><div class="kqstg">${STAFF.LIST.map(c=>`<button type="button" data-kqst="${c.key}" class="${norm(c.name)===my?'mine':''}">${norm(c.name)===my?'<span class="tag">あなたの担当</span>':''}<img src="${url(c.name)}" alt=""><b>${E(c.title)}</b><small>${E(c.name)}</small></button>`).join('')}</div>`;
   // お野菜十勇士の一覧のすぐ下に置き、お野菜→スタッフの順に上下に並べる（v231 MITSUさん指定）
   const hg=v.querySelector('.heroes');
-  if(hg)hg.after(d);else ref.after(d)}
+  if(hg)hg.after(d);else ref.after(d);
+  // その下にダラダラ四天王の紹介（悪役だけどアプリでも紹介する。v233 MITSUさん指定）
+  if(typeof VILLAINS!=='undefined'&&typeof paintVillain==='function'&&!document.getElementById('kqvil')){const w=typeof villainOfWeek==='function'?villainOfWeek():null;
+   const q=document.createElement('section');q.id='kqvil';q.className='kqsth kqvil';
+   q.innerHTML=`<h3>👿 ダラダラ四天王 <small>ミドリ村のみんなをダラけさせる悪役たち。毎週1人ずつボスとしてあらわれる。タップすると必殺技と弱点が読めます</small></h3><div class="vlist">${VILLAINS.map(v=>`<button type="button" data-vill="${v.key}" class="${v===w?'now':''}">${v===w?'<span class="tag">今週のボス</span>':''}<canvas data-vc="${v.key}"></canvas><b>${E(v.name)}</b><small>${E(v.theme)}</small></button>`).join('')}</div>`;
+   d.after(q);q.querySelectorAll('[data-vc]').forEach(c=>paintVillain(c,VILLAINS.find(v=>v.key===c.dataset.vc),null,1))}}
 // スタッフ勇者の紹介と必殺技（v231 MITSUさん指定。実在のスタッフなので、前向きな内容だけ）
 const SP={
  kawamitsu:{catch:'外はカリッと強く、中はふんわりやさしい。分厚い筋肉の守り手',
@@ -380,7 +385,7 @@ const css=document.createElement('style');css.textContent=`
 .kqsmsg img{width:55px;height:64px;flex:none;image-rendering:pixelated;cursor:pointer;animation:bmhop 2.4s ease-in-out infinite}
 .kqsmsg .bmb{border-color:#9fd3e8!important}
 .kqsth{background:#fff;border:3px solid #d6e8a0;border-radius:18px;padding:12px;margin:12px 0}
-.kqsth h3{margin:0 0 8px;font-size:16px;color:#2f4a1e}.kqsth h3 small{display:block;font-size:11.5px;color:#6a7a4a;font-weight:normal}
+.kqvil{border-color:#e2d6f0}.kqvil h3{color:#3a2350!important}.kqsth h3{margin:0 0 8px;font-size:16px;color:#2f4a1e}.kqsth h3 small{display:block;font-size:11.5px;color:#6a7a4a;font-weight:normal}
 .kqstg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
 .kqstg button{position:relative;background:#f7fbe9;border:2px solid #e2eec0;border-radius:14px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit;color:#2f4a1e}
 .kqstg button.mine{border-color:#f39a1e;background:#fff6e4}.kqstg .tag{position:absolute;top:-8px;background:#f39a1e;color:#fff;font-size:10px;border-radius:10px;padding:1px 7px;white-space:nowrap}
