@@ -124,12 +124,12 @@ function expRaw(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const sw=D.shifts.filter(z=>same(z.swapBy||'',name)).length;x+=sw*30;det.push(['🔁 シフトを代わった',sw,'×30']);
   try{tkExp(name,det).forEach(([l,n,m,v])=>{x+=v;det.push([l,n,m])})}catch(e){}
   return {x,det}}
-// v235 スタッフEXPのリセット（MITSUさん 2026-11-26）：運営代表責任者が kqcfg/main.trExpReset を出すと、
+// v235 スタッフEXPのリセット（MITSUさん 2026-11-26）：リセットの日時（index.html TR_RESET_CODE）が来たら、
 // その時点の自分のEXP（とポイントの使用分）を sprof/{uid}.xb に控え、そこからの増えた分だけを数える（記録そのものは消さない）
-function xbase(){const r=window.KQCFG&&KQCFG.trExpReset;if(!r||!r.t||!r.staff)return null;const p=(D.prof||[]).find(z=>z.id===uid());let b=p&&p.xb&&p.xb.t===r.t?p.xb:null;
+function xbase(){const r=window.kqTrResetCur&&kqTrResetCur();if(!r||!r.t||!r.staff)return null;const p=(D.prof||[]).find(z=>z.id===uid());let b=p&&p.xb&&p.xb.t===r.t?p.xb:null;
   if(!b){try{const l=JSON.parse(localStorage.getItem('kq-sxb')||'null');if(l&&l.t===r.t)b=l}catch(e){}}return b}
 function expOf(name,works,motis,goals){const e=expRaw(name,works,motis,goals);const b=same(name,TNm())?xbase():null;if(b&&b.x){e.x=Math.max(0,e.x-b.x);e.det.push(['🔄 リセット前の分',b.x,`（${jpDay(new Date(b.t).toISOString().slice(0,10))}に0に戻しました）`])}return e}
-async function xbaseEnsure(){try{if(window.kqCfgLoad)await kqCfgLoad();const r=window.KQCFG&&KQCFG.trExpReset;if(!r||!r.t||!r.staff||xbase())return;
+async function xbaseEnsure(){try{if(window.kqCfgLoad)await kqCfgLoad();const r=window.kqTrResetCur&&kqTrResetCur();if(!r||!r.t||!r.staff||xbase())return;
   const x=expRaw(TNm(),D.work,D.moti,D.goals).x,sp=D.redeem.filter(z=>z.uid===uid()&&z.st!=='no').reduce((a,z)=>a+(+z.cost||0),0);const b={t:r.t,x,sp};
   try{localStorage.setItem('kq-sxb',JSON.stringify(b))}catch(e){}
   try{await db().doc('sprof/'+uid()).set({name:TNm(),xb:b},{merge:true})}catch(e){console.warn('sxb',e)}
