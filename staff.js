@@ -86,6 +86,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
    safe(async()=>{D.meets=(await all(db().collection('smeet').where('t','>=',Date.now()-180*864e5))).sort((a,b)=>b.t-a.t)},'議事録'),
    isOwn()?safe(async()=>{D.one=await all(db().collection('s1on1'))},'1on1メモ'):null
   ]);
+  await xbaseEnsure();
   D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0}
 
 // ---------- 計算 ----------
@@ -109,7 +110,7 @@ function streak(works){const set=new Set(works.filter(w=>w.in).map(w=>w.date));l
 
 // ---------- 💖 スタッフLv・バッジ ----------
 const LVT=[[1,'🌱','たね'],[3,'🌿','ふたば'],[6,'🍃','わかば'],[10,'🌳','しげみ'],[15,'🌻','はなさく'],[20,'🍅','みのり'],[30,'👑','ミドリ村の守り人']];
-function expOf(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
+function expRaw(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const wd=works.filter(w=>w.in).length;x+=wd*10;det.push(['⏰ 出勤',wd,'×10']);
   const mc=motis.length;x+=mc*5;det.push(['💖 気分チェック',mc,'×5']);
   const sentBy={};tk.filter(t=>same(t.from,name)).forEach(t=>{sentBy[t.date]=(sentBy[t.date]||0)+1});const sent=Object.values(sentBy).reduce((a,n)=>a+Math.min(3,n),0);x+=sent*5;det.push(['😊 ありがとうを送った',sent,'×5（1日3回まで）']);
@@ -123,6 +124,16 @@ function expOf(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const sw=D.shifts.filter(z=>same(z.swapBy||'',name)).length;x+=sw*30;det.push(['🔁 シフトを代わった',sw,'×30']);
   try{tkExp(name,det).forEach(([l,n,m,v])=>{x+=v;det.push([l,n,m])})}catch(e){}
   return {x,det}}
+// v235 スタッフEXPのリセット（MITSUさん 2026-11-26）：リセットの日時（index.html TR_RESET_CODE）が来たら、
+// その時点の自分のEXP（とポイントの使用分）を sprof/{uid}.xb に控え、そこからの増えた分だけを数える（記録そのものは消さない）
+function xbase(){const r=window.kqTrResetCur&&kqTrResetCur();if(!r||!r.t||!r.staff)return null;const p=(D.prof||[]).find(z=>z.id===uid());let b=p&&p.xb&&p.xb.t===r.t?p.xb:null;
+  if(!b){try{const l=JSON.parse(localStorage.getItem('kq-sxb')||'null');if(l&&l.t===r.t)b=l}catch(e){}}return b}
+function expOf(name,works,motis,goals){const e=expRaw(name,works,motis,goals);const b=same(name,TNm())?xbase():null;if(b&&b.x){e.x=Math.max(0,e.x-b.x);e.det.push(['🔄 リセット前の分',b.x,`（${jpDay(new Date(b.t).toISOString().slice(0,10))}に0に戻しました）`])}return e}
+async function xbaseEnsure(){try{if(window.kqCfgLoad)await kqCfgLoad();const r=window.kqTrResetCur&&kqTrResetCur();if(!r||!r.t||!r.staff||xbase())return;
+  const x=expRaw(TNm(),D.work,D.moti,D.goals).x,sp=D.redeem.filter(z=>z.uid===uid()&&z.st!=='no').reduce((a,z)=>a+(+z.cost||0),0);const b={t:r.t,x,sp};
+  try{localStorage.setItem('kq-sxb',JSON.stringify(b))}catch(e){}
+  try{await db().doc('sprof/'+uid()).set({name:TNm(),xb:b},{merge:true})}catch(e){console.warn('sxb',e)}
+  const p=(D.prof||[]).find(z=>z.id===uid());if(p)p.xb=b;else(D.prof=D.prof||[]).push({id:uid(),name:TNm(),xb:b})}catch(e){console.warn('xbase',e)}}
 const lvOf=x=>Math.floor(Math.sqrt(x/30))+1;
 const lvNext=l=>Math.pow(l,2)*30;
 const titleOf=l=>{let t=LVT[0];LVT.forEach(r=>{if(l>=r[0])t=r});return t};
@@ -492,7 +503,7 @@ function growthFor(name){const ev=[];const src=same(name,TNm())?D.bkMine:D.bk;co
 function celebs(){const td=today(),md=td.slice(5),out=[];D.prof.forEach(p=>{if(p.bd===md)out.push({to:p.name,ic:'🎂',text:`今日は${p.name}さんのお誕生日！`});if(p.join&&p.join.slice(5)===md&&p.join<td){const y=+td.slice(0,4)-+p.join.slice(0,4);if(y>=1)out.push({to:p.name,ic:'🎉',text:`今日で${p.name}さんの入社${y}周年！`})}});
   const n=D.bkMine.filter(b=>same(b.tr,TNm())&&bkDone(b)).length;[100,300,500,1000,2000].forEach(m=>{const hit=D.bkMine.filter(b=>same(b.tr,TNm())&&bkDone(b)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[m-1];if(hit&&hit.date>addD(td,-7))out.push({to:TNm(),ic:'🏅',text:`${TNm()}さんの担当トレーニング・レッスンが${m}回に！（${jpDay(hit.date)}）`,self:1})});return out}
 // ⑥ ポイント
-function spent(){return D.redeem.filter(r=>r.uid===uid()&&r.st!=='no').reduce((a,r)=>a+(+r.cost||0),0)}
+function spent(){const b=xbase();return Math.max(0,D.redeem.filter(r=>r.uid===uid()&&r.st!=='no').reduce((a,r)=>a+(+r.cost||0),0)-(b&&b.sp||0))}
 // ⑤ クエストの進み
 function questCur(q){if(!q)return 0;const mon=q.id;if(q.kind==='thanks')return D.thanks.filter(t=>(t.date||'').startsWith(mon)).length+D.gThanks.filter(t=>(t.date||'').startsWith(mon)).length;if(q.kind==='ses')return D.bk.filter(b=>(b.date||'').startsWith(mon)&&bkDone(b)).length;return +q.cur||0}
 function questBox(){const mon=monOf(today()),q=D.quest.find(x=>x.id===mon);if(!q)return isOwn()?`<div class="ksc" style="border-color:#e8452c"><h3>⚔ 今月のチームクエスト</h3><div class="ksnote" style="margin:0">まだ決まっていません。</div><button type="button" class="ksbtn sm" data-x="qset">👑 クエストを決める</button></div>`:'';
@@ -601,7 +612,7 @@ async function act2(a,b,v){const me0=TNm(),td=today();const wrap=async f=>{try{a
   if(a==='idadd'){const i=v.querySelector('#idnew'),x=i&&i.value.trim();if(!x)return;return wrap(async()=>{await db().collection('sidea').add({from:me0,fromUid:uid(),text:x,date:td,t:Date.now(),st:'new',likes:{}});say('💡 提案を送りました')})}
   if(a==='catadd'){const n=v.querySelector('#ctn').value.trim(),c=+v.querySelector('#ctc').value||0;if(!n||!c){alert('品とポイントを入れてね');return}const items=((D.cat&&D.cat.items)||[]).concat([{name:n,cost:c,ic:v.querySelector('#cti').value.trim()||'🎁'}]);return wrap(()=>db().doc('sreward/catalog').set({items,t:Date.now()}))}
   if(a==='crt'){const x=v.querySelector('#crt').value.trim();if(!x)return;const sk=D.skills.find(s=>s.id===uid())||{};return wrap(()=>db().doc('skills/'+uid()).set({name:me0,certs:(sk.certs||[]).concat([{x,date:td}]),req:sk.req||{},t:Date.now()},{merge:true}))}
-  if(a==='prof'){const bd=v.querySelector('#pbd').value.trim(),jn=v.querySelector('#pjn').value;if(bd&&!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(bd)){alert('誕生日は「04-15」のように 月-日 で入れてね');return}return wrap(async()=>{await db().doc('sprof/'+uid()).set({name:me0,bd,join:jn,t:Date.now()});say('🎂 記念日を保存しました')})}}
+  if(a==='prof'){const bd=v.querySelector('#pbd').value.trim(),jn=v.querySelector('#pjn').value;if(bd&&!/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(bd)){alert('誕生日は「04-15」のように 月-日 で入れてね');return}return wrap(async()=>{await db().doc('sprof/'+uid()).set({name:me0,bd,join:jn,t:Date.now()},{merge:true});say('🎂 記念日を保存しました')})}}
 function bind2(v){
   v.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>act2(b.dataset.x,b,v));
   v.querySelectorAll('[data-skreq]').forEach(b=>b.onclick=()=>{const k=b.dataset.skreq,sk=D.skills.find(s=>s.id===uid())||{},lv=((sk.lv||{})[k]||0)+1,l=(SKL.find(x=>x[0]===k)||[])[1];

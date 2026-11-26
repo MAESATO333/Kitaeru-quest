@@ -3342,7 +3342,14 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    await fetch(SHIREI+'/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path})})}catch(e){console.warn('line event',e)}}
  window.kqLineEvent=lineEvent;
  // 未読の数が変わった時だけ司令塔に知らせる（30秒ごとの読みこみのたびには呼ばない）。ゲストは自分あて、トレーナーはゲストから自分あて
- function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1)}})}
+ function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1);if(LINKED===false&&isG())askLine()}})}
+ // 入会が承認されて初めて入ったゲストに、1回だけ大きく「LINEとつなぐ」を案内（MITSUさん 2026-11-26）。
+ // つなぐと、公式LINEのメニューの「キタエル・クエスト」がこのアプリを開くボタンに変わり、新着の印も付く。
+ function askLine(){try{if(localStorage.getItem('kq-lineask'))return;localStorage.setItem('kq-lineask',String(Date.now()))}catch(e){return}
+  if(document.getElementById('kqlineask'))return;const o=document.createElement('div');o.id='kqlineask';
+  o.style.cssText='position:fixed;inset:0;background:rgba(30,40,20,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div style="background:#fff;border-radius:22px;padding:22px;max-width:340px;width:100%;text-align:center;color:#2f4a1e"><div style="font-size:40px">📱</div><h3 style="margin:6px 0 8px;font-size:20px">公式LINEとつなごう！</h3><p style="font-size:14.5px;line-height:1.7;margin:0 0 6px;text-align:left">入会おめでとうございます！ 下のボタンを1回押すだけで、公式LINE「333YOGA と 333GYM」とつながります。</p><ul style="font-size:13.5px;line-height:1.7;text-align:left;margin:0 0 12px;padding-left:20px"><li>LINEのメニューの「キタエル・クエスト」から、このアプリがすぐ開けます</li><li>トレーナーからメッセージが届くと、LINEのメニューに印が付きます</li></ul><button type="button" id="kqla-go" class="btn-main" style="width:100%;background:#06c755;font-size:17px;padding:12px">LINEとつなぐ</button><button type="button" id="kqla-no" style="margin-top:10px;background:none;border:0;color:#6a7a4a;font:inherit;text-decoration:underline;cursor:pointer">あとで（メッセージの欄からもつなげます）</button></div>`;
+  document.body.appendChild(o);o.querySelector('#kqla-go').onclick=()=>{o.remove();lineLink()};o.querySelector('#kqla-no').onclick=()=>o.remove()}
  const isG=()=>ready()&&AUTH.role==='member'&&!ADMIN;
  const me=()=>TN();
  const tt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -3843,6 +3850,17 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <button type="button" class="btn-main" id="cfsave">⚙ 設定を保存</button>`;
   own.appendChild(d);d.querySelector('#cfsave').onclick=async()=>{const fl={};d.querySelectorAll('[data-cf]').forEach(i=>fl[i.dataset.cf]=Math.max(0,Math.floor(+i.value||0)));const o={tevMode:d.querySelector('#cftev').value,fl,t:Date.now()};
    try{await fs().doc('kqcfg/main').set(o,{merge:true});KQCFG=Object.assign({},KQCFG,o);toast('⚙ 設定を保存しました')}catch(e){alert('保存できませんでした：'+(e.code||e.message))}}}
+ // v235 トレーナーのEXPリセット（MITSUさん 2026-11-26）：各端末で1回だけ0に戻す
+ // 冒険者EXPは各端末の中（localStorage）にあるので、開いた端末ごとに戻す。戻す前の数字は kq-trxp-backup-<t> に控えを残す
+ // 2026-11-26 MITSUさん依頼の1回目はコードに書いておき、だれも操作しなくても各端末で戻す（管理画面のボタンは作らない）
+ const TR_RESET_CODE={t:Date.UTC(2026,10,26,8,45),adv:true,staff:true,guests:false,by:'MITSUさん依頼'};// guests:true でゲストの冒険者EXPも0に
+ const trResetCur=()=>{const c=KQCFG.trExpReset;return c&&c.t>TR_RESET_CODE.t?c:TR_RESET_CODE};window.kqTrResetCur=trResetCur;
+ function trResetApply(){try{const r=trResetCur();if(!r||!r.t||!r.adv||(S.trResetSeen||0)>=r.t)return false;
+   const tr=S.members.filter(m=>m.tr||r.guests);try{localStorage.setItem('kq-trxp-backup-'+r.t,JSON.stringify(tr.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
+   tr.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.trResetSeen=r.t;save();return true}catch(e){console.warn('trReset',e);return false}}
+ window.kqTrResetApply=trResetApply;
+ async function trResetCheck(){if(!ok())return;await kqCfgLoad();if(trResetApply()&&typeof render==='function')try{render()}catch(e){}}
+ setTimeout(trResetCheck,4000);setInterval(trResetCheck,5*60000);
  const _r=render;render=function(){const r=_r.apply(this,arguments);try{panel();setTimeout(cfgBox,300)}catch(e){console.warn(e)}return r};
  document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='ownp'&&e.target.open)setTimeout(cfgBox,1500)},true);
  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#ownin [data-ot]'))setTimeout(cfgBox,200)},true);
