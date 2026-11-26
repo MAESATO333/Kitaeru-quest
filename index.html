@@ -170,6 +170,12 @@ tr.me td{color:var(--tomato);font-weight:700}
 /* boss */
 .boss{text-align:center}
 .boss canvas{width:180px;height:180px;image-rendering:pixelated;display:block;margin:8px auto}
+.vsay{font-size:13px;color:#7a4cae;margin-top:4px}
+.vlist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vlist button{position:relative;background:#f6f1fb;border:2px solid #e2d6f0;border-radius:14px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit;color:#3a2350}
+.vlist button.now{border-color:#7a4cae;background:#efe4fa}.vlist .tag{position:absolute;top:-8px;background:#7a4cae;color:#fff;font-size:10px;border-radius:10px;padding:1px 6px;white-space:nowrap}
+.vlist canvas{width:56px;height:56px;image-rendering:pixelated}.vlist b{font-size:11.5px;margin-top:4px;line-height:1.2}.vlist small{font-size:10.5px;color:#7a6a8a}
+.vst{text-align:center}.vst .vbig{width:140px;height:140px;image-rendering:pixelated}.vst h3{margin:4px 0 2px}.vth{font-size:12px;color:#7a4cae}.vct{font-weight:bold;margin:6px 0 4px;color:#3a2350}
+.vbx{text-align:left;background:#f6f1fb;border-radius:14px;padding:10px 12px;margin-top:8px}.vbx p{margin:6px 0 0;font-size:13.5px;line-height:1.7}.vbx.vwk{background:#eef8e6}
 .hp{height:16px;background:var(--floor);border:1px solid var(--line);border-radius:4px;overflow:hidden}
 .hp i{display:block;height:100%;background:var(--red);transition:width .8s}
 .contrib{display:flex;flex-direction:column;gap:6px;text-align:left;margin-top:12px}
@@ -1448,23 +1454,101 @@ function drawScene(cv,m){
   const sp=document.createElement('canvas');drawSprite(sp,m);c.drawImage(sp,cx-48,cy-92,96,96);
 }
 function drawSprite(cv,m){const st=stageFor(m.look,levelOf(total(m)).lv);if(m.look==='g')return paintKami(cv,st,STAT[topStat(m)].hex);paintHero(cv,st,STAT[topStat(m)].hex,hairOf(m),m.look);}
-function drawBoss(cv,ratio){
-  const art=`....rrrrrr....
-...rrrrrrrr...
-..rrryrryrrr..
-..rrrrrrrrrr..
-.rrrrdddddrrr.
-rrr.rrrrrr.rrr
-rr..rrrrrr..rr
-rr..rrrrrr..rr
-....rrrrrr....
-....rr..rr....
-...rrr..rrr...
-..rrrr..rrrr..`;
-  const n=14;cv.width=n;cv.height=12;const c=cv.getContext('2d');c.clearRect(0,0,n,12);
-  const col=ratio<=0?'#4a4f5c':'#7d8494';
-  art.split('\n').forEach((r,y)=>[...r].forEach((ch,x)=>{const p={r:col,y:ratio<=0?'#222':'#f2c230',d:'#2a2d35'}[ch];if(p){c.fillStyle=p;c.fillRect(x,y,1,1)}}));
-}
+// ===== ダラダラ四天王（v233 MITSUさん指定）：毎週1人ずつ「今週のボス」になる =====
+const VILLAINS=[
+ {key:'gorogoron',name:'ゴロゴロン',theme:'動きたくない',catch:'ソファーに住みつく、ぐうたらの王様',
+  waza:'ゴロ寝ビーム',wd:'ビームを浴びると、体がソファーにずぶずぶ沈んで「あと5分…」が止まらなくなる。',
+  weak:'立ち上がって、3分だけ歩くこと。一歩動くたびに、ゴロゴロンの力は弱まっていく。',
+  say:'動かなくていいよ〜。ずっとここで、ゴロゴロしようよ〜',
+  pal:{o:'#3a2350',s:'#7a4cae',l:'#a77fd4',k:'#2a1a33',m:'#2a1a33',r:'#e8607a',z:'#7fc4f0'},
+  art:`...............zzz..
+.................z..
+..oooooooooooooooo..
+.osssssssssssssssso.
+.osllllllllllllllso.
+.oslkkkllllllkkklso.
+.osllllllllllllllso.
+.osllllllmmllllllso.
+.oslllllmrrmlllllso.
+.osllllllmmllllllso.
+oossoooooooooooossoo
+osssssssssssssssssso
+osssssssssssssssssso
+oooooooooooooooooooo
+..oo............oo..`},
+ {key:'perarin',name:'ペラリン',theme:'筋肉がない',catch:'紙のようにペラペラな、筋肉どろぼう',
+  waza:'スルスル・ストロー',wd:'気づかないうちにストローで筋肉を吸い取り、階段や重い荷物をつらくさせる。',
+  weak:'たんぱく質のごはんと、筋トレ。体に筋肉がたまるほど、ペラリンは吸い取れなくなる。',
+  say:'筋肉なんて、なくても平気でしょ？ ぜんぶもらっちゃうね〜',
+  pal:{o:'#5a5a6a',w:'#f4f1e6',g:'#c9c3ad',k:'#2a2a33',m:'#c0405a',p:'#ff8fb0'},
+  art:`....................
+......oooooo........
+.....owwwwwwo.......
+....owwwwwwwwo......
+....owkwwwwkwo......
+....owwwwwwwwo...p..
+....owwwmmwwwo..p...
+....owwwwwwwwoopp...
+...owwwwwwwwwwo.....
+...owwgwwwwwwwo.....
+...owwwgwwwwwwo.....
+..owwwwwgwwwwwwo....
+..owwwwwwgwwwwwo....
+..owwwwwwwwwwwwo....
+.owwowwowwowwowwo...
+.oo.oo.oo.oo.oo.oo..`},
+ {key:'yasaikiraider',name:'ヤサイキライダー',theme:'野菜嫌い',catch:'お皿の野菜をはじき飛ばす、暴走ライダー',
+  waza:'ベジタブル・スピンアウト',wd:'バイクでお皿のまわりを走り回り、野菜だけをきれいにはじき飛ばしてしまう。',
+  weak:'一口だけ食べてみる勇気。お野菜十勇士の力を体に入れるほど、バイクが止まってしまう。',
+  say:'野菜なんて、ぜんぶ飛ばしちゃえ〜！ ブンブーン！',
+  pal:{r:'#d8342c',v:'#1d1d26',w:'#ffffff',b:'#2c3e8a',h:'#f2c9a0',g:'#8a8f9c',k:'#1d1d26',e:'#f08a12',f:'#3aa856'},
+  art:`..............ee.f..
+.............ee.ff..
+......rrrrr..ee.....
+.....rrrrrrr.e......
+.....rvvvvvr........
+.....rvwvwvr........
+.....rrrrrrr........
+......bbbbb.........
+....hbbbbbbbh.......
+......bbbbb.........
+..ggggggggggggg.....
+.gg...ggggg...gg....
+kkkk.........kkkk...
+k..k.........k..k...
+kkkk.........kkkk...`},
+ {key:'saborino',name:'サボリーノ',theme:'筋トレ嫌い',catch:'「明日からでいいよ」とささやく、ねむり小悪魔',
+  waza:'アシタカラ・ウィスパー',wd:'耳もとで「今日はいいじゃん、明日からで」とささやき、トレーニングを先のばしにさせる。',
+  weak:'今日の1セット。「とりあえず1回」で動き出すと、ささやきが聞こえなくなる。',
+  say:'今日はお休みでいいよ〜。筋トレは、明日からね〜',
+  pal:{c:'#ffffff',n:'#3a5ab8',d:'#9a8ab8',k:'#2a2240',m:'#c0405a',p:'#f2a8c8',q:'#ffffff'},
+  art:`..............c.....
+.............nn.....
+...........nnn......
+.......nnnnnn.......
+......nnnnnnn.......
+.....ccccccccc......
+.....ddddddddd......
+.....dkkddkkddd.....
+.....ddddddddd......
+.....dddmmmddd......
+......ddddddd.......
+....ppppppppppp.....
+...dpqpqpqpqpqd.....
+....ppppppppppp.....
+....pp.....pp.......
+....dd.....dd.......`}
+];
+function villainOfWeek(){const w=typeof weekNo==='function'?weekNo():0;return VILLAINS[((w%4)+4)%4]}
+function paintVillain(cv,v,ratio,sc){sc=sc||1;const rows=v.art.split('\n').map(r=>r.replace(/o/g,'o').padEnd(20,'.').slice(0,20));
+  cv.width=20*sc;cv.height=20*sc;const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);const top=Math.floor((20-rows.length)/2);
+  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{let p=v.pal[ch];if(!p)return;if(ratio!=null&&ratio<=0)p=ch==='k'||ch==='o'||ch==='v'?'#2a2d35':'#8a8f9c';c.fillStyle=p;c.fillRect(x*sc,(y+top)*sc,sc,sc)}))}
+function drawBoss(cv,ratio){paintVillain(cv,villainOfWeek(),ratio)}
+function villainSheet(k){const v=VILLAINS.find(x=>x.key===k);if(!v)return;let d=document.getElementById('vsheet');if(d)d.remove();d=document.createElement('div');d.id='vsheet';d.className='fsheet';
+  d.innerHTML=`<div class="fsc vst"><button type="button" class="fsx" aria-label="閉じる">×</button><canvas class="vbig"></canvas><h3>${esc(v.name)}</h3><div class="vth">ダラダラ四天王「${esc(v.theme)}」</div><div class="vct">${esc(v.catch)}</div>
+   <div class="vbx"><b>💬 口ぐせ</b><p>「${esc(v.say)}」</p></div><div class="vbx"><b>👿 必殺技「${esc(v.waza)}」</b><p>${esc(v.wd)}</p></div><div class="vbx vwk"><b>⚔ 弱点</b><p>${esc(v.weak)}</p></div></div>`;
+  document.body.appendChild(d);paintVillain(d.querySelector('canvas'),v,null,1);const close=()=>d.remove();d.onclick=e=>{if(e.target===d)close()};d.querySelector('.fsx').onclick=close}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vill]');if(b)villainSheet(b.dataset.vill)});
 
 // ---------- ui helpers ----------
 const $=s=>document.querySelector(s);
@@ -1861,13 +1945,18 @@ function vBoss(){
   const list=visibleMembers().sort((a,b)=>b.weekXp-a.weekXp).slice(0,10);if(!list.find(m=>m.id===S.current))list.push(me());const mx=list[0].weekXp||1;
   $('#view').innerHTML=`<h2>今週のボス</h2>
   <div class="card boss">
-    <div style="font-family:var(--display);font-size:20px">${esc(S.boss.name)}</div>
-    <canvas id="bc" aria-label="ボスの姿"></canvas>
+    <div class="muted" style="font-size:12px">ダラダラ四天王「${esc(villainOfWeek().theme)}」</div>
+    <div style="font-family:var(--display);font-size:20px">${esc(villainOfWeek().name)}</div>
+    <canvas id="bc" aria-label="ボスの姿" data-vill="${villainOfWeek().key}" style="cursor:pointer"></canvas>
+    <div class="vsay">「${esc(villainOfWeek().say)}」</div>
     <div class="hp"><i style="width:${r*100}%"></i></div>
     <div class="muted" style="margin-top:6px">${r>0?`残りHP ${Math.round(r*100)}%　あと少し！`:'討伐成功！ 全員に報酬 +100 EXP'}</div>
     <div class="muted" style="text-align:left;margin-top:12px">今日の顔ぶれの活躍</div><div class="contrib" style="margin-top:6px">${list.map(m=>`<div><span>${esc(m.name)}</span><s style="width:${m.weekXp/mx*100}%"></s><span class="muted" style="text-align:right">${m.weekXp}</span></div>`).join('')}</div>
   </div>
-  <p class="muted">ジム全員の今週のEXP合計がボスへのダメージになります。1回のトレーニングが、みんなの力になります。</p>`;
+  <p class="muted">ジム全員の今週のEXP合計がボスへのダメージになります。1回のトレーニングが、みんなの力になります。</p>
+  <h2>ダラダラ四天王</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">毎週1人ずつ、ボスとしてあらわれます。タップすると必殺技と弱点が読めます。</p>
+  <div class="vlist">${VILLAINS.map(v=>`<button type="button" data-vill="${v.key}" class="${v===villainOfWeek()?'now':''}">${v===villainOfWeek()?'<span class="tag">今週のボス</span>':''}<canvas data-vc="${v.key}"></canvas><b>${esc(v.name)}</b><small>${esc(v.theme)}</small></button>`).join('')}</div>`;
+  document.querySelectorAll('[data-vc]').forEach(c=>paintVillain(c,VILLAINS.find(v=>v.key===c.dataset.vc),null,1));
   drawBoss($('#bc'),r);
 }
 
