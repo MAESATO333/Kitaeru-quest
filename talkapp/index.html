@@ -545,6 +545,16 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accen
 .qrule span { background: var(--sunk); border-radius: 10px; padding: 6px 10px; }
 .qrule b { color: var(--accent); }
 #qToast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; z-index: 50; background: #fff; color: var(--ink); border: 2px solid var(--accent); border-radius: 16px; padding: 10px 18px; box-shadow: 0 10px 30px rgba(217,84,138,.25); text-align: center; font-weight: 700; max-width: calc(100vw - 32px); transition: transform .3s, opacity .3s; }
+#prgBox { position: fixed; inset: 0; z-index: 70; background: rgba(243,249,230,.88); display: grid; place-items: center; padding: 16px; }
+#prgBox[hidden] { display: none; }
+.prg-card { background: #fff; border: 3px solid #8cc152; border-radius: 20px; padding: 16px; width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 10px; box-shadow: 0 6px 0 #cfe3a8; color: var(--ink); }
+.prg-card b { font-size: 19px; }
+.prg-card p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.prg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.prg-list button, .prg-card .prg-skip, .prg-card .prg-x { font: inherit; font-weight: 800; font-size: 16px; border-radius: 14px; padding: 12px 10px; cursor: pointer; min-height: 48px; }
+.prg-list button { border: 2px solid #8cc152; background: #f3f9e6; color: #2f4a17; }
+.prg-card .prg-skip { border: 2px solid #e0b84a; background: #fffbe6; color: #6b4e00; }
+.prg-card .prg-x { border: 0; background: transparent; color: var(--muted); font-size: 14px; min-height: 40px; }
 #qToast.show { opacity: 1; transform: translate(-50%, 0); }
 #qToast small { font-weight: 500; color: var(--muted); }
 .qstamps { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2304,7 +2314,10 @@ function computeMetrics(segs, me) {
 }
 
 /* ---------- AI analysis ---------- */
-let samplePromise = (window.claude?.use ? window.claude.use("sample") : Promise.resolve(null)).catch(() => null);
+let samplePromise = (window.claude?.use ? window.claude.use("sample") : Promise.resolve(null)).catch(() => null)
+  /* claude.ai版では feature（独立版で回数を数える名札）を外して渡す */
+  .then(sm => { if (!sm || window.TALK_SA) return sm; const cut = o => { if (o && typeof o === "object" && "feature" in o) { o = { ...o }; delete o.feature; } return o; };
+    const f = (i, o) => sm(i, cut(o)); f.json = (i, o) => sm.json(i, cut(o)); if (sm.limits) f.limits = (...a) => sm.limits(...a); return f; });
 
 const NURSE_ANALYSIS = `
 この会話では、分析する人はジムの健康管理室の看護師です。通常の観点に加えて、次も評価し、cautions・improvements・practiceに反映してください。
@@ -4581,7 +4594,7 @@ let qChain = Promise.resolve();
 /** 練習した人にEXPを渡す。kind: カウントの種類、stat: 上がる能力 */
 function giveXP(kind, label, xp, stat, opts = {}) {
   if (typeof prEvent === "function" && !opts.quiet) try { prEvent(kind); } catch {}
-  const id = whoId; if (!id || !staffById(id)) { if (!giveXP.warned) { giveXP.warned = true; qToast(`練習する人を選ぶと <b>EXP</b> がたまります`); } return; }
+  const id = whoId; if (!id || !staffById(id)) { if (typeof prgOpen === "function" && !prgSkip) prgOpen(); return; }
   qChain = qChain.then(() => applyXP(id, kind, label, xp, stat, opts)).catch(() => {});
 }
 async function applyXP(id, kind, label, xp, stat, opts) {
@@ -4730,6 +4743,31 @@ function setWho(id) {
   renderQuest(); if (location.hash.startsWith("#jibun")) try { renderJibun(); } catch {}
 }
 $("#whoSel").addEventListener("change", e => setWho(e.target.value));
+/* v57 MITSUさん「練習の記録が、必ず記録されるように！必ず名前がわかる形で」
+   練習する人（名前）を選ぶまで、練習の画面のボタンは動かない → 練習はいつも名前つきで記録される。
+   代表者だけは「記録しないで使う」を選べる（代表者はトレーナーではないため） */
+const PRG_SEL = ["prep", "roleplay", "analyze", "coach", "jibun", "neta", "tsuyomi", "kyougou"].map(x => "#v-" + x).join(",");
+let prgSkip = false;
+function prgOpen() {
+  let o = document.getElementById("prgBox");
+  if (!o) {
+    o = document.createElement("div"); o.id = "prgBox"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "だれが練習しますか");
+    o.addEventListener("click", e => {
+      const t = e.target.closest("[data-prg],[data-prg-skip],[data-prg-x]"); if (!t) return;
+      if (t.dataset.prg) { setWho(t.dataset.prg); $("#whoSel").value = whoId; const n = whoStaff()?.name; if (n) qToast(`${esc(n)}さんの練習として記録します。がんばろう！`); }
+      else if (t.hasAttribute("data-prg-skip")) prgSkip = true;
+      o.hidden = true;
+    });
+    document.body.appendChild(o);
+  }
+  o.innerHTML = `<div class="prg-card"><b>🗡️ だれが練習しますか？</b><p>練習は<b>名前つき</b>で毎日記録され、キタエル・クエストのEXPになります。自分の名前を押してください。</p><div class="prg-list">${staffList().filter(x => !isDaihyo(x)).map(x => `<button type="button" data-prg="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>${window.gateOwn ? `<button type="button" class="prg-skip" data-prg-skip>👑 代表者として使う（記録しない）</button>` : ""}<button type="button" class="prg-x" data-prg-x>とじる</button></div>`;
+  o.hidden = false;
+}
+document.addEventListener("click", e => {
+  if ((whoId && staffById(whoId)) || prgSkip) return;
+  const b = e.target.closest("button,[role=button],input[type=submit],input[type=button]"); if (!b || !b.closest(PRG_SEL)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); prgOpen();
+}, true);
 $("#staffPage").addEventListener("click", async e => {
   const w = e.target.closest("[data-who]"); if (w) { setWho(w.dataset.who); qToast(`${esc(whoStaff()?.name || "")}さんで練習します。がんばろう！`); return; }
   const b = e.target.closest("#sfSave"); if (!b) return;
@@ -5502,11 +5540,36 @@ function kqSalesSend(item, queueOnly) {
   const q = kqSalesQ(); if (item && !q.some(x => x.id === item.id)) q.push(item); kqSalesSave(q);
   if (queueOnly) kqSalesBar(); else kqSalesFlush();
 }
+/* v57 ロープレ・本番・1分トレーニング以外の練習（準備・コーチ・自分の強み・ネタ・学ぶ・チラシ）も、
+   その日の「時間（分）と回数」をまとめてキタエルへ（送っていない分だけ。同じ分は2回送らない） */
+const KQ_PR_CATS = ["prep", "coach", "jb", "neta", "learn", "fly"];
+function kqPracQueue() {
+  const s = whoId && staffById(whoId); if (!s || !store.pr || !store.pr[whoId]) return 0;
+  const p = prMine(whoId), sent = ((store.prSent ||= {})[whoId] ||= {}), q = kqSalesQ(), t = dayKey(); let add = 0;
+  for (const day of Object.keys(p.days).sort().slice(-7)) {
+    const d = p.days[day], sd = (sent[day] ||= {});
+    for (const c of KQ_PR_CATS) {
+      const x = (sd[c] ||= { s: 0, n: 0 }), dm = Math.floor(((d.s || {})[c] - x.s || 0) / 60), dn = ((d.e || {})[c] || 0) - x.n;
+      if (dm < 1 && dn < 1) continue;
+      x.s += Math.max(0, dm) * 60; x.n += Math.max(0, dn);
+      const pid = `p${day.replace(/-/g, "")}${c}_${whoId}`;
+      let it = q.find(y => y.pid === pid);
+      if (!it) { it = { pid, id: pid + "_" + Date.now().toString(36), cat: c, day, min: 0, n: 0 }; q.push(it); }
+      it.min += Math.max(0, dm); it.n += Math.max(0, dn); it.nm = s.name;
+      it.theme = PR_CN[c] + "の練習"; it.note = `Talkの女神：${s.name}さん ${day.slice(5).replace("-", "/")} ${it.min}分・${it.n}回`;
+      add++;
+    }
+  }
+  for (const k of Object.keys(sent)) if (k < prAddD(t, -10)) delete sent[k];
+  if (add) { kqSalesSave(q); saveStore(); }
+  return add;
+}
 function kqSalesFlush() {
+  try { kqPracQueue(); } catch {}
   const q = kqSalesQ(); if (!q.length) { kqSalesBar(); return; }
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, items: q })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   let w = null; try { w = window.open(`${KQ_URL}?sales=${b64}&from=talk`, "_blank"); } catch {}
-  if (w) { try { w.opener = null; } catch {} kqSalesSave([]); qToast(`💼 営業練習の結果を <b>キタエル・クエスト</b> に送りました（${q.length}件）`); }
+  if (w) { try { w.opener = null; } catch {} kqSalesSave([]); qToast(`📤 練習の記録を <b>キタエル・クエスト</b> に送りました（${q.length}件）`); }
   kqSalesBar();
 }
 function kqSalesBar() {
@@ -5654,16 +5717,23 @@ setInterval(() => {
   const d = prDay(whoId); d.s[c] = (d.s[c] || 0) + 15; d.m[MODE] = (d.m[MODE] || 0) + 15; prDirty = true;
   if (Math.random() < .25) saveStore();
 }, 15000);
-function prEvent(kind) { if (!whoId || !staffById(whoId)) return; const c = PR_EV[kind]; if (!c) return; const d = prDay(whoId); d.e[c] = (d.e[c] || 0) + 1; prDirty = true; saveStore(); }
+let prT = 0;
+function prEvent(kind) { if (!whoId || !staffById(whoId)) return; const c = PR_EV[kind]; if (!c) return; const d = prDay(whoId); d.e[c] = (d.e[c] || 0) + 1; prDirty = true; saveStore(); clearTimeout(prT); prT = setTimeout(() => prSync(), 8000); }
 function prScore(total) { if (!whoId || !staffById(whoId)) return; const d = prDay(whoId); d.sc.push([MODE, total]); d.sc = d.sc.slice(-30); prDirty = true; saveStore(); }
 async function prSync(force) {
-  if (!db || !whoId || (!prDirty && !force)) return; const s = staffById(whoId); if (!s) return;
+  if (!db || !myId || !whoId || (!prDirty && !force)) return; const s = staffById(whoId); if (!s) return;
   prDirty = false; const p = prMine(whoId); const keep = Object.keys(p.days).sort().slice(-75); p.days = Object.fromEntries(keep.map(k => [k, p.days[k]]));
   const lv = qLevel(s.xp || 0).lv; const t = prDay(whoId); t.lv = lv;
-  try { await db.doc("practice/" + whoId + "_" + prDev()).set(JSON.parse(JSON.stringify({ sid: whoId, dev: prDev(), days: p.days, lv, at: Date.now() }))); } catch { prDirty = true; }
+  /* v57 練習の記録は practice/{本人のid}（書けるのは本人と代表者だけ）。名前（nm）つき。端末・名前ごとに by に入れる */
+  try {
+    const ref = db.doc("practice/" + myId), cur = await ref.get(), by = (cur.exists ? cur.data()?.by : null) || {};
+    by[whoId + "|" + prDev()] = { sid: whoId, nm: s.name, dev: prDev(), days: p.days, lv, at: Date.now() };
+    for (const k of Object.keys(by)) if (Date.now() - (by[k]?.at || 0) > 90 * 864e5) delete by[k];
+    await ref.set(JSON.parse(JSON.stringify({ by, at: Date.now() })));
+  } catch { prDirty = true; }
 }
-setInterval(() => prSync(), 60000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { saveStore(); prSync(); } });
+setInterval(() => { prSync(); if (kqPracQueue()) kqSalesBar(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { saveStore(); prSync(); if (kqPracQueue()) kqSalesBar(); } });
 /* 集計 */
 const prSum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0);
 function prAllDocs() { const out = {}; (prRemote || []).forEach(d => { if (d.sid !== undefined && d.dev !== prDev()) (out[d.sid] ||= []).push(d.days || {}); }); Object.entries(store.pr || {}).forEach(([sid, p]) => (out[sid] ||= []).push(p.days || {})); return out; }
@@ -5706,7 +5776,7 @@ async function prLoad(force) {
   if (!db) { prRemote = []; prCheers = []; return; }
   if (prRemote && !force) return;
   await prSync(true);
-  try { const s = await db.collection("practice").limit(300).get(); prRemote = s.docs.map(x => ({ id: x.id, ...x.data() })); } catch { prRemote = []; }
+  try { const s = await db.collection("practice").limit(300).get(); prRemote = []; s.docs.forEach(x => Object.values(x.data()?.by || {}).forEach(r => { if (r && r.sid) prRemote.push({ id: x.id, ...r }); })); } catch { prRemote = []; }
   try { const s = await db.collection("cheers").orderBy("at", "desc").limit(80).get(); prCheers = s.docs.map(x => ({ id: x.id, ...x.data() })); } catch { prCheers = []; }
 }
 function prBars(st) {
@@ -6165,7 +6235,7 @@ async function gateInit() {
     const w = await window.TALK_WHO; if (!w) return;
     $("#gate").hidden = true;
     if (w.owner) {
-      gateBadge("👑 代表者", "前里光秀", false);
+      window.gateOwn = true; gateBadge("👑 代表者", "前里光秀", false);
       const mk = (t, f) => { const x = document.createElement("button"); x.type = "button"; x.textContent = t; x.onclick = () => { const box = $("#apv"); if (!box.hidden && box.dataset.k === t) { box.hidden = true; return; } box.dataset.k = t; f(box); }; $("#meBadge").appendChild(x); };
       mk("⚙️ AI設定", b => window.talkAiSettings?.(b)); mk("📥", b => window.talkMigrate?.(b));
       return;
@@ -6179,7 +6249,7 @@ async function gateInit() {
   if (!u || !d) { $("#gateMsg").textContent = "このページは、前里光秀が承認したトレーナー専用です。claude.ai にログインしてから開いてください。"; return; }
   let own = false;
   try { gateMe = await u.id(); own = (await u.isOwner()) === true; } catch {}
-  if (own) { $("#gate").hidden = true; gateBadge("👑 代表者", "前里光秀", true); }
+  if (own) { window.gateOwn = true; $("#gate").hidden = true; gateBadge("👑 代表者", "前里光秀", true); }
   const t = setTimeout(() => { if (!own) $("#gateMsg").textContent = "確認できませんでした。時間をおいて開き直してください。"; }, 10000);
   d.doc("approve/list").onSnapshot(sn => {
     clearTimeout(t); gateMap = (sn.exists ? sn.data()?.u : null) || {};
