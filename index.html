@@ -2250,7 +2250,7 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
     <button type="button" class="gb" id="rqsend">入会を申しこむ</button>${out}`;
     $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}$g('rqsend').disabled=true;
       const coach=$g('rqcoach').value;if(!coach){msg('担当トレーナーをえらんでください（わからなければ受付で聞いてください）');$g('rqsend').disabled=false;return}
-      try{await rq.set({email:(u.email||'').toLowerCase(),name,msg:$g('rqmsg').value.trim(),coach,t:Date.now()});showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
+      try{await rq.set({email:(u.email||'').toLowerCase(),name,msg:$g('rqmsg').value.trim(),coach,t:Date.now()});if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
   if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(window.KQ_GUEST_URL||'/');return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
@@ -3236,6 +3236,24 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const fs=()=>firebase.firestore();
  const ready=()=>window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length;
  const isTr=()=>ready()&&AUTH.role==='trainer';
+ // 公式LINEの「新着あり」メニュー（MITSUさん 2026-11-26）：トレーナーが送った直後・ゲストが読んだ後に司令塔へ知らせる。
+ // 司令塔がそのゲストの未読を数え直し、LINEとつないだゲストのメニューだけを付け外しする（LINEの通数は使わない）。
+ const SHIREI='https://line-shireitou.goal0531.workers.dev',KQ_LIFF='https://liff.line.me/2012796339-wzZyhyIu/kq-link';
+ let LINKED=null,lastUn=-1;
+ async function lineSync(guestUid,seen){try{if(!ready())return null;const t=await AUTH.user.getIdToken();
+   const r=await fetch(SHIREI+'/api/kq/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(guestUid?{fb_token:t,guest_uid:guestUid}:seen?{fb_token:t,seen:true}:{fb_token:t})});
+   return await r.json().catch(()=>null)}catch(e){console.warn('line sync',e);return null}}
+ window.kqLineSync=lineSync;
+ async function lineLink(){try{const t=await AUTH.user.getIdToken(true);location.href=KQ_LIFF+'?t='+encodeURIComponent(t)}catch(e){alert('開けませんでした：'+(e.code||e.message))}}
+ // ゲストがトレーナーに送った直後：あて先のトレーナーの社員メニューに「💌 ゲストから新着」
+ async function lineNotify(msgId){try{if(!ready())return;const t=await AUTH.user.getIdToken();await fetch(SHIREI+'/api/kq/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,msg_id:msgId})})}catch(e){console.warn('line notify',e)}}
+ window.kqLineNotify=lineNotify;
+ // ゲストの記録（stats・meals・body）・入会申請（requests）の直後：担当トレーナーの社員メニューに「🔔 お知らせ」
+ async function lineEvent(path){try{const u=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;if(!u)return;const t=await u.getIdToken();
+   await fetch(SHIREI+'/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path})})}catch(e){console.warn('line event',e)}}
+ window.kqLineEvent=lineEvent;
+ // 未読の数が変わった時だけ司令塔に知らせる（30秒ごとの読みこみのたびには呼ばない）。ゲストは自分あて、トレーナーはゲストから自分あて
+ function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1)}})}
  const isG=()=>ready()&&AUTH.role==='member'&&!ADMIN;
  const me=()=>TN();
  const tt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -3253,7 +3271,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
      if(!GU.length){try{const r=await fs().collection('roles').get();const u=[];r.forEach(d=>{const x=d.data();if(x.role==='member'&&!d.id.startsWith('g_'))u.push({uid:d.id,name:x.name||x.email||'（名前なし）',coach:x.coach||''})});GU=u.sort((p,q)=>p.name.localeCompare(q.name,'ja'))}catch(e){console.warn(e)}}}
    else if(isG()){const b=await fs().collection('gMsgs').where('uid','==',AUTH.user.uid).get();GM=[];b.forEach(d=>GM.push(Object.assign({id:d.id,_c:'gMsgs'},d.data())))}
    ok=1}catch(e){console.warn('msgs',e);ok=-1}
-  TM.sort((x,y)=>(y.t||0)-(x.t||0));GM.sort((x,y)=>(y.t||0)-(x.t||0));busy=0;draw(1)}
+  TM.sort((x,y)=>(y.t||0)-(x.t||0));GM.sort((x,y)=>(y.t||0)-(x.t||0));busy=0;draw(1);if(ok===1)gSync()}
  function start(){if(started||!ready())return;started=1;load();setInterval(load,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
 
  // ---------- 未読 ----------
@@ -3265,7 +3283,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   if(isTr()){for(const x of TM.filter(x=>trIn(x)&&!(x.read&&x.read[k]))){x.read=Object.assign({},x.read,{[k]:Date.now()});try{await fs().collection('trMsgs').doc(x.id).update(new firebase.firestore.FieldPath('read',k),Date.now())}catch(e){console.warn(e)}}
    for(const x of GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[k]))){x.readT=Object.assign({},x.readT,{[k]:Date.now()});try{await fs().collection('gMsgs').doc(x.id).update(new firebase.firestore.FieldPath('readT',k),Date.now())}catch(e){console.warn(e)}}}
   else if(isG()){for(const x of unG()){x.readG=Date.now();try{await fs().collection('gMsgs').doc(x.id).update({readG:x.readG})}catch(e){console.warn(e)}}}
-  draw(1)}
+  gSync();draw(1)}
 
  // ---------- 上の「新着」行 ----------
  function line(){let d=document.getElementById('tmline');const on=isTr()||isG();if(!on){if(d)d.remove();return}
@@ -3288,7 +3306,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <p>${esc(x.text)}</p>${mine?`<div class="tmr">${rd}${canUndo(x)?` <button type="button" class="tmun" data-un="${x._c}:${esc(x.id)}">↩ 送信取消（${left(x)}）</button>`:''}</div>`:''}</li>`}
  async function undo(key,setDraft){const [c,id]=key.split(':');const L=c==='trMsgs'?TM:GM,x=L.find(y=>y.id===id);if(!x)return;
   if(!confirm('この送信を取り消しますか？\n（取り消したあと、直して送り直せます）'))return;
-  try{await fs().collection(c).doc(id).delete();L.splice(L.indexOf(x),1);setDraft(x);toast('↩ 送信を取り消しました。直して送り直せます');draw(1);
+  try{await fs().collection(c).doc(id).delete();L.splice(L.indexOf(x),1);if(c==='gMsgs'&&x.dir==='t2g')lineSync(x.uid);setDraft(x);toast('↩ 送信を取り消しました。直して送り直せます');draw(1);
    setTimeout(()=>{const t=document.getElementById(ADMIN?'tmtx':'gmtx');if(t){t.focus();t.scrollIntoView({behavior:'smooth',block:'center'})}},120)}
   catch(e){alert('取り消せませんでした：'+(e.code||e.message)+'\n（送ってから24時間をすぎると取り消せません）')}}
 
@@ -3307,10 +3325,12 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
     <button type="button" class="btn-main" id="tmsend">${AUTH.owner?'📢 サイト管理人として送る':'💌 送る'}（${esc(me())}から）</button>
     <small class="muted">送ってから24時間以内なら「送信取消」で取り消して、直して送り直せます。</small></div>
    ${ok===-1?'<p class="muted">読みこめませんでした。Firebaseのルール（trMsgs・gMsgs）の貼りかえが必要です。</p>':''}
+   ${LINKED===false?`<div class="tmf" style="background:#eafbf0;border-radius:12px;padding:10px"><b>📱 公式LINEの社員メニューにも「新着」をお知らせ</b><small class="muted">LINEとつなぐと、ゲストからメッセージが届いた時に、公式LINEの社員メニューの「キタエル・クエスト」に「💌 ゲストから新着」の印が付きます（LINEのメッセージは送られません）。</small><button type="button" class="btn-main" id="tmline" style="background:#06c755">LINEとつなぐ</button></div>`:''}
    <h4 class="tmh4">📥 届いた連絡（${inbox.length}件）</h4><ul class="tml">${inbox.slice(0,60).map(x=>item(x,false)).join('')||'<li class="muted">まだ届いていません</li>'}</ul>
    <details class="tmsub" ${D.sentOpen?'open':''}><summary>📤 送った連絡（${sent.length}件）</summary><ul class="tml">${sent.slice(0,60).map(x=>item(x,true)).join('')||'<li class="muted">まだ送っていません</li>'}</ul></details>`;
   if(d.open!==op)d.open=op;
   const g=id=>d.querySelector('#'+id);
+  if(g('tmline'))g('tmline').onclick=lineLink;
   d.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{D.mode=b.dataset.md;panelA(1)});
   if(g('tmto'))g('tmto').onchange=e=>D.to=e.target.value;if(g('tmg'))g('tmg').onchange=e=>D.g=e.target.value;
   g('tmkd').onchange=e=>D.kind=e.target.value;g('tmtx').oninput=e=>D.text=e.target.value;
@@ -3319,7 +3339,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   g('tmsend').onclick=async()=>{const text=D.text.trim();if(!text){alert('内容を書いてください');return}const b=g('tmsend');
    let c,it;if(D.mode==='tr'){c='trMsgs';it={from:me(),fromUid:uid,owner:!!AUTH.owner,to:D.to,kind:D.kind,text,t:Date.now(),read:{}}}
    else{const gu=GU.find(x=>x.uid===D.g);if(!gu){alert('あて先のゲストをえらんでください');return}c='gMsgs';it={uid:gu.uid,gname:gu.name,dir:'t2g',from:me(),fromUid:uid,owner:!!AUTH.owner,tr:me(),kind:D.kind,text,t:Date.now(),readG:0,readT:{}}}
-   b.disabled=true;try{const r=await fs().collection(c).add(it);(c==='trMsgs'?TM:GM).unshift(Object.assign({id:r.id,_c:c},it));D.text='';D.sentOpen=true;toast(`💌 ${c==='gMsgs'?it.gname+'さん':(D.to==='all'?'トレーナー全員':D.to)}に送りました`);panelA(1)}
+   b.disabled=true;try{const r=await fs().collection(c).add(it);(c==='trMsgs'?TM:GM).unshift(Object.assign({id:r.id,_c:c},it));if(c==='gMsgs')lineSync(it.uid);D.text='';D.sentOpen=true;toast(`💌 ${c==='gMsgs'?it.gname+'さん':(D.to==='all'?'トレーナー全員':D.to)}に送りました`);panelA(1)}
    catch(e){alert('送れませんでした：'+(e.code||e.message)+'\nFirebaseのルールの貼りかえが必要かもしれません');b.disabled=false}}}
 
  // ---------- ゲスト画面 ----------
@@ -3335,15 +3355,17 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
     <textarea id="gmtx" rows="3" maxlength="1000" placeholder="例：来週の予約、時間を相談したいです">${esc(GD.text)}</textarea>
     <button type="button" class="btn-main" id="gmsend">💌 送る</button><small class="muted">送ってから24時間以内なら「送信取消」で取り消して、直して送り直せます。</small></div>
    ${ok===-1?'<p class="muted">読みこめませんでした。少したってから開き直してください。</p>':''}
+   ${LINKED===false?`<div class="tmf" style="background:#eafbf0;border-radius:12px;padding:10px"><b>📱 公式LINEにも「新着」をお知らせ</b><small class="muted">LINEとつなぐと、トレーナーからメッセージが届いた時に、公式LINE「333YOGA と 333GYM」のメニューに「新着メッセージあり」の印が付きます（LINEのメッセージは送られません）。</small><button type="button" class="btn-main" id="gmline" style="background:#06c755">LINEとつなぐ</button></div>`:''}
    <ul class="tml">${L.slice(0,60).map(x=>item(x,x.dir==='g2t')).join('')||'<li class="muted">まだメッセージはありません</li>'}</ul>`;
   if(d.open!==op)d.open=op;
   const g=id=>d.querySelector('#'+id);
+  if(g('gmline'))g('gmline').onclick=lineLink;
   g('gmto').onchange=e=>GD.to=e.target.value;g('gmkd').onchange=e=>GD.kind=e.target.value;g('gmtx').oninput=e=>GD.text=e.target.value;
   d.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>undo(b.dataset.un,x=>{GD.to=x.tr;GD.kind=x.kind;GD.text=x.text}));
   g('gmsend').onclick=async()=>{const text=GD.text.trim();if(!text){alert('内容を書いてください');return}if(GD.to===SITE){alert('このあて先には送れません');return}
    let gname='';try{gname=(S.members.find(y=>y.id==='me')||{}).name||AUTH.name||''}catch(e){}
    const it={uid,gname,dir:'g2t',from:gname,fromUid:uid,owner:false,tr:GD.to,kind:GD.kind,text,t:Date.now(),readG:0,readT:{}};const b=g('gmsend');b.disabled=true;
-   try{const r=await fs().collection('gMsgs').add(it);GM.unshift(Object.assign({id:r.id,_c:'gMsgs'},it));GD.text='';toast(`💌 ${GD.to==='all'?'トレーナー全員':GD.to+'トレーナー'}に送りました`);panelG(1)}
+   try{const r=await fs().collection('gMsgs').add(it);GM.unshift(Object.assign({id:r.id,_c:'gMsgs'},it));lineNotify(r.id);GD.text='';toast(`💌 ${GD.to==='all'?'トレーナー全員':GD.to+'トレーナー'}に送りました`);panelG(1)}
    catch(e){alert('送れませんでした：'+(e.code||e.message));b.disabled=false}}}
 
  function draw(re){if(re&&window.kqBusy&&kqBusy()){clearTimeout(draw._t);draw._t=setTimeout(()=>draw(re),1000);try{badge();line()}catch(e){}return}try{badge();line();if(ADMIN)panelA(re);else panelG(re)}catch(e){console.warn(e)}}
@@ -3375,7 +3397,8 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  let lastPush=0,lastSig='';
  function push(force){if(!ready()||AUTH.role!=='member'||ADMIN)return;const m=me();if(!m||m.tr)return;const st=localStats(m);delete st.local;st.uid=AUTH.user.uid;
   const sig=JSON.stringify([st.total,st.lv,Object.keys(st.daily).length,st.hana.length,Object.keys(st.weeks).length,(st.logs[0]||{}).t||0,JSON.stringify(st.forms||[]).length]);if(!force&&sig===lastSig&&Date.now()-lastPush<30*60000)return;
-  lastSig=sig;lastPush=Date.now();try{save()}catch(e){}fs().doc('stats/'+AUTH.user.uid).set(st).catch(e=>{console.warn('stats',e);lastSig=''})}
+  let ch=false;try{ch=localStorage.getItem('kq-statsig')!==sig}catch(e){}
+  lastSig=sig;lastPush=Date.now();try{save()}catch(e){}const su=AUTH.user.uid;fs().doc('stats/'+su).set(st).then(()=>{if(!ch)return;try{localStorage.setItem('kq-statsig',sig)}catch(e){}if(window.kqLineEvent)kqLineEvent('stats/'+su)}).catch(e=>{console.warn('stats',e);lastSig=''})}
  setInterval(()=>push(0),60000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push(1)});setTimeout(()=>push(1),8000);
 
  // ---------- カルテの表示（管理ページ・健康管理室で共通）----------
