@@ -233,13 +233,13 @@ async function sendG(gid,gname){const d=fs(),tn=TN();let g=gid?{uid:gid,name:gna
   if(!g){speak('読みこんでいます');const L=await guestsList();if(!L.length){speak('ゲストが見つかりませんでした。');await afterSpeak();return}g=await choose6('どのゲストに送りますか？',L,x=>({l:x.name+'さん',sub:x.coach===tn?'担当ゲスト':''}),{intro:'担当ゲストが先です。名前を声で言ってもえらべます。',voiceAll:x=>x.name});if(!g)return}
   const kind=gid?'msg':await pickKind();if(!kind)return;const text=await dictate(`${g.name}さんへのメッセージ`,'送る内容を声で入れます。');if(!text)return;
   if(!await yes(`${g.name}さんに、「${text}」と送りますか？`))return;
-  try{await d.collection('gMsgs').add({uid:g.uid,gname:g.name,dir:'t2g',from:tn,fromUid:uid(),owner:!!AUTH.owner,tr:tn,kind,text,t:Date.now(),readG:0,readT:{}});speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
+  try{await d.collection('gMsgs').add({uid:g.uid,gname:g.name,dir:'t2g',from:tn,fromUid:uid(),owner:!!AUTH.owner,tr:tn,kind,text,t:Date.now(),readG:0,readT:{}});if(window.kqLineSync)kqLineSync(g.uid);speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
 async function sendG2T(to0){const d=fs(),m=me();let to=to0&&to0!=='前里光秀'&&TRAINERS.includes(to0)?to0:null;
   if(!to){const c=m.coach;const L=(c?[c]:[]).concat(['all'],TRAINERS.filter(t=>t!==c&&t!=='前里光秀'));to=await choose6('だれに送りますか？',L,t=>t==='all'?'トレーナー全員':t+'トレーナー'+(t===c?'（担当）':''),{voiceAll:t=>t==='all'?'全員':t});if(!to)return}
   const text=await dictate(`${to==='all'?'トレーナー全員':to+'トレーナー'}へのメッセージ`,'送る内容を声で入れます。');if(!text)return;
   if(!await yes(`${to==='all'?'トレーナー全員':to+'トレーナー'}に、「${text}」と送りますか？`))return;
   const name=(window.AUTH&&AUTH.name)||m.name;
-  try{await d.collection('gMsgs').add({uid:uid(),gname:name,dir:'g2t',from:name,fromUid:uid(),owner:false,tr:to,kind:'msg',text,t:Date.now(),readG:0,readT:{}});speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
+  try{const r=await d.collection('gMsgs').add({uid:uid(),gname:name,dir:'g2t',from:name,fromUid:uid(),owner:false,tr:to,kind:'msg',text,t:Date.now(),readG:0,readT:{}});if(window.kqLineNotify)kqLineNotify(r.id);speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
 
 // ---------- ④ 宿題 ----------
 async function trHomework(){
