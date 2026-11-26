@@ -239,7 +239,7 @@ async function sendG2T(to0){const d=fs(),m=me();let to=to0&&to0!=='前里光秀'
   const text=await dictate(`${to==='all'?'トレーナー全員':to+'トレーナー'}へのメッセージ`,'送る内容を声で入れます。');if(!text)return;
   if(!await yes(`${to==='all'?'トレーナー全員':to+'トレーナー'}に、「${text}」と送りますか？`))return;
   const name=(window.AUTH&&AUTH.name)||m.name;
-  try{await d.collection('gMsgs').add({uid:uid(),gname:name,dir:'g2t',from:name,fromUid:uid(),owner:false,tr:to,kind:'msg',text,t:Date.now(),readG:0,readT:{}});speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
+  try{const r=await d.collection('gMsgs').add({uid:uid(),gname:name,dir:'g2t',from:name,fromUid:uid(),owner:false,tr:to,kind:'msg',text,t:Date.now(),readG:0,readT:{}});if(window.kqLineNotify)kqLineNotify(r.id);speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
 
 // ---------- ④ 宿題 ----------
 async function trHomework(){
