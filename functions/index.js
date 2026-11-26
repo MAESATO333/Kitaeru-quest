@@ -21,10 +21,10 @@ const DEFAULTS = {
   rp:      { m: "mid",   d: 40 }, // ロープレ（1往復で1回）
   prep:    { m: "mid",   d: 5 },  // 準備プラン
   report:  { m: "mid",   d: 3 },  // 練習レポート
-  kyougou: { m: "smart", d: 2 },  // 競合分析
+  kyougou: { m: "mid",   d: 2 },  // 競合分析
   coach:   { m: "cheap", d: 20 }, // コーチに相談
   drill:   { m: "cheap", d: 20 }, // 1分トレーニング
-  jibun:   { m: "cheap", d: 30 }, // 自分の強み100問
+  jibun:   { m: "smart", d: 10 }, // 自分の強み100問（代表者の指定でかしこいAI）
   flyer:   { m: "cheap", d: 20 }, // チラシ配り練習
   team:    { m: "cheap", d: 5 },  // 上司の声かけ
   staff:   { m: "cheap", d: 5 },  // 社員紹介
