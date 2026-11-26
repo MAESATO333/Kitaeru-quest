@@ -330,9 +330,38 @@ function intro(){if(typeof tab==='undefined'||tab!=='hero')return;const v=docume
   d.innerHTML=`<h3>👔 333GYM スタッフ勇者 <small>お野菜十勇士といっしょにミドリ村を守る7人</small></h3><div class="kqstg">${STAFF.LIST.map(c=>`<button type="button" data-kqst="${c.key}" class="${norm(c.name)===my?'mine':''}">${norm(c.name)===my?'<span class="tag">あなたの担当</span>':''}<img src="${url(c.name)}" alt=""><b>${E(c.title)}</b><small>${E(c.name)}</small></button>`).join('')}</div>`;
   // お野菜十勇士の一覧のすぐ下に置き、お野菜→スタッフの順に上下に並べる（v231 MITSUさん指定）
   const hg=v.querySelector('.heroes');
-  if(hg)hg.after(d);else ref.after(d)}
+  if(hg)hg.after(d);else ref.after(d);
+  // その下にダラダラ四天王の紹介（悪役だけどアプリでも紹介する。v233 MITSUさん指定）
+  if(typeof VILLAINS!=='undefined'&&typeof paintVillain==='function'&&!document.getElementById('kqvil')){const w=typeof villainOfWeek==='function'?villainOfWeek():null;
+   const q=document.createElement('section');q.id='kqvil';q.className='kqsth kqvil';
+   q.innerHTML=`<h3>👿 ダラダラ四天王 <small>ミドリ村のみんなをダラけさせる悪役たち。毎週1人ずつボスとしてあらわれる。タップすると必殺技と弱点が読めます</small></h3><div class="vlist">${VILLAINS.map(v=>`<button type="button" data-vill="${v.key}" class="${v===w?'now':''}">${v===w?'<span class="tag">今週のボス</span>':''}<canvas data-vc="${v.key}"></canvas><b>${E(v.name)}</b><small>${E(v.theme)}</small></button>`).join('')}</div>`;
+   d.after(q);q.querySelectorAll('[data-vc]').forEach(c=>paintVillain(c,VILLAINS.find(v=>v.key===c.dataset.vc),null,1))}}
+// スタッフ勇者の紹介と必殺技（v231 MITSUさん指定。実在のスタッフなので、前向きな内容だけ）
+const SP={
+ kawamitsu:{catch:'外はカリッと強く、中はふんわりやさしい。分厚い筋肉の守り手',
+  waza:'ダブル大豆プレス',wd:'厚揚げのように「外の強さ」と「中のやさしさ」を重ねた一撃。重たいものを、みんなの力で一気に押し上げる。この技を見た人は、なぜか「あと1回！」が出せるようになる。',
+  title:'岩山のあと1回',story:['ミドリ村の入り口を、大きな岩がふさいでしまった。みんなで押しても、びくともしない。','アツアゲスターは言った。「一人で持ち上げなくていい。全員で、あと1回だけ！」　かけ声に合わせて押すと、岩はゴロンと転がり、道がひらけた。'],moral:'強さは、みんなの「あと1回」を引き出す力。'},
+ ishii:{catch:'甘くて元気なチームの太陽。いちご隊長',
+  waza:'ストロベリー・スマイルホーン',wd:'ラッパをひと吹きすると、まわりのみんなの顔がぱっと明るくなる。つかれた足も、もうひと踏ん張り。元気は、人から人へうつるのだ。',
+  title:'雨の日の行進',story:['雨が続いて、村のみんなは家にこもりがち。体も心も、なんだか重たい。','いちご隊長はラッパを持って、家の前を一軒ずつ回った。「ちょっとだけ歩こう！」　気づけば行列ができ、雨上がりの空に虹が出ていた。'],moral:'元気は、だれかと分けると大きくなる。'},
+ sasaki:{catch:'すっきり頭脳で、からだの「なぜ？」を解き明かす',
+  waza:'レモン・クリアビジョン',wd:'レモンの香りで頭をすっきりさせ、体のクセや動きのコツを一目で見抜く。「ここを少し変えるだけで、ぐんと楽になりますよ」が決めぜりふ。',
+  title:'まがった道の謎',story:['畑の道で、なぜかみんなが同じ場所でつまずく。原因はだれにもわからなかった。','レモン博士はじっと観察して言った。「足もとじゃなくて、姿勢ですね」　背すじを伸ばして歩くと、だれもつまずかなくなった。'],moral:'よく見ることが、いちばんの近道。'},
+ kakinohana:{catch:'トゲトゲ上等、中身はあまい。頼れる番長',
+  waza:'パイン・スピンガード',wd:'トゲの鎧でくるりと回り、みんなを守りながら前へ進む。見た目はこわそうでも、中身はとびきりあまくてやさしい。最後まで仲間を置いていかない。',
+  title:'嵐の夜の見回り',story:['嵐の夜、畑の小屋がいまにも飛ばされそう。みんなは不安で眠れない。','パイン番長はトゲの鎧で風を受け止めながら、朝まで見回りを続けた。「大丈夫、オレがいる」　朝日がのぼると、畑は無事だった。'],moral:'本当の強さは、だれかを守るためにある。'},
+ sato:{catch:'いろいろ食べて、のびのび笑顔。しなやかな先生',
+  waza:'フルーツ・レインボーストレッチ',wd:'七色のフルーツの力で、体をしなやかにのびのびと。かたくなった心と体を、やさしくほぐす。終わったあとは、みんな自然に笑顔になる。',
+  title:'かたまった村人たち',story:['寒い冬、村人たちは体を縮こまらせて、肩も心もカチコチになっていた。','フルーツ先生は広場で、ゆっくり大きく伸びをしてみせた。「いっしょに、ふーっと」　みんなが真似をすると、体がほぐれ、笑い声が戻ってきた。'],moral:'ゆるめることも、強くなるための一歩。'},
+ maeda:{catch:'たっぷり水分、たっぷり汗。どっしり構える師匠',
+  waza:'スイカ・オアシスウェーブ',wd:'たっぷりの水分の波で、つかれた体をうるおし、最後まで走り切る力をくれる。どんなに長い道のりも、師匠がいれば大丈夫。',
+  title:'かんかん照りの長い道',story:['夏の大遠足。かんかん照りの中、みんなの足がだんだん重くなっていく。','スイカ師匠は言った。「こまめに水分、こまめに休憩。あせらずいこう」　そのとおりにすると、だれ一人へばらずにゴールできた。'],moral:'続ける力は、上手な休み方から。'},
+ danno:{catch:'無理せず、ちゃんと元気に。みんなを見守る看護師',
+  waza:'ピーチ・ハートケア',wd:'ももの香りのやさしい光で、体の小さなサインに気づき、そっと手当てする。「がんばりすぎないことも大事だよ」と、みんなの元気を長持ちさせる。',
+  title:'がんばりすぎの勇者',story:['張り切りすぎた勇者が、毎日休まずトレーニング。だんだん顔色が悪くなっていった。','モモ看護師は気づいて、そっと声をかけた。「今日はお休みの日にしよう」　しっかり休んだ勇者は、前よりずっと強くなって戻ってきた。'],moral:'休むことも、立派なトレーニング。'}
+};
 function sheet(key){const c=STAFF.LIST.find(x=>x.key===key);if(!c)return;let o=document.getElementById('kqsts');if(o)o.remove();o=document.createElement('div');o.id='kqsts';o.className='kqsts';
-  o.innerHTML=`<div class="in"><img src="${url(c.name)}" alt=""><h3>${E(c.title)}</h3><div class="nm">${E(c.name)}${c.nurse?'　🩺 健康管理室':''}</div><span class="rl" style="background:${c.tag}">${E(c.role)}</span><p>「${E(c.line)}」</p><small>モチーフ：${E(c.veg)}</small><button type="button">とじる</button></div>`;
+  o.innerHTML=`<div class="in"><img src="${url(c.name)}" alt=""><h3>${E(c.title)}</h3><div class="nm">${E(c.name)}${c.nurse?'　🩺 健康管理室':''}</div><span class="rl" style="background:${c.tag}">${E(c.role)}</span><p>「${E(c.line)}」</p><small>モチーフ：${E(c.veg)}</small>${(()=>{const x=SP[c.key];return x?`<div class="sp"><div class="cc">${E(x.catch)}</div><div class="bx"><b>⚡ 必殺技「${E(x.waza)}」</b><p>${E(x.wd)}</p></div><div class="bx"><b>📖 武勇伝「${E(x.title)}」</b>${x.story.map(t=>`<p>${E(t)}</p>`).join('')}<div class="ml">🌸 ${E(x.moral)}</div></div></div>`:''})()}<button type="button">とじる</button></div>`;
   document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.tagName==='BUTTON')o.remove()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-kqst]');if(b)sheet(b.dataset.kqst)});
 // 画面の上のパレード：十勇士・神さま・動物といっしょに歩く
@@ -356,7 +385,7 @@ const css=document.createElement('style');css.textContent=`
 .kqsmsg img{width:55px;height:64px;flex:none;image-rendering:pixelated;cursor:pointer;animation:bmhop 2.4s ease-in-out infinite}
 .kqsmsg .bmb{border-color:#9fd3e8!important}
 .kqsth{background:#fff;border:3px solid #d6e8a0;border-radius:18px;padding:12px;margin:12px 0}
-.kqsth h3{margin:0 0 8px;font-size:16px;color:#2f4a1e}.kqsth h3 small{display:block;font-size:11.5px;color:#6a7a4a;font-weight:normal}
+.kqvil{border-color:#e2d6f0}.kqvil h3{color:#3a2350!important}.kqsth h3{margin:0 0 8px;font-size:16px;color:#2f4a1e}.kqsth h3 small{display:block;font-size:11.5px;color:#6a7a4a;font-weight:normal}
 .kqstg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
 .kqstg button{position:relative;background:#f7fbe9;border:2px solid #e2eec0;border-radius:14px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit;color:#2f4a1e}
 .kqstg button.mine{border-color:#f39a1e;background:#fff6e4}.kqstg .tag{position:absolute;top:-8px;background:#f39a1e;color:#fff;font-size:10px;border-radius:10px;padding:1px 7px;white-space:nowrap}
@@ -365,6 +394,7 @@ const css=document.createElement('style');css.textContent=`
 .kqsts .in{background:#fff;border-radius:22px;padding:20px 22px;max-width:340px;width:100%;text-align:center;color:#2f4a1e}
 .kqsts img{width:120px;height:140px;image-rendering:pixelated}.kqsts h3{margin:6px 0 2px;font-size:22px}.kqsts .nm{color:#5a6a3a;font-size:14px}
 .kqsts .rl{display:inline-block;color:#fff;border-radius:14px;padding:3px 14px;font-size:13px;margin-top:8px}.kqsts p{font-size:15px;margin:12px 0 4px}.kqsts small{color:#8a9a6a;font-size:12px}
+.kqsts .in{max-height:88vh;overflow-y:auto}.kqsts .sp{text-align:left;margin-top:12px}.kqsts .sp .cc{font-weight:bold;color:#4f8a2a;font-size:14px;text-align:center;margin-bottom:8px}.kqsts .sp .bx{background:#f7fbe9;border-radius:14px;padding:10px 12px;margin-top:8px}.kqsts .sp .bx b{font-size:14px}.kqsts .sp .bx p{font-size:13.5px;margin:6px 0 0;line-height:1.7}.kqsts .sp .ml{font-size:13px;margin-top:6px;color:#a0527a;font-weight:bold}
 .kqsts button{display:block;margin:14px auto 0;background:#4f8a2a;color:#fff;border:0;border-radius:20px;padding:8px 26px;font:inherit;cursor:pointer}
 #kqpar .kqpst canvas{width:31px;height:36px}
 .kqmzst .usher{display:flex;gap:10px;align-items:center}.kqmzst .usher img{width:48px;height:56px;image-rendering:pixelated;flex:none}.kqmzst .usher p{margin:4px 0 0;font-size:13px}
