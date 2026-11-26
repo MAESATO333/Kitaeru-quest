@@ -3858,8 +3858,14 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  function trResetApply(){try{const r=trResetCur();if(!r||!r.t||!r.adv||(S.trResetSeen||0)>=r.t)return false;
    const tr=S.members.filter(m=>m.tr||r.guests);try{localStorage.setItem('kq-trxp-backup-'+r.t,JSON.stringify(tr.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
    tr.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.trResetSeen=r.t;save();return true}catch(e){console.warn('trReset',e);return false}}
+ // 2026-11-26 MITSUさん（カード「ゲストも含めて全員」）：ゲストの冒険者EXPも、各端末で1回だけ0に戻す。控えは kq-gxp-backup-<t>
+ const G_RESET={t:Date.UTC(2026,10,26,10,35)};
+ function gResetApply(){try{if((S.gResetSeen||0)>=G_RESET.t)return false;const gs=S.members.filter(m=>!m.tr);
+   try{localStorage.setItem('kq-gxp-backup-'+G_RESET.t,JSON.stringify(gs.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
+   gs.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.gResetSeen=G_RESET.t;save();return true}catch(e){console.warn('gReset',e);return false}}
+ window.kqGResetApply=gResetApply;
  window.kqTrResetApply=trResetApply;
- async function trResetCheck(){if(!ok())return;await kqCfgLoad();if(trResetApply()&&typeof render==='function')try{render()}catch(e){}}
+ async function trResetCheck(){if(!ok())return;await kqCfgLoad();const a=trResetApply(),b=gResetApply();if((a||b)&&typeof render==='function')try{render()}catch(e){}}
  setTimeout(trResetCheck,4000);setInterval(trResetCheck,5*60000);
  const _r=render;render=function(){const r=_r.apply(this,arguments);try{panel();setTimeout(cfgBox,300)}catch(e){console.warn(e)}return r};
  document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='ownp'&&e.target.open)setTimeout(cfgBox,1500)},true);
