@@ -328,7 +328,9 @@ function intro(){if(typeof tab==='undefined'||tab!=='hero')return;const v=docume
   const ref=document.getElementById('kqsmsg')||document.getElementById('bmsg');if(!ref)return;const m=typeof me==='function'?me():null;const my=norm(coach(m));
   const d=document.createElement('section');d.id='kqsth';d.className='kqsth';
   d.innerHTML=`<h3>👔 333GYM スタッフ勇者 <small>お野菜十勇士といっしょにミドリ村を守る7人</small></h3><div class="kqstg">${STAFF.LIST.map(c=>`<button type="button" data-kqst="${c.key}" class="${norm(c.name)===my?'mine':''}">${norm(c.name)===my?'<span class="tag">あなたの担当</span>':''}<img src="${url(c.name)}" alt=""><b>${E(c.title)}</b><small>${E(c.name)}</small></button>`).join('')}</div>`;
-  ref.after(d)}
+  // お野菜十勇士の見出しのすぐ上に置き、2つを上下に並べる（v231 MITSUさん指定）
+  const hh=[...v.querySelectorAll('h2')].find(x=>x.textContent.trim()==='お野菜十勇士');
+  if(hh)hh.before(d);else ref.after(d)}
 function sheet(key){const c=STAFF.LIST.find(x=>x.key===key);if(!c)return;let o=document.getElementById('kqsts');if(o)o.remove();o=document.createElement('div');o.id='kqsts';o.className='kqsts';
   o.innerHTML=`<div class="in"><img src="${url(c.name)}" alt=""><h3>${E(c.title)}</h3><div class="nm">${E(c.name)}${c.nurse?'　🩺 健康管理室':''}</div><span class="rl" style="background:${c.tag}">${E(c.role)}</span><p>「${E(c.line)}」</p><small>モチーフ：${E(c.veg)}</small><button type="button">とじる</button></div>`;
   document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.tagName==='BUTTON')o.remove()}}
