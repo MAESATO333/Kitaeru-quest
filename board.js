@@ -274,10 +274,18 @@ function codeIn(){const ov=document.createElement('div');ov.className='kqov';
   const go=async()=>{const c=normCode(inp.value);if(c.length<6){sayT('合言葉は6文字です');return}const bt=ov.querySelector('#kqgo');bt.disabled=true;close();await doQrIn(c,true)};
   ov.querySelector('#kqgo').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};ov.querySelector('#kqsc').onclick=()=>{close();scan()}}
 window.KQ_QRIN={scan,doQrIn,codeIn};
+// 🪪 公式LINEの「会員証QR」から開いた時（?scan=1）：ひと押しで受付の入室QRを読む（2026-11-27 MITSUさん）
+let wantScan=false;try{wantScan=new URLSearchParams(location.search).get('scan')==='1'}catch(e){}
+function scanAsk(){const m=me();if(!m||m.tr)return;if(localIn(m)){sayT('✅ 今日は入室ずみです');return}
+  const ov=document.createElement('div');ov.className='kqov';
+  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><div class="kqbig">🪪</div><h3>会員証QR</h3><p>受付のタブレットのQRコードを読みとると、<b>入室</b>と<b>根性＋20</b>が1回でできます。</p><div class="row"><button type="button" class="on">📷 QRを読む</button></div></div>`;
+  document.body.appendChild(ov);ov.querySelector('.x').onclick=()=>ov.remove();ov.querySelector('.on').onclick=()=>{ov.remove();scan()}}
 // ログインを待って、QRの入室を実行
 let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&AUTH.user&&AUTH.role){clearInterval(w);
    if(pend){const c=pend;pend=null;const fin=()=>{try{sessionStorage.removeItem('kq-qrin')}catch(e){}clean()};
      const [c0,s0]=c.split('|');if(AUTH.role==='member'&&!ADMIN)doQrIn(c0.replace(/^o:/,''),/^o:/.test(c0),s0).then(fin,fin);else if(AUTH.role==='trainer'){fin();alert('これはトレーナーのアカウントです。\nゲストのスマホで読みとると、そのゲストの入室になります。')}else fin()}
+   if(wantScan){wantScan=false;try{const u=new URL(location.href);u.searchParams.delete('scan');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}
+     if(AUTH.role==='member'&&!ADMIN&&!pend)scanAsk()}
    syncIn()}
   if(tries>240)clearInterval(w)},500);
 setInterval(syncIn,5*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncedDay='';syncIn()}});
