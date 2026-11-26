@@ -3853,10 +3853,10 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  // v235 トレーナーのEXPリセット（MITSUさん 2026-11-26）：各端末で1回だけ0に戻す
  // 冒険者EXPは各端末の中（localStorage）にあるので、開いた端末ごとに戻す。戻す前の数字は kq-trxp-backup-<t> に控えを残す
  // 2026-11-26 MITSUさん依頼の1回目はコードに書いておき、だれも操作しなくても各端末で戻す（管理画面のボタンは作らない）
- const TR_RESET_CODE={t:Date.UTC(2026,10,26,8,45),adv:true,staff:true,by:'MITSUさん依頼'};
+ const TR_RESET_CODE={t:Date.UTC(2026,10,26,8,45),adv:true,staff:true,guests:false,by:'MITSUさん依頼'};// guests:true でゲストの冒険者EXPも0に
  const trResetCur=()=>{const c=KQCFG.trExpReset;return c&&c.t>TR_RESET_CODE.t?c:TR_RESET_CODE};window.kqTrResetCur=trResetCur;
  function trResetApply(){try{const r=trResetCur();if(!r||!r.t||!r.adv||(S.trResetSeen||0)>=r.t)return false;
-   const tr=S.members.filter(m=>m.tr);try{localStorage.setItem('kq-trxp-backup-'+r.t,JSON.stringify(tr.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
+   const tr=S.members.filter(m=>m.tr||r.guests);try{localStorage.setItem('kq-trxp-backup-'+r.t,JSON.stringify(tr.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
    tr.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.trResetSeen=r.t;save();return true}catch(e){console.warn('trReset',e);return false}}
  window.kqTrResetApply=trResetApply;
  async function trResetCheck(){if(!ok())return;await kqCfgLoad();if(trResetApply()&&typeof render==='function')try{render()}catch(e){}}
