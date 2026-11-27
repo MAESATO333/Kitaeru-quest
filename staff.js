@@ -392,9 +392,11 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     if(!todo.length){alert('新しく取り込む予定はありませんでした（もう取り込みずみか、キタエルに同じ予定があります）。'+(failed.size?'\n読めなかったカレンダー：'+[...failed].join('、'):''));return}
     const per={};todo.forEach(x=>per[x.name]=(per[x.name]||0)+1);
     if(!confirm(`${jpDay(from)}〜${jpDay(to)} の予定 ${todo.length}件を、キタエルの予定に移します。\n${Object.entries(per).map(([k,v])=>k+'：'+v+'件').join('\n')}${failed.size?'\n（読めなかった：'+[...failed].join('、')+'）':''}\nよろしいですか？`))return;
-    let n=0;for(const x of todo){await db().collection('shifts').add(x);n++;if(n%20===0)btn.textContent=`⏳ 取り込んでいます… ${n}/${todo.length}`}
-    await load(1);say(`📥 ${n}件の予定を取り込みました`);draw()}
-  catch(e){alert('取り込めませんでした：'+(e.code||e.message||e))}finally{btn.disabled=false;btn.textContent=lab}}
+    // 2026-11-27 まとめて書く（100件ずつ）。1件ずつだと400件で数分かかり、止まったように見えたため
+    let n=0;btn.textContent=`⏳ 取り込んでいます… 0/${todo.length}`;
+    for(let i=0;i<todo.length;i+=100){const bt=db().batch();todo.slice(i,i+100).forEach(x=>bt.set(db().collection('shifts').doc(),x));await bt.commit();n=Math.min(i+100,todo.length);btn.textContent=`⏳ 取り込んでいます… ${n}/${todo.length}`}
+    await load(1);say(`📥 ${n}件の予定を取り込みました`);draw();alert(`📥 ${n}件の予定を取り込みました`)}
+  catch(e){const pd=(e.code||'').includes('permission');alert('取り込めませんでした：'+(e.code||e.message||e)+(pd?'\n\nFirestoreのルールがまだ古いままのようです。新しいルール（firestore_rules_test_touroku.txt）を貼りかえて［公開］してから、もう一度押してください。':''))}finally{btn.disabled=false;btn.textContent=lab}}
 const G_NAME_RE=/([一-龥々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
 const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
 function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
