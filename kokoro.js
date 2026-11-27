@@ -293,6 +293,20 @@ gain=function(m,stat,xp,text,extra){const f0=(S.feed||[])[0];const r=_g.apply(th
     if(p&&p!=='in'&&!done&&!(m.moodSkip&&m.moodSkip[key]))setTimeout(()=>openSheet('post',p),1300)}}catch(e){console.warn('kokoro',e)}
   return r};
 
+// ---------- 感情22段階マニュアル（MITSUさん 2026-11-27・トレーナー／看護師／社員だけ。ゲストには出さない）----------
+// 段階はスタッフが心の中で使う地図。お客様に「第○段階です」とは言わない。1段階だけ上げる一言を用意する。AIなし（費用0）。
+const MAN22=[null,['喜び・感謝・自由・愛・パワー','喜び・幸福・感動・感謝・自信・安心'],['情熱','興奮・勇気・やる気・没頭'],['熱意・やる気・幸福感','楽しさ・期待・ワクワク'],['ポジティブな期待・信念','信頼・委ねる・安心して任せる'],['楽観','希望・きっとうまくいく'],['ポジティブな期待','心待ち・安心して待てる'],['満足','まあまあ・平穏・安定'],['退屈','飽きる・無関心・ぼんやり'],['イライラ・焦燥感','焦り・苛立ち・もどかしさ'],['落胆','がっかり・失望・しょんぼり'],['不満','満たされない・物足りなさ'],['疑い','不信感・信じきれない・誤解された'],['心配','不安・警戒・緊張・身構える'],['非難（他者への怒り）','怒り・恨み・被害感・責めたい'],['落胆（自責）','後悔・罪悪感・恥ずかしさ'],['落ち込み・憂鬱','悲しみ・孤独・しんどい'],['復讐','仕返し・執念'],['怒り（自己・他者）','激怒・キレる・かっとなる'],['憎しみ・自己嫌悪','ねたみ・嫉妬・劣等感・比較'],['罪悪感・無価値感','自分には価値がない・自分を許せない'],['無力感・うつ状態','絶望・諦め・どうせ無理'],['恐れ・悲嘆・絶望・無気力','恐怖・逃げたい・閉じこもりたい']];
+// あと1段階上げる一言（スタッフがゲストにそのまま言える話し言葉）。19〜22は看護師（健康管理室）につなぐ
+const UP1=[null,'その気持ち、すてきですね。今日いちばん良かったこと、教えてもらえますか？','その勢い、最高です。終わったら、がんばった自分に「ありがとう」を言ってあげましょう。','楽しそうで私もうれしいです。今日いちばん燃えたい種目を1つ決めましょうか。','任せてもらえてうれしいです。今日はちょっと楽しい新メニューも入れてみましょう。','その「きっとうまくいく」、本当にそうなりますよ。今日はどこを一緒に伸ばしましょうか。','楽しみがあるっていいですね。その日に向けて、今日は何を整えたいですか？','いい感じですね。次に楽しみにしたいことを、1つ一緒に決めませんか？','今日は5分だけ体を動かしてみましょう。終わったあと気分がどう変わるか、一緒に見たいです。','焦りますよね。まずは一緒に大きく息を吐きましょう。今日はここまでできれば十分です。','がっかりするのは、それだけ本気だったからですね。今日は小さな「できた」を1つ作りましょう。','物足りない感じなんですね。今日できたことを3つ、一緒に数えてみませんか？','モヤモヤしますよね。全部信じなくて大丈夫です。「これだけは確か」を1つ一緒に見つけましょう。','不安なこと、よかったら全部聞かせてください。そのうえで、安心できることを1つお伝えしますね。','それは腹が立ちますよね。今日はその気持ち、汗と一緒に外に出しちゃいましょう。','ふり返れるのは前に進んでいる証拠です。次はどうしたいか、一緒に考えましょう。','話してくれてありがとうございます。今日は無理しなくて大丈夫です。そばにいますね。','それだけ傷ついたんですね。一人でかかえなくて大丈夫ですよ。','すごく苦しかったんですね。まずは一緒に深呼吸を3回しましょう。'];
+const NURSE1='教えてくれてありがとうございます。よかったら、看護師さんとも一緒にお話ししませんか？';
+function up1HTML(s){if(s>=19)return `<div class="kkhint" style="background:#fff6f8;border:1px solid #f6c9d6;border-radius:10px;padding:6px 8px">🩺 第19〜22段階です。決めつけず、深く掘らず、看護師（健康管理室）につなぎましょう。「生きる意味を感じられない」などの言葉が出たら、一人にせず、すぐ看護師・代表者に相談します。<br>🗣 声かけの例：「${E(NURSE1)}」</div>`;
+  return `<div class="kkhint" style="background:#fff6c9;border-radius:10px;padding:6px 8px">🗣 あと1段階上げる一言（第${s-1>0?s-1:1}段階「${E(MAN22[s>1?s-1:1][0])}」をめざす）：<b>「${E(UP1[s])}」</b></div>`}
+function manualHTML(){return `<details class="kkman" style="margin:8px 0;background:#fff;border:2px solid #cfe3a8;border-radius:14px;padding:8px 12px"><summary style="font-weight:800;cursor:pointer;min-height:32px">📘 感情22段階マニュアル（スタッフだけ）</summary>
+  <p class="kkhint">読むのはトレーナー・看護師・社員だけ。お客様に「第○段階です」とは言いません。段階はスタッフが心の中で使う「地図」です。</p>
+  <ol style="margin:4px 0;padding-left:1.3em;font-size:13.5px"><li><b>見る</b>：言葉・表情から、いまの段階を判定（最初・途中・最後）</li><li><b>決めつけない</b>：段階は推測。ちがったら直す</li><li><b>1段階だけ上げる</b>：一気に1へ飛ばさず、すぐ上をめざす</li><li><b>一言を用意する</b>：「あと1段階上げる一言」をそのまま言える話し言葉で</li></ol>
+  <p class="kkhint" style="background:#fff6f8;border-radius:10px;padding:6px 8px">⚠️ 医療ではありません。病気や「治る」を決めつけない・約束しない。19〜22段階（強い自己否定・無力感・絶望・恐れ）は、決めつけず、深く掘らず、看護師（健康管理室）につなぐ。「生きる意味を感じられない」などの言葉が出たら、一人にせず、すぐ看護師・代表者に相談。食べたもの・体型・過去を責めない。自分の段階が下がっているときは、先に自分を整える。</p>
+  <ol style="list-style:none;margin:4px 0;padding:0;display:grid;gap:3px">${MAN22.slice(1).map((x,i)=>`<li style="display:grid;grid-template-columns:28px 1fr;gap:6px;align-items:center;font-size:13px"><b style="display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:${i<7?'#dcefc4':i===7?'#f5e6b8':'#f6dde2'}">${i+1}</b><span><b>${E(x[0])}</b><small style="display:block;color:#6f7a5c">${E(x[1])}</small></span></li>`).join('')}</ol></details>`}
+window.KQ_KOKORO.MAN22=MAN22;window.KQ_KOKORO.UP1=UP1;
 // ---------- トレーナー：管理タブ ----------
 let TD=null,TDat=0,TERR='',FIL='warn';
 async function loadT(force){if(!ready()||AUTH.role!=='trainer'){TD=localAll();return}if(TD&&!force&&Date.now()-TDat<120e3)return;
@@ -315,18 +329,19 @@ const HINT={sun:'いい流れです。「何がよかった？」と聞いて、
  cloud:'少し停滞ぎみ。体を動かすメニューや呼吸（カパラバティ）で、気分を動かすきっかけを。',rain:'不安や怒りがあるかも。結果よりも「来られたこと」をほめて、話を聞く時間を。',
  storm:'つらい状態です。ゲーム・番付の話は控えて、まずは安心を。健康管理室（團野さん）と情報を共有してください。'};
 function guestHTML(g,full){const a=analyze(g),l=a.last;if(!l)return '';const b=bandOf(l.s);
-  const tags=[a.help?'<span class="tag sos">💌 話したいサイン</span>':'',a.sos?'<span class="tag sos">📞 相談窓口を案内中</span>':'',a.storm?'<span class="tag sos">⛈ あらしが続く</span>':'',a.down?'<span class="tag dn">📉 下がりぎみ</span>':'',a.up?'<span class="tag up">📈 上がっている</span>':''].join('');
+  const tags=[a.help?'<span class="tag sos">💌 話したいサイン</span>':'',a.sos?'<span class="tag sos">📞 相談窓口を案内中</span>':'',l.s>=19&&Date.now()-l.t<7*D?'<span class="tag sos">🩺 看護師につなぐ</span>':'',a.storm?'<span class="tag sos">⛈ あらしが続く</span>':'',a.down?'<span class="tag dn">📉 下がりぎみ</span>':'',a.up?'<span class="tag up">📈 上がっている</span>':''].join('');
   return `<div class="kkg ${a.warn?'warn':''}"><div class="kkgh"><b>${E(g.name||'ゲスト')}さん</b>${g.coach?`<span class="tag">担当 ${E(g.coach)}</span>`:''}${tags}</div>
    <div style="font-size:13px;margin-top:3px">${b.e} 最新：<b>${ST[l.s].e} ${E(ST[l.s].w)}</b>（第${l.s}段階・${md(l.t)} ${hm(l.t)}${l.c==='post'?`・${E(PN(l.p))}のあと`:''}${l.z?'・Zoom':''}）</div>
    ${chart(a.L,full?60:30)}
    <div class="kksum">${a.r7!=null?`<span>7日平均 第${a.r7.toFixed(1)}段階</span>`:''}${a.p7!=null?`<span>その前 第${a.p7.toFixed(1)}段階</span>`:''}<span>記録 ${a.L.length}回</span>${a.sw?`<span>✨元気スイッチ：${E(PN(a.sw.k))}（平均${a.sw.avg.toFixed(1)}段↑・${a.sw.n}回）</span>`:''}</div>
-   <div class="kkhint">💡 声かけのヒント：${HINT[b.k]}</div></div>`}
+   <div class="kkhint">💡 声かけのヒント：${HINT[b.k]}</div>${up1HTML(l.s)}</div>`}
 async function panel(re){if(!ADMIN||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('kkadm');if(d&&!re)return;css();
   if(!d){d=document.createElement('details');d.id='kkadm';d.className='acct kkadm';const a=document.getElementById('karte')||document.getElementById('yoy')||document.getElementById('mytr');a?a.after(d):v.insertBefore(d,v.firstChild);d.addEventListener('toggle',()=>{if(d.open)loadT(1).then(()=>panel(1))})}
   const open=d.open;await loadT(0);const G=(TD||[]).map(g=>Object.assign(g,{_a:analyze(g)})).filter(g=>g._a.last);
   const W=G.filter(g=>g._a.warn);
   d.innerHTML=`<summary>🌈 こころの天気（ゲストの気持ち・感情22段階）${W.length?` <span class="tag sos" style="font-size:12px;border-radius:8px;padding:1px 7px;background:#7b4fa0;color:#fff">気にかけたい ${W.length}人</span>`:''}</summary>
    <p class="kkhint">ゲストが冒険者ページでえらんだ「今の気持ち」です（エイブラハムの感情22段階。第1段階がいちばん軽やか）。ゲストの画面には段階の番号は出ません。<br>トレーナー全員と健康管理室が見られます。⛈ あらし（第16〜22段階）のゲストには、ゲームの話より安心を。</p>
+   ${manualHTML()}
    ${TERR?`<p class="muted">読みこめませんでした（${E(TERR)}）。Firebaseのルールの貼りかえが必要かもしれません。</p>`:''}
    <div class="kkf">${[['warn',`気にかけたい（${W.length}）`],['all',`全員（${G.length}）`]].map(([k,l])=>`<button type="button" data-kkf="${k}" class="${FIL===k?'on':''}">${l}</button>`).join('')}<button type="button" data-kkre>↻ 更新</button></div>
    <div class="kkl">${(FIL==='warn'?W:G).sort((x,y)=>(y._a.warn-x._a.warn)||(y._a.last.t-x._a.last.t)).map(g=>guestHTML(g)).join('')||'<p class="muted">いまは、気にかけたいゲストはいません。</p>'}</div>`;
