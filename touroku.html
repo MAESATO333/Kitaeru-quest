@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新規登録｜キタエル・クエスト</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root{--g:#2f6d2a;--g2:#3f9a3a;--line:#d6e6b0;--red:#e8452c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#e9f6c9,#fdf7d8);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;color:#33421f;display:flex;justify-content:center;padding:20px 16px 40px}
+.card{width:100%;max-width:400px;background:#fff;border:3px solid var(--g2);border-radius:20px;padding:22px 18px;box-shadow:0 8px 0 var(--g);display:flex;flex-direction:column;gap:12px;align-self:flex-start}
+h1{margin:0;text-align:center;color:var(--g);font-size:26px}
+.sub{text-align:center;color:#5a6a4a;font-size:14px;margin:-6px 0 4px}
+.step{font-size:13px;font-weight:800;color:#fff;background:var(--g2);border-radius:999px;padding:3px 12px;align-self:flex-start}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
+label small{font-weight:400;color:#6a7a5a}
+input,select{font-size:16px;padding:12px;border-radius:12px;border:2px solid var(--line);background:#fff;color:inherit;font-family:inherit;width:100%}
+.btn{border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+.main{background:var(--red);color:#fff;box-shadow:0 4px 0 #b5321e}
+.ggl{background:#fff;color:#3c4043;border:2px solid #dadce0;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn:disabled{opacity:.6}
+.lnk{background:none;border:0;color:#5a6a4a;text-decoration:underline;font-size:13px;cursor:pointer;font-family:inherit}
+.or{display:flex;align-items:center;gap:8px;color:#9aa88a;font-size:12px}.or::before,.or::after{content:"";flex:1;height:1px;background:#d7e6bd}
+.box{background:#f3f9dc;border-radius:12px;padding:12px;font-size:14px;line-height:1.7;text-align:center}
+.ok{background:#fffbe0;border:2px solid #f39a1e}
+.warn{background:#fff1ee;border:2px solid #f2b5a8;border-radius:12px;padding:10px;font-size:13px;line-height:1.6}
+.msg{min-height:1.4em;font-size:13px;color:#c0392b;text-align:center;line-height:1.5}.msg.good{color:var(--g)}
+.note{font-size:12px;color:#7a8a6a;text-align:center;line-height:1.6}
+[hidden]{display:none!important}
+</style></head><body>
+<main class="card">
+<h1>キタエル・クエスト</h1>
+<div class="sub">🌱 333GYM 新規登録</div>
+<div id="wait" class="note">読みこみ中…</div>
+
+<!-- ① アカウント -->
+<section id="s1" hidden style="display:flex;flex-direction:column;gap:12px">
+ <span class="step">① アカウントをつくる</span>
+ <div id="inapp" class="warn" hidden>⚠ LINEなどのアプリの中では、Googleで登録できません。下の「メールアドレス」で登録するか、右上の「…」から<b>「ブラウザで開く」</b>を選んでください。</div>
+ <button type="button" class="btn ggl" id="google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>Googleで登録</button>
+ <div class="or"><span>または メールアドレスで</span></div>
+ <label>メールアドレス<input id="em" type="email" inputmode="email" autocomplete="username"></label>
+ <label>パスワード<small>6文字以上（英数モードで入力）</small><input id="pw" type="password" autocomplete="new-password"></label>
+ <button type="button" class="btn main" id="signup">この内容で登録する</button>
+ <button type="button" class="lnk" id="login">すでに登録した方：このメールとパスワードでログイン</button>
+</section>
+
+<!-- ② お名前など -->
+<section id="s2" hidden style="display:flex;flex-direction:column;gap:12px">
+ <span class="step">② お名前と生年月日</span>
+ <div class="box"><b id="who"></b><br>お名前と生年月日を入れて「登録する」を押してください。</div>
+ <label>お名前<input id="nm" maxlength="20" autocomplete="name"></label>
+ <label>生年月日<input id="bd" type="date" min="1920-01-01" value="1980-01-01"></label>
+ <label>担当トレーナー<small>（わからなければ、そのままでOK）</small><select id="co"><option value="">わからない（あとで決める）</option></select></label>
+ <button type="button" class="btn main" id="send">登録する</button>
+</section>
+
+<!-- ③ 結果 -->
+<section id="s3" hidden style="display:flex;flex-direction:column;gap:12px"></section>
+
+<div class="msg" id="msg"></div>
+<button type="button" class="lnk" id="out" hidden>別のアカウントにする（ログアウト）</button>
+</main>
+<script>
+(function(){
+// 担当トレーナー（アプリ本体 index.html の TRAINERS と同じ。代表者は出さない）
+const TRAINERS=['川満由希夫','石井麻美','佐々木美香','垣花 豊','佐藤みやこ','團野有花','前田悟'],ADMIN_NAME='前里光秀';
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=(t,good)=>{const m=$('msg');m.textContent=t||'';m.className='msg'+(good?' good':'')};
+const show=id=>{['s1','s2','s3'].forEach(x=>$(x).hidden=x!==id);$('wait').hidden=true;$('out').hidden=id==='s1'};
+const APP='/?login=1';try{localStorage.setItem('kq-login','1')}catch(e){}
+const JA=e=>{const c=(e&&e.code)||'';return ({'auth/popup-closed-by-user':'Googleの画面が途中で閉じられました','auth/cancelled-popup-request':'Googleの画面が途中で閉じられました','auth/email-already-in-use':'このメールはもう登録されています。下の「ログイン」を押してください','auth/invalid-email':'メールアドレスの形がちがいます','auth/weak-password':'パスワードは6文字以上にしてください','auth/invalid-credential':'メールアドレスかパスワードがちがいます','auth/wrong-password':'メールアドレスかパスワードがちがいます','auth/user-not-found':'メールアドレスかパスワードがちがいます','auth/too-many-requests':'何度も失敗したので、しばらく待ってからお試しください','auth/network-request-failed':'インターネットにつながっていません'}[c]||'うまくいきませんでした')+(c?'［'+c+'］':'')};
+TRAINERS.forEach(t=>{const o=document.createElement('option');o.textContent=t;$('co').appendChild(o)});
+$('bd').max=new Date().toISOString().slice(0,10);
+const UA=navigator.userAgent,IOS=/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),SA=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,INAPP=/Line\/|FBAN|FBAV|Instagram|Twitter|MicroMessenger|TikTok/i.test(UA);
+if(INAPP)$('inapp').hidden=false;
+const V='10.12.2',load=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('load '+src));document.head.appendChild(s)});
+load(`/__/firebase/${V}/firebase-app-compat.js`).then(()=>Promise.all([load(`/__/firebase/${V}/firebase-auth-compat.js`),load(`/__/firebase/${V}/firebase-firestore-compat.js`)]))
+ .then(()=>fetch('/__/firebase/init.json')).then(r=>r.json()).then(c=>{if(/\.web\.app$/.test(location.hostname))c.authDomain=location.hostname;firebase.initializeApp(c);start()})
+ .catch(e=>{$('wait').textContent='読みこめませんでした。電波のよいところで開き直してください。';console.warn(e)});
+
+function start(){const auth=firebase.auth(),db=firebase.firestore();let watch=null;
+ // ① アカウント
+ $('google').onclick=()=>{const pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});$('google').disabled=true;msg('Googleにつないでいます…',1);
+  (IOS&&!SA?auth.signInWithRedirect(pv):auth.signInWithPopup(pv).catch(e=>{if(/popup-blocked|operation-not-supported/.test(e.code||''))return auth.signInWithRedirect(pv);throw e}))
+   .catch(e=>msg(JA(e))).finally(()=>$('google').disabled=false)};
+ auth.getRedirectResult().catch(e=>msg(JA(e)));
+ $('signup').onclick=()=>{const em=$('em').value.trim(),pw=$('pw').value;if(!em||pw.length<6){msg('メールアドレスと、6文字以上のパスワードを入れてください');return}$('signup').disabled=true;msg('登録しています…',1);
+  auth.createUserWithEmailAndPassword(em,pw).catch(e=>msg(JA(e))).finally(()=>$('signup').disabled=false)};
+ $('login').onclick=()=>{const em=$('em').value.trim(),pw=$('pw').value;if(!em||!pw){msg('メールアドレスとパスワードを入れてから押してください');return}$('login').disabled=true;msg('ログインしています…',1);
+  auth.signInWithEmailAndPassword(em,pw).catch(e=>msg(JA(e))).finally(()=>$('login').disabled=false)};
+ $('out').onclick=()=>auth.signOut();
+
+ const done=(title,body,btn)=>{show('s3');$('s3').innerHTML=`<div class="box ok"><b style="font-size:17px">${title}</b><br>${body}</div>${btn?`<a class="btn main" style="text-align:center;text-decoration:none" href="${APP}">キタエル・クエストを開く</a>`:''}`;msg('')};
+ const waitApproval=u=>{done('📨 申しこみを受けつけました！','担当トレーナーと健康管理室の團野有花さんが「承認」すると、使えるようになります。<br>承認されると、この画面にボタンが出ます。<br>（受付でひと声かけてもらうと早いです）',false);
+  if(watch)watch();watch=db.doc('roles/'+u.uid).onSnapshot(d=>{if(d.exists&&d.data().role==='member'){watch();watch=null;done('🎉 入会が決まりました！','下のボタンから、キタエル・クエストに入れます。',true)}},e=>console.warn(e))};
+
+ auth.onAuthStateChanged(async u=>{if(watch){watch();watch=null}
+  if(!u){show('s1');return}
+  msg('');$('wait').hidden=false;
+  // もう登録ずみ？
+  try{const r=await db.doc('roles/'+u.uid).get();if(r.exists){const x=r.data();if(x.role==='member'||x.role==='trainer'){done('✅ もう登録ずみです',`${esc(x.name||'')}さん、ようこそ！`,true);return}}}catch(e){console.warn(e)}
+  try{const q=await db.doc('requests/'+u.uid).get();if(q.exists){waitApproval(u);return}}catch(e){console.warn(e)}
+  $('who').textContent=u.email||'';if(!$('nm').value)$('nm').value=u.displayName||'';show('s2')});
+
+ // ② 登録
+ $('send').onclick=async()=>{const u=auth.currentUser;if(!u)return;const name=$('nm').value.trim(),birth=$('bd').value,coach=$('co').value;
+  if(!name){msg('お名前を入れてください');return}
+  if(name.replace(/[\s　]/g,'')===ADMIN_NAME){msg('その名前は使えません');return}
+  if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}
+  $('send').disabled=true;msg('登録しています…',1);const email=(u.email||'').toLowerCase();
+  // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員に
+  try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){const r0={role:'member',email,name,birth,via:'test',t:Date.now()};
+    try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}
+    done('🎉 登録できました！',`${esc(name)}さん、ようこそ333GYMへ！<br>下のボタンから、キタエル・クエストに入れます。`,true);return}}catch(e){console.warn('test join',e)}
+  // ふだん：申しこみ → 担当トレーナー＋團野有花さんの承認
+  try{const base={email,name,coach,t:Date.now()};try{await db.doc('requests/'+u.uid).set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await db.doc('requests/'+u.uid).set(Object.assign({msg:'生年月日：'+birth},base))}
+   try{const t=await u.getIdToken();fetch('https://line-shireitou.goal0531.workers.dev/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path:'requests/'+u.uid})}).catch(()=>{})}catch(e){}
+   waitApproval(u)}catch(e){console.warn(e);msg('登録できませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$('send').disabled=false}};
+}
+})();
+</script>
+</body></html>
