@@ -53,7 +53,8 @@ const OT_DAY=8*60;// 1日8時間をこえたら残業
 const LATE=5;// シフトの開始から5分すぎたら遅刻
 
 // ---------- データ ----------
-const D={tasks:[],meets:[],at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
+const GCAL_API='https://line-shireitou.goal0531.workers.dev/api/kq/cal/events';
+const D={tasks:[],meets:[],at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],gev:[],gevErr:'',one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
 const X={sub:'clock',view:'all',date:null,mon:null,who:null,ow:null,thF:'all'};
 async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<45000)return;D.busy=1;D.err='';
   const td=today(),mon=X.mon||monOf(td),from=[addD(td,-45),mon+'-01',addMon(monOf(td),-1)+'-01',X.date?addD(X.date,-7):td].sort()[0],to=[monDays(mon).slice(-1)[0],addD(td,40),X.date?addD(X.date,7):td].sort().slice(-1)[0];
@@ -68,6 +69,8 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
    safe(async()=>{D.now=await all(db().collection('staffNow'))},'いまのスタッフ'),
    safe(async()=>{D.shifts=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to))},'シフト'),
    safe(async()=>{D.bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
+   // 📅 社員それぞれのGoogleカレンダーの予定（司令塔がトレーナーかを確かめてから返す。キタエルには保存しない。2026-11-27 MITSUさん）
+   (async()=>{try{const c=X.date||td,r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:addD(c,-14),to:addD(c,30)})});const j=await r.json().catch(()=>({}));D.gev=j.ok&&Array.isArray(j.items)?j.items:[];D.gevErr=j.failed&&j.failed.length?j.failed.join('、'):''}catch(e){console.warn('Googleカレンダー',e);D.gev=[]}})(),
    safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
    safe(async()=>{D.bkMine=(await all(db().collection('bookings').where('tr','==',TNm()))).filter(b=>!['tori','cxl'].includes(b.st))},'わたしの担当'),
    safe(async()=>{D.gs=await all(db().collection('guests'))},'担当ゲスト'),
@@ -230,7 +233,7 @@ const st=document.createElement('style');st.textContent=`
 .ksnote{font-size:12px;color:#7a8460;line-height:1.6;margin:8px 2px}
 .ksall{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;border:2px solid #3c2350;background:#fff;border-radius:6px;overflow:hidden}
 .ksall-c{border:1px solid #9c8aa8;min-height:120px}.ksall-h{background:#f3e9fa;text-align:center;font-weight:900;font-size:14px;color:#3c2350;padding:5px 2px;border-bottom:1px solid #9c8aa8}.ksall-h small{display:block;font-size:10.5px;font-weight:700;color:#6a5a75}
-.ksall ul{list-style:none;margin:0;padding:5px 6px;display:grid;gap:4px}.ksall li{font-size:12.5px;line-height:1.4;color:#24331a}.ksall li b{font-weight:800;color:#3c2350;white-space:nowrap}.ksall li.bk{color:#a8321c}.ksall li.none{color:#bbb;text-align:center}.ksall .pl{display:inline-block;border:1px solid #c9b3db;border-radius:5px;padding:0 4px;font-size:11px;color:#5b2a75}
+.ksall ul{list-style:none;margin:0;padding:5px 6px;display:grid;gap:4px}.ksall li{font-size:12.5px;line-height:1.4;color:#24331a}.ksall li b{font-weight:800;color:#3c2350;white-space:nowrap}.ksall li.bk{color:#a8321c}.ksall li.g{color:#4a6a8a}.ksall li.none{color:#bbb;text-align:center}.ksall .pl{display:inline-block;border:1px solid #c9b3db;border-radius:5px;padding:0 4px;font-size:11px;color:#5b2a75}
 .kqbox.kswide{max-width:1100px}.ksallp .ksall{grid-template-columns:repeat(4,1fr)}
 @media print{@page{size:A4 portrait;margin:10mm}html,body.kqprint{background:#fff!important}.ksallp h2{background:none!important;color:#000!important;box-shadow:none!important;border:none!important}body.kqprint .kqov{padding:0}body.kqprint .kqbox{max-height:none;overflow:visible;box-shadow:none;padding:0}.ksallp .ksall{grid-template-columns:repeat(4,1fr)!important;border-radius:0}.ksallp .ksall-c{min-height:300px}.ksallp li{font-size:10.5px!important}.ksallp .ksall-h{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;document.head.appendChild(st);
@@ -351,17 +354,59 @@ const taskOf=(name,k)=>D.shifts.filter(s=>s.kind==='task'&&s.date===k&&same(s.na
 const stShort=n=>{n=String(n||'');if(ONL(n))return 'Zoom';if(/3B/.test(n))return '3B';if(/第一|第1/.test(n))return '第1';if(/4F/.test(n))return '4F';return n.replace(/スタジオ/,'')};
 const endOf=(t,min)=>{const m=toMin(t)+(+min||60);return `${Math.floor(m/60)}:${P2(m%60)}`};
 function allItems(n,k){const it=[];
-  taskOf(n,k).forEach(t=>it.push({s:t.s,e:t.e,text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n)}));
+  taskOf(n,k).forEach(t=>it.push({s:t.s||'',e:t.e||'',text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n),allDay:!t.s}));
   bkOf(n,k).filter(b=>b.st!=='fu').forEach(b=>it.push({s:b.time,e:endOf(b.time,b.min),text:`${b.gname||''}さん`,pl:stShort(b.studio),bk:1,prog:b.prog,st:b.st}));
-  return it.sort((a,b)=>toMin(a.s)-toMin(b.s))}
+  // Googleカレンダーの予定：キタエルの予約・予定と同じ開始時刻のものは同じ予定なので出さない（二重にしない）
+  const used=new Set(it.map(i=>toMin(i.s||'0:00')));
+  const gids=new Set(taskOf(n,k).map(t=>t.gid).filter(Boolean));
+  gevOf(n,k).forEach(g=>{if(gids.has(g.id+':'+g.date)||(!g.allDay&&used.has(toMin(g.s)))||(g.allDay&&it.some(i=>i.allDay&&i.text===g.text)))return;it.push({s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:g.text,pl:'',g:1,allDay:g.allDay})});
+  return it.sort((a,b)=>(a.allDay?-1:toMin(a.s))-(b.allDay?-1:toMin(b.s)))}
+const gevOf=(n,k)=>(D.gev||[]).filter(g=>g.date===k&&same(g.n,n));
 function allCol(n,k,forPrint){const sh=shiftOf(n,k),it=allItems(n,k);
   const head=sh.length?sh.map(x=>/off/.test(x.kind||'')?((KIND_S[x.kind]||KIND_S.off)[0]):`${x.s}〜${x.e}`).join('・'):'';
-  return `<div class="ksall-c"><div class="ksall-h">${E(n)}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(i=>`<li class="${i.bk?'bk':''}"><b>${E(i.s)}-${E(i.e)}</b> ${i.bk&&!forPrint?'🏋 ':''}${E(i.text)}${i.pl?` <span class="pl">${E(i.pl)}</span>`:''}${i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai'&&!forPrint?' <small>（仮）</small>':''}${i.task&&i.mine&&!forPrint?` <button type="button" class="ksbtn w sm" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`).join(''):'<li class="none">—</li>'}</ul></div>`}
+  return `<div class="ksall-c"><div class="ksall-h">${E(n)}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(i=>`<li class="${i.bk?'bk':i.g?'g':''}"><b>${i.allDay?'終日':`${E(i.s)}-${E(i.e)}`}</b> ${i.bk&&!forPrint?'🏋 ':''}${i.g&&!forPrint?'📅 ':''}${E(i.text)}${i.pl?` <span class="pl">${E(i.pl)}</span>`:''}${i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai'&&!forPrint?' <small>（仮）</small>':''}${i.task&&i.mine&&!forPrint?` <button type="button" class="ksbtn w sm" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`).join(''):'<li class="none">—</li>'}</ul></div>`}
 function vAll(){const td=today(),k=X.date||td;
   return `<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
-   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button></div>
+   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button>':''}</div>
    <div class="ksall">${STAFF().map(n=>allCol(n,k)).join('')}</div>
-   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、Zoom＝オンライン。</div>`}
+   ${D.gevErr?`<div class="ksnote" style="color:#a8321c">📅 ${E(D.gevErr)}さんのGoogleカレンダーが読めませんでした（係への共有を確かめてください）</div>`:''}
+   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、Zoom＝オンライン。</div>`}
+// 📥 社員それぞれのGoogleカレンダーの予定を、キタエルの「予定」（shifts kind:'task'）として、その人の列に移す（代表者だけ。2026-11-27 MITSUさん「全てキタエル・クエストに移動し、担当トレーナーに振り分けて」）
+//   だれの予定かは、どのカレンダーか（司令塔 /gcal ④の「名前,カレンダーID」）で決める。何回押しても同じ予定は2回入らない（gid＝Googleの予定ID:日付）。
+//   キタエルの予約・予定と同じ日・同じ開始時刻のものは入れない（二重にしない）。範囲は30日前〜120日先。
+async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30),to=addD(td,120),staff=STAFF();
+  btn.disabled=true;const lab=btn.textContent;btn.textContent='⏳ Googleカレンダーを読んでいます…';
+  try{const t=await AUTH.user.getIdToken(),items=[],failed=new Set();
+    for(let a=from;a<=to;a=addD(a,60)){const b=addD(a,59)<to?addD(a,59):to;const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,from:a,to:b})});const j=await r.json().catch(()=>({}));
+      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':'Googleカレンダーを読めませんでした')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
+    const all=(q)=>q.get().then(s=>{const x=[];s.forEach(d=>x.push(d.data()));return x});
+    const sh=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to)),bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(x=>!['tori','cxl'].includes(x.st));
+    const have=new Set(sh.map(x=>x.gid).filter(Boolean)),todo=[];
+    for(const g of items){const n=staff.find(z=>same(z,g.n))||g.n,gid=g.id+':'+g.date;if(have.has(gid))continue;
+      if(!g.allDay&&(sh.some(x=>x.date===g.date&&same(x.name,n)&&x.s&&toMin(x.s)===toMin(g.s))||bk.some(x=>x.date===g.date&&same(x.tr,n)&&toMin(x.time||'0:00')===toMin(g.s))))continue;
+      have.add(gid);todo.push({name:n,date:g.date,s:g.allDay?'':g.s,e:g.allDay?'':g.e,kind:'task',text:g.text,pl:'',gid,by:TNm(),byUid:uid(),t:Date.now()})}
+    // ゲストの名前あわせ（2026-11-27 MITSUさん：キタエルのゲスト名は「下の名前のカタカナ」、同じ名前の人がいる時だけ「姓名のカタカナ」）
+    //   カレンダーの「深澤絵さん」のような漢字の名前は自動では読めないので、1回だけ代表者がキタエルのゲストをえらぶ。えらんだ対応は kqcfg/gname に残し、次からは自動。
+    const gm=await gNameMap(todo);if(gm===null)return;
+    todo.forEach(x=>{x.text=gApply(x.text,gm)});
+    if(!todo.length){alert('新しく取り込む予定はありませんでした（もう取り込みずみか、キタエルに同じ予定があります）。'+(failed.size?'\n読めなかったカレンダー：'+[...failed].join('、'):''));return}
+    const per={};todo.forEach(x=>per[x.name]=(per[x.name]||0)+1);
+    if(!confirm(`${jpDay(from)}〜${jpDay(to)} の予定 ${todo.length}件を、キタエルの予定に移します。\n${Object.entries(per).map(([k,v])=>k+'：'+v+'件').join('\n')}${failed.size?'\n（読めなかった：'+[...failed].join('、')+'）':''}\nよろしいですか？`))return;
+    let n=0;for(const x of todo){await db().collection('shifts').add(x);n++;if(n%20===0)btn.textContent=`⏳ 取り込んでいます… ${n}/${todo.length}`}
+    await load(1);say(`📥 ${n}件の予定を取り込みました`);draw()}
+  catch(e){alert('取り込めませんでした：'+(e.code||e.message||e))}finally{btn.disabled=false;btn.textContent=lab}}
+const G_NAME_RE=/([一-龥々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
+const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
+function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
+async function gNameMap(todo){let map={};try{const d=await db().doc('kqcfg/gname').get();map=(d.exists&&d.data().map)||{}}catch(e){console.warn('gname',e)}
+  const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!(n in map));if(!names.length)return map;
+  let gs=[];try{const r=await db().collection('guests').get();r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
+  return await new Promise(res=>{const o=ov(`<h3>👥 ゲストの名前あわせ（1回だけ）</h3><div class="ksnote">カレンダーの名前（漢字）が、キタエルのどのゲストか選んでください。キタエルでは「下の名前のカタカナ」で出します。わからない・ゲストでない時は「そのまま」で大丈夫です。次からは自動で置きかえます。</div>
+    <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<select data-gn="${i}"><option value="">（そのまま）</option>${gs.map(g=>`<option>${E(g)}</option>`).join('')}</select></label>`).join('')}
+    <button type="button" class="ksbtn" id="gnok">保存して取り込みへ進む</button></div>`);
+    o.querySelector('.x').onclick=()=>{o.remove();res(null)};
+    o.querySelector('#gnok').onclick=async()=>{o.querySelectorAll('[data-gn]').forEach(sel=>{map[names[+sel.dataset.gn]]=sel.value||''});
+      try{await db().doc('kqcfg/gname').set({map,by:TNm(),t:Date.now()},{merge:true})}catch(e){console.warn('gname save',e)}o.remove();res(map)}})}
 function taskForm(){const me0=TNm(),k=X.date||today();const o=ov(`<h3>＋ 予定を入れる</h3><div class="ksf">
   <label>だれの？<select id="tkn">${(isOwn()?['__all'].concat(STAFF()):[me0]).map(n=>`<option value="${E(n)}" ${same(n,me0)?'selected':''}>${n==='__all'?'スタッフ全員（ミーティングなど）':E(n)}</option>`).join('')}</select></label>
   <label>日付<input id="tkd" type="date" value="${k}"></label>
@@ -659,7 +704,7 @@ function draw0(){if(tab!=='kqstaff')return;const v=document.getElementById('view
     else if(a==='mood'){const w=myWork(today());const stt={g:0,y:0};const o=ov(`<h3 style="text-align:center">💖 いまの気分</h3>${faces('g','からだの元気',G_L,0)}${faces('y','こころのやる気',Y_L,0)}<div class="ksf"><label>ひとこと（なくてもOK）<input id="ksw" maxlength="200"></label><button type="button" class="ksbtn" id="mok">記録する</button></div>`);bindFaces(o,stt);
       o.querySelector('#mok').onclick=async()=>{if(!stt.g&&!stt.y){alert('顔をえらんでね');return}stt.w=o.querySelector('#ksw').value.trim();o.remove();await saveMoti(w&&w.out?'out':'in',stt);await load(1);say('💖 気分を記録しました　+5EXP');if(stt.g<=2||stt.y<=2||NEG.test(stt.w||''))care();draw()}}
     else if(a==='shadd')shiftForm();
-    else if(a==='tkadd')taskForm();else if(a==='tkcopy')taskCopy();else if(a==='allprint')allPrint();
+    else if(a==='tkadd')taskForm();else if(a==='tkcopy')taskCopy();else if(a==='gimport')gImport(b);else if(a==='allprint')allPrint();
     else if(a==='thx')thxForm();
     else if(a==='gadd'){const i=v.querySelector('#gnew'),x=i&&i.value.trim();if(!x)return;const g=D.goals.find(z=>z.mon===monOf(today()));try{await goalSave(((g&&g.items)||[]).concat([{x,done:false}]))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}});
   v.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{X.view=b.dataset.view;draw()});
