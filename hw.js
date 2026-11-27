@@ -43,8 +43,12 @@ async function tLoad(force){if(T.busy||(!force&&Date.now()-T.at<FRESH))return;T.
   const [a,b]=await Promise.all([d.collection('hwRep').where('st','==','wait').get(),d.collection('hw').where('fromUid','==',uid()).get()]);
   T.rep=[];a.forEach(x=>T.rep.push(Object.assign({id:x.id},x.data())));T.rep.sort((p,q)=>(q.t||0)-(p.t||0));
   T.mine=[];b.forEach(x=>T.mine.push(Object.assign({id:x.id},x.data())));T.mine.sort((p,q)=>(q.t||0)-(p.t||0));
-  T.err='';T.at=Date.now()}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
+  T.err='';T.at=Date.now();live()}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
  T.busy=0;tDraw()}
+// ゲストが［1回やった！］を押したら、開いたままの管理画面にもすぐ出す（Firestoreの変化の知らせ。読むのは「スタンプ待ち」の報告だけ）
+function live(){if(T.unsub||!isTr())return;try{T.unsub=fs().collection('hwRep').where('st','==','wait').onSnapshot(sn=>{const L=[];sn.forEach(x=>L.push(Object.assign({id:x.id},x.data())));L.sort((p,q)=>(q.t||0)-(p.t||0));
+ const nw=L.filter(r=>!T.rep.some(y=>y.id===r.id)&&myRep(r));T.rep=L;T.at=Date.now();if(typeof tab!=='undefined'&&tab==='guild')tDraw();tBadge();if(nw.length&&T.seen)say(`📝 ${nw[0].gname}さんが宿題を1回やりました！`);T.seen=1},e=>{console.warn('hw live',e);T.unsub=null})}catch(e){console.warn(e)}}
+window.addEventListener('focus',()=>{try{if(isTr()&&tab==='guild')tLoad(true)}catch(e){}});
 const coachOfG=g=>g.coach||'';
 const myRep=r=>AUTH.owner||r.tn===TN()||(T.gu||[]).some(g=>g.uid===r.uid&&coachOfG(g)===TN());
 function guOpts(sel){const G=T.gu||[],a=G.filter(g=>coachOfG(g)===TN()),b=G.filter(g=>coachOfG(g)!==TN());const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&g.coach!==TN()?`（担当：${E(g.coach)}）`:''}</option>`;
@@ -79,7 +83,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
  const repCard=(r,btn)=>`<div class="card kqrc"><div class="hwn"><small>ゲスト</small>${E(r.gname)}<span>さん</span></div><div class="hwwhen">✅ 宿題を1回やりました：${md(r.t)} ${hm(r.t)}${r.tn&&r.tn!==TN()?`・出した人：${E(r.tn)}`:''}</div><div class="muted kqtx">${E(r.text)}</div>${btn?stampBtns(r):''}</div>`;
- d.innerHTML=`${pushCard()}<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2>
+ d.innerHTML=`${pushCard()}<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2><button type="button" class="kqundo kqrel" id="kqrel">🔄 最新にする</button>
   <p class="muted kqhwn">ゲストが［✅ 1回やった！］を押すと、すぐここに届きます。スタンプを1つ押すと、ゲストにEXPが入ります。</p>
   ${T.err?`<div class="card kqhwerr">⚠ ${E(T.err)}</div>`:''}
   <div class="stack">${W.length?W.map(r=>repCard(r,1)).join(''):`<div class="card muted">${T.at?'新しい報告はありません。':'読みこみ中…'}</div>`}</div>
@@ -102,6 +106,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
  d.querySelector('#kqhd').onchange=e=>{T.due=e.target.value||'';d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x.dataset.kqdue===T.due))};
  const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{sb.disabled=true;const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due);sb.disabled=false;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';tDraw()}};
  d.querySelectorAll('[data-kqst]').forEach(b=>b.onclick=()=>{d.querySelectorAll(`[data-kqst="${b.dataset.kqst}"]`).forEach(x=>x.disabled=true);stamp(b.dataset.kqst,b.dataset.sk)});
+ {const rl=d.querySelector('#kqrel');if(rl)rl.onclick=()=>{rl.disabled=true;rl.textContent='読みこみ中…';tLoad(true)}}
  {const pb=d.querySelector('#kqpbtn');if(pb)pb.onclick=()=>{pb.disabled=true;P.st==='on'?pushOffNow():pushOn()}}
  d.querySelectorAll('[data-kqclose]').forEach(b=>b.onclick=()=>close(b.dataset.kqclose));
  d.querySelectorAll('[data-kqundo]').forEach(b=>b.onclick=()=>undo(b.dataset.kqundo));
@@ -240,7 +245,7 @@ const hwb=document.getElementById('hwBtn');if(hwb)hwb.addEventListener('click',e
  if(tab!=='hero'){tab='hero';render()}setTimeout(()=>{const d=document.getElementById('kqhwg');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo(0,0)},80)},true);
 
 const css=document.createElement('style');css.textContent=`
-.kqhw .kqhwn{font-size:13px;margin:-4px 2px 8px}.kqhwerr{background:#fff4f0;color:#b3402a;font-weight:700}
+.kqrel{font-size:13px;padding:4px 10px;margin:-6px 0 6px}.kqhw .kqhwn{font-size:13px;margin:-4px 2px 8px}.kqhwerr{background:#fff4f0;color:#b3402a;font-weight:700}
 .kqhwf{background:#f6fbf3;border:2px solid #9ccf8f}
 .kqst{display:flex;flex-direction:column;gap:6px;position:relative}.kqst>.kqno{position:absolute;left:0;top:0}.kqst>b{font-size:16px;padding-left:32px;line-height:26px}
 .kqno{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#3d8b3d;color:#fff;font-weight:800;font-size:14px;margin-right:6px;flex:none}
