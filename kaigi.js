@@ -6,6 +6,7 @@
 //    受け取り口：/admin?sales=<base64url(JSON)>&from=talk（mtask と同じ形）または /admin?talk=1&type=sales&theme=…&min=…&score=…&id=…
 //    JSON：{"theme":"入会クロージング","min":15,"score":82,"note":"…","id":"練習のID"}
 // Firestore：salesTalk/{id} {uid,name,date,min,score,theme,note,src:'talk'|'self',exp,t}  トレーナーと運営代表責任者だけ
+// v238 MITSUさん「記録の書き換えは禁止」：salesTalk は「足すだけ」。Firestoreのルールで create だけ許可（uid は本人）、update・delete はだれもできない。このファイルも書きかえ・削除はしない
 // スタッフだけ（管理ページだけ・ゲスト画面では動かない）
 (function(){
 if(typeof S==='undefined'||typeof render!=='function'||typeof ADMIN==='undefined'||!ADMIN)return;
