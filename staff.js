@@ -385,12 +385,28 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     for(const g of items){const n=staff.find(z=>same(z,g.n))||g.n,gid=g.id+':'+g.date;if(have.has(gid))continue;
       if(!g.allDay&&(sh.some(x=>x.date===g.date&&same(x.name,n)&&x.s&&toMin(x.s)===toMin(g.s))||bk.some(x=>x.date===g.date&&same(x.tr,n)&&toMin(x.time||'0:00')===toMin(g.s))))continue;
       have.add(gid);todo.push({name:n,date:g.date,s:g.allDay?'':g.s,e:g.allDay?'':g.e,kind:'task',text:g.text,pl:'',gid,by:TNm(),byUid:uid(),t:Date.now()})}
+    // ゲストの名前あわせ（2026-11-27 MITSUさん：キタエルのゲスト名は「下の名前のカタカナ」、同じ名前の人がいる時だけ「姓名のカタカナ」）
+    //   カレンダーの「深澤絵さん」のような漢字の名前は自動では読めないので、1回だけ代表者がキタエルのゲストをえらぶ。えらんだ対応は kqcfg/gname に残し、次からは自動。
+    const gm=await gNameMap(todo);if(gm===null)return;
+    todo.forEach(x=>{x.text=gApply(x.text,gm)});
     if(!todo.length){alert('新しく取り込む予定はありませんでした（もう取り込みずみか、キタエルに同じ予定があります）。'+(failed.size?'\n読めなかったカレンダー：'+[...failed].join('、'):''));return}
     const per={};todo.forEach(x=>per[x.name]=(per[x.name]||0)+1);
     if(!confirm(`${jpDay(from)}〜${jpDay(to)} の予定 ${todo.length}件を、キタエルの予定に移します。\n${Object.entries(per).map(([k,v])=>k+'：'+v+'件').join('\n')}${failed.size?'\n（読めなかった：'+[...failed].join('、')+'）':''}\nよろしいですか？`))return;
     let n=0;for(const x of todo){await db().collection('shifts').add(x);n++;if(n%20===0)btn.textContent=`⏳ 取り込んでいます… ${n}/${todo.length}`}
     await load(1);say(`📥 ${n}件の予定を取り込みました`);draw()}
   catch(e){alert('取り込めませんでした：'+(e.code||e.message||e))}finally{btn.disabled=false;btn.textContent=lab}}
+const G_NAME_RE=/([一-龥々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
+const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
+function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
+async function gNameMap(todo){let map={};try{const d=await db().doc('kqcfg/gname').get();map=(d.exists&&d.data().map)||{}}catch(e){console.warn('gname',e)}
+  const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!(n in map));if(!names.length)return map;
+  let gs=[];try{const r=await db().collection('guests').get();r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
+  return await new Promise(res=>{const o=ov(`<h3>👥 ゲストの名前あわせ（1回だけ）</h3><div class="ksnote">カレンダーの名前（漢字）が、キタエルのどのゲストか選んでください。キタエルでは「下の名前のカタカナ」で出します。わからない・ゲストでない時は「そのまま」で大丈夫です。次からは自動で置きかえます。</div>
+    <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<select data-gn="${i}"><option value="">（そのまま）</option>${gs.map(g=>`<option>${E(g)}</option>`).join('')}</select></label>`).join('')}
+    <button type="button" class="ksbtn" id="gnok">保存して取り込みへ進む</button></div>`);
+    o.querySelector('.x').onclick=()=>{o.remove();res(null)};
+    o.querySelector('#gnok').onclick=async()=>{o.querySelectorAll('[data-gn]').forEach(sel=>{map[names[+sel.dataset.gn]]=sel.value||''});
+      try{await db().doc('kqcfg/gname').set({map,by:TNm(),t:Date.now()},{merge:true})}catch(e){console.warn('gname save',e)}o.remove();res(map)}})}
 function taskForm(){const me0=TNm(),k=X.date||today();const o=ov(`<h3>＋ 予定を入れる</h3><div class="ksf">
   <label>だれの？<select id="tkn">${(isOwn()?['__all'].concat(STAFF()):[me0]).map(n=>`<option value="${E(n)}" ${same(n,me0)?'selected':''}>${n==='__all'?'スタッフ全員（ミーティングなど）':E(n)}</option>`).join('')}</select></label>
   <label>日付<input id="tkd" type="date" value="${k}"></label>
