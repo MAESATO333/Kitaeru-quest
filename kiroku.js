@@ -1,13 +1,15 @@
-// ===== 記録の日時・🔴自主トレ／🔴宿題・🔒わたしだけのトレーニング記録（MITSUさん 2026-11-27）=====
-// ① 加圧トレ・マシントレーニングの記録で「日にち（今日〜7日前）」と「時間（15分刻み）」を選べる。未来は選べない。
+// ===== 記録の日時・トレーニング種類・🔒わたしだけのトレーニング記録（MITSUさん 2026-11-27）=====
+// ① 加圧トレ・マシン・YOGA・カパラバティ・食事セラピーの記録で「日にち（今日〜7日前）」と「時間（15分刻み）」を選べる。未来は選べない。
 //    トレーナーの「自分のトレーニング」もゲストも同じ画面（vLog）なので、同じ条件になる。
 //    過去の日を選んだ時は、EXPのグラフ（daily）と週の記録（wkStart・今週のEXP）を、その日の分として直す。
-// ② 同じ2つの記録で、種類「🟢本番トレーニング（担当トレーナーと）」「🟢宿題トレ」「🟢自主トレ」を1つ選ぶ。記録の文の先頭に付く。
+// ② 種類を1つ選ぶ（記録の文の先頭に付く）：加圧トレ・マシン＝🟢本番トレーニング／🟢宿題トレ／🟢自主トレ、
+//    YOGA・カパラバティ＝🟢本番レッスン／🟢宿題レッスン／🟢自主レッスン、食事セラピー＝🟢本番レッスン／🟡宿題。
 // ③ マイページに「🔒 わたしだけのトレーニング記録」。Firestore privLogs/{uid}/items（ルールで本人だけ読み書き）。
 //    EXP・キタ酒場・カルテには出さない（中身が他の人に伝わらないように）。
 (function(){
  if(typeof gain!=='function'||typeof vLog!=='function')return;
- const DMS=864e5,BACK=7,RT=['lift','machine'],WD='日月火水木金土';
+ const DMS=864e5,BACK=7,TR3={hon:'🟢本番トレーニング',hw:'🟢宿題トレ',self:'🟢自主トレ'},LS3={hon:'🟢本番レッスン',hw:'🟢宿題レッスン',self:'🟢自主レッスン'},
+  KINDS={lift:TR3,machine:TR3,yoga:LS3,kapala:LS3,meal:{hon:'🟢本番レッスン',hw:'🟡宿題'}},RT=Object.keys(KINDS),WD='日月火水木金土';
  const p2=n=>String(n).padStart(2,'0');
  const ymdL=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
  const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
@@ -16,9 +18,10 @@
  const hm=v=>`${Math.floor(v/60)}:${p2(v%60)}`;
  const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`};
  const E=s=>typeof esc==='function'?esc(s):String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const KIND={hon:'🟢本番トレーニング',hw:'🟢宿題トレ',self:'🟢自主トレ'};
+ const KIND=TR3;/* マイページの「わたしだけ」用 */
+ const KL=()=>KINDS[logType]||TR3;
  // 最初に選ばれている種類：トレーナーがゲストの記録をつける時＝本番、ゲスト本人・トレーナー自身の記録＝自主トレ
- const kDef=()=>{try{const m=me();return (typeof ADMIN!=='undefined'&&ADMIN&&m&&!m.tr)?'hon':'self'}catch(e){return 'self'}};
+ const kDef=()=>{const K=KL(),own=K.self?'self':'hw';try{const m=me();return (typeof ADMIN!=='undefined'&&ADMIN&&m&&!m.tr)?'hon':own}catch(e){return own}};
 
  // ---- 日にち・時間の選択（共通の部品）----
  const DT={
@@ -37,12 +40,12 @@
  // ---- ①② 記録画面（加圧トレ・マシン）----
  const inLog=()=>typeof tab!=='undefined'&&tab==='log'&&typeof logType!=='undefined'&&RT.includes(logType);
  let SEL=null;
- const sel=()=>{SEL=DT.fix(SEL,BACK);if(!KIND[SEL.k])SEL.k=kDef();return SEL};
+ const sel=()=>{SEL=DT.fix(SEL,BACK);if(SEL.lt!==logType||!KL()[SEL.k]){SEL.k=kDef();SEL.lt=logType}return SEL};
  function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=sel(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
   w=document.createElement('div');w.id='kqrec';w.className='kqrec';
-  w.innerHTML=`<div class="kqrh">いつのトレーニング？</div>${DT.html('rec',st,BACK)}
-   <div class="kqkind"><span>種類</span>${Object.keys(KIND).map(k=>`<button type="button" data-kqk="${k}" class="${st.k===k?'on':''}">${KIND[k]}</button>`).join('')}</div>
-   <small class="kqnote">日にちは今日から7日前まで選べます（先の日は選べません）。種類は「本番トレーニング（担当トレーナーと）」「宿題トレ」「自主トレ」から1つ選んでください。</small>`;
+  w.innerHTML=`<div class="kqrh">いつの記録？</div>${DT.html('rec',st,BACK)}
+   <div class="kqkind"><span>種類</span>${Object.keys(KL()).map(k=>`<button type="button" data-kqk="${k}" class="${st.k===k?'on':''}">${KL()[k]}</button>`).join('')}</div>
+   <small class="kqnote">日にちは今日から7日前まで選べます（先の日は選べません）。種類は1つ選んでください（本番＝担当トレーナーと一緒の時）。</small>`;
   stk.insertBefore(w,stk.firstChild);
   DT.bind(w,'rec',st,BACK,box);
   w.querySelectorAll('[data-kqk]').forEach(b=>b.onclick=()=>{st.k=b.dataset.kqk;w.querySelectorAll('[data-kqk]').forEach(x=>x.classList.toggle('on',x.dataset.kqk===st.k))});
@@ -53,7 +56,7 @@
  // 「＋メニューに追加」の時もここを通るので、メニューの1つ1つに、その時の日時が残る。
  const _g=gain;gain=function(m,stat,xp,text,extra){
   if(inLog()&&typeof text==='string'&&!(extra&&('at' in extra))){const st=sel(),at=DT.at(st);extra=Object.assign({},extra||{},{at});
-   if(st.k)text=`${KIND[st.k]}｜${text}`;if(st.d!==sod(Date.now()))text+=`（📅 ${md(at)} ${hm(st.m)} の記録）`;
+   if(KL()[st.k])text=`${KL()[st.k]}｜${text}`;if(st.d!==sod(Date.now()))text+=`（📅 ${md(at)} ${hm(st.m)} の記録）`;
    const capt=typeof _cap!=='undefined'&&_cap;if(!capt)setTimeout(()=>{SEL=null},0);
    return _g.call(this,m,stat,xp,text,extra)}
   return _g.apply(this,arguments)};
