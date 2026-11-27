@@ -383,6 +383,13 @@ body.adminv .pvsw a.on{background:#9b2f5e}
 #tevlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}#tevlist li{background:#fafdf3;border-radius:10px;padding:6px 10px;font-size:12px}.tevd{font-weight:800;color:#4a5a3a}.tevv{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}.tevv b{color:#e8452c}.tevm{margin-top:2px;color:var(--muted)}
 .gtag{font-size:10px;background:#e8f0fe;color:#1a56c4;border-radius:6px;padding:1px 5px;margin-left:4px}
 body.adminv #myBtn{display:none}
+.kqrec{background:#f3f9e8;border:2px solid #cfe5a8;border-radius:14px;padding:10px 12px}.kqrh{font-weight:700;color:#2f6d2a;margin-bottom:6px}
+.kqdt{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;align-items:end}.kqdt label{font-size:13px}
+.kqkind{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.kqkind span{font-size:13px;color:var(--muted)}
+.kqkind button{border:2px solid #cfe5a8;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--chalk)}.kqkind button.on{background:#dff0c4;border-color:#3f9a3a;font-weight:700}
+.kqnote{display:block;font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}
+.kqlock{background:#fffbe6;border:2px solid #f0b400;border-radius:14px;padding:10px 12px;margin-bottom:8px}.kqlock b{display:block;color:#9b2f5e;font-size:15px}.kqlock small{font-size:12px;color:var(--muted);line-height:1.6}
+.kqpl{list-style:none;margin:0;padding:0}.kqpl li{position:relative;border-top:1px dashed #cfe5a8;padding:8px 30px 8px 0}.kqpl li small{color:var(--muted);font-size:12px}.kqpl li p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}.kqpl li button{position:absolute;right:0;top:8px;border:0;background:none;color:var(--muted);cursor:pointer}
 .mysum{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px}.mysum b{display:block;font-family:var(--display);font-size:20px;color:#2f6d2a}.mysum small{font-size:11px;color:var(--muted)}
 .mymood{display:flex;flex-wrap:wrap;gap:4px}.mymood button{font-size:20px;background:#fff;border:2px solid #e3ecd0;border-radius:12px;padding:2px 6px}.mymood button.on{border-color:#e8452c;background:#fff3ef}
 .mydia,.myrec{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.mydia li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;align-items:start;background:#fafdf3;border-radius:12px;padding:8px}.mydia .mdm{font-size:22px}.mydia small{font-size:11px;color:var(--muted)}.mydia p{margin:2px 0 0;font-size:14px;white-space:pre-wrap}.mydia button{background:none;border:0;color:#b0b8a0;font-size:14px}
@@ -1637,7 +1644,8 @@ function gain(m,stat,xp,text,extra={}){
   if(!extra.by&&m.boost>0&&(stat==='str'||stat==='end')){xp=Math.round(xp*1.5);m.boost--;boosted=true;text+='（気合ブースト×1.5）';}
   const before=levelOf(total(m)).lv, cb=classOf(m);
   m.stats[stat]+=xp;m.weekXp+=xp;
-  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?TN():undefined,to:extra.by?m.id:undefined,text,xp,stat,t:Date.now(),cheers:[],pb:extra.pb});
+  /* 2026-11-27 記録の日時を選べる（kiroku.js）：extra.at＝選んだ日時（先の時間は今に直す） */const _T=(extra&&extra.at>0)?Math.min(extra.at,Date.now()):Date.now();if(_T<Date.now()-6e4&&window.kqBackfill)kqBackfill(m,_T,xp);
+  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?TN():undefined,to:extra.by?m.id:undefined,text,xp,stat,t:_T,cheers:[],pb:extra.pb});
   const after=levelOf(total(m)).lv, ca=classOf(m);
   save();
   if(m.id===S.current&&after>before){
@@ -2306,7 +2314,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.s
 <div class="gn">はじめての方は「Googleでログイン」か、メールとパスワードを入れて「新しく登録する」を押して、入会を申しこんでください。トレーナーが承認すると使えるようになります。<br>※トレーナーのアカウントは、ジムが登録したものだけです。</div>
 </form></div><script>
 (function(){
-const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);let QRIN=/^\/in\/?$/.test(location.pathname);try{QRIN=QRIN||!!sessionStorage.getItem('kq-qrin')}catch(e){}ON=ON||JOIN||QRIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
+const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);try{if(JOIN)localStorage.setItem('kq-login','1')}catch(e){}/* 入会画面から入った端末は、ゲスト画面でもログイン画面を出す（未ログインのお試し画面にならないように） */const GU=()=>{const u=window.KQ_GUEST_URL||'/';return u+(u.includes('?')?'&':'?')+'login=1'};let QRIN=/^\/in\/?$/.test(location.pathname);try{QRIN=QRIN||!!sessionStorage.getItem('kq-qrin')}catch(e){}ON=ON||JOIN||QRIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
 window.AUTH={on:ON,user:null,role:null};
 if(!ON)return;
 document.body.classList.add('locked','authwait');setTimeout(()=>document.body.classList.remove('authwait'),8000);if(ADMIN){const gs=document.querySelector('#gate .gs');if(gs)gs.textContent='トレーナー専用 管理ページ';const su=document.getElementById('gsignup');if(su)su.hidden=true;const gn=document.querySelector('#gate .gn');if(gn)gn.innerHTML='🔒 管理ページに入れるのは、ジムが<b>トレーナーとして登録したメールアドレス</b>だけです。<br>登録したGoogleアカウントで「Googleでログイン」を押してください。';}
@@ -2331,18 +2339,23 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
   const rq=db.doc('requests/'+u.uid);let has=false;try{const d=await rq.get();has=d.exists}catch(e){console.warn(e)}
   const out=`<button type="button" class="gl" id="rqout">別のアカウントで入る（ログアウト）</button>`;
   if(has){let x={};try{x=(await rq.get()).data()||{}}catch(e){}const ok=x.ok||{},HKN='團野有花',c=x.coach||'';
-    box.innerHTML=`<div class="rqok">📨 入会の申しこみを受けつけました！<br><b>${esc(u.email||'')}</b><br>2人が「承認」すると正式に入会です。<div class="rqst"><div>${ok[c]?'✅':'⏳'} 担当トレーナー：${esc(c||'未選択')}</div><div>${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'✅':'⏳'} 健康管理室：團野有花</div></div>承認されると、この画面から自動で入れます。<br>（受付でひと声かけてもらうと早いです）</div><button type="button" class="gl" id="rqre">承認の状態を見なおす</button>${out}`;$g('rqre').onclick=()=>showReq(u,db,auth)}
-  else{box.innerHTML=`<div class="rqh">ようこそ333GYMへ！<br><b>${esc(u.email||'')}</b> で入会を申しこみます。<br>お名前を入れて「入会を申しこむ」を押してください。</div>
-    <label>お名前（ジムで呼ばれている名前）<input id="rqname" maxlength="20" value="${esc(u.displayName||'')}"></label>
-    <label>担当トレーナー<select id="rqcoach"><option value="">えらんでください</option>${TRAINERS.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
-    <label>ひとこと（なくてもOK）<input id="rqmsg" maxlength="60" placeholder="例：体験に来た○○です／火曜に通っています"></label>
+    box.innerHTML=`<div class="rqok">📨 入会の申しこみを受けつけました！<br><b>${esc(u.email||'')}</b><br>2人が「承認」すると正式に入会です。<div class="rqst"><div>${ok[c]?'✅':'⏳'} 担当トレーナー：${esc(c||'ジムで決めます')}</div><div>${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'✅':'⏳'} 健康管理室：團野有花</div></div>承認されると、この画面から自動で入れます。<br>（受付でひと声かけてもらうと早いです）</div><button type="button" class="gl" id="rqre">承認の状態を見なおす</button>${out}`;$g('rqre').onclick=()=>showReq(u,db,auth)}
+  else{box.innerHTML=`<div class="rqh">ようこそ333GYMへ！<br><b>${esc(u.email||'')}</b> で入会を申しこみます。<br>お名前と生年月日を入れて「入会を申しこむ」を押してください。</div>
+    <label>お名前<input id="rqname" maxlength="20" autocomplete="name" value="${esc(u.displayName||'')}"></label>
+    <label>生年月日<input id="rqbirth" type="date" min="1920-01-01" max="${new Date().toISOString().slice(0,10)}" value="1980-01-01"></label>
+    <label>担当トレーナー<small style="font-weight:400">（わからなければ、そのままでOK）</small><select id="rqcoach" style="font-size:16px;padding:10px;background:#fff;color:inherit;border-radius:10px;border:2px solid #d6e6b0"><option value="">わからない（あとで決める）</option>${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
     <button type="button" class="gb" id="rqsend">入会を申しこむ</button>${out}`;
-    $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}$g('rqsend').disabled=true;
-      const coach=$g('rqcoach').value;if(!coach){msg('担当トレーナーをえらんでください（わからなければ受付で聞いてください）');$g('rqsend').disabled=false;return}
-      try{await rq.set({email:(u.email||'').toLowerCase(),name,msg:$g('rqmsg').value.trim(),coach,t:Date.now()});if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
+    $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}
+      const birth=$g('rqbirth').value;if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}$g('rqsend').disabled=true;
+      // 担当トレーナーは、承認するときにジムで決める（申しこみ画面では聞かない）
+      const coach=(($g('rqcoach')||{}).value)||'',base={email:(u.email||'').toLowerCase(),name,coach,t:Date.now()};
+      if(name.replace(/\s/g,'')===SITE_ADMIN){msg('その名前は使えません');$g('rqsend').disabled=false;return}
+      // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員として登録。ONでないとき・ルールが許さないときは、ふつうの申しこみ
+      try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){const r0={role:'member',email:base.email,name,birth,via:'test',t:Date.now()};try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}return}}catch(e){console.warn('test join',e)}
+      try{try{await rq.set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await rq.set(Object.assign({msg:'生年月日：'+birth},base))}if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
-  if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(window.KQ_GUEST_URL||'/');return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
+  if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(GU());return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
 boot().then(()=>{
   const auth=firebase.auth(),db=firebase.firestore();
   $g('gform').onsubmit=e=>{e&&e.preventDefault&&e.preventDefault();const em=$g('gemail').value.trim(),pw=$g('gpass').value;if(!em||!pw){msg('メールアドレスとパスワードを入れてください');return false}$g('glogin').disabled=true;msg('ログインしています…',1);auth.signInWithEmailAndPassword(em,pw).catch(err=>msg(JA(err))).finally(()=>$g('glogin').disabled=false);return false};
@@ -2380,7 +2393,7 @@ boot().then(()=>{
     if(!ok){console.warn('login: no role yet',u.email,why);showReq(u,db,auth);return}
     if(!ok){msg(`このアカウント（${u.email}）は、ジムに登録されていません。受付でお声がけください。`+`［${why||'no-role'}］`);console.warn('login denied',u.email,u.uid,why);await auth.signOut();return}
     {const r=$g('greq');if(r){r.hidden=true;r.innerHTML=''}$g('gform').classList.remove('reqmode')}
-    if(JOIN){location.replace(role==='trainer'?'/admin':(window.KQ_GUEST_URL||'/'));return}
+    if(JOIN){location.replace(role==='trainer'?'/admin':GU());return}
     /* サイト管理人（オーナー本人のGoogleアカウント）は「前里光秀」として入る。メールはコードに書かず、ハッシュで確認 */
     AUTH.ownMail=false;try{if(em){const h0=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(em));AUTH.ownMail=[...new Uint8Array(h0)].map(b=>b.toString(16).padStart(2,'0')).join('')==='74933ede2c82fa570047fbcc8a1dd24b985c979d4b98455984ae35a15bf16936'}}catch(e){}
     AUTH.owner=false;/* v218：パスワードでログインしても、Googleとつながった本人のアカウントなら代表者 */const gLinked=(u.providerData||[]).some(p=>p&&p.providerId==='google.com');if(role==='trainer'&&(u.emailVerified||gLinked)&&em){try{const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(em));const hx=[...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hx==='74933ede2c82fa570047fbcc8a1dd24b985c979d4b98455984ae35a15bf16936'){AUTH.owner=true;if(name!=='前里光秀'){name='前里光秀';try{await ref.update({name})}catch(e){}}}}catch(e){console.warn(e)}}
@@ -2425,20 +2438,26 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
   ${AUTH.owner?'':'<div class="muted" style="font-size:12px;color:#7a2350">🔒 トレーナー（管理ページに入れる人）の登録は、サイト管理人（MITSUさん）だけができます。</div>'}<button type="button" class="btn-main" id="amk">${AUTH.owner?'トレーナーとして登録':'会員として登録'}</button><div class="gm" id="amsg" style="font-size:13px"></div>
   <details id="alist"><summary style="cursor:pointer;font-size:13px;color:#2f6d2a;font-weight:700">登録されているアカウントを見る</summary><ul></ul></details></details>`;
   v.appendChild(d);
-  const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);
+  const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);if(AUTH.owner)joinSw(v);
+  const rqBirth=x=>{const b=x.birth||((/^生年月日：(\d{4}-\d\d-\d\d)$/.exec(x.msg||'')||[])[1])||'';return /^\d{4}-\d\d-\d\d$/.test(b)?b:''};
+  // 🧪 テスト期間スイッチ（代表者だけ）：ONの間は、新規登録した人が承認なしですぐ入れる。OFFで担当トレーナー＋團野有花さんの承認制にもどる
+  async function joinSw(v){const db=firebase.firestore(),ref=db.doc('kqcfg/join');let on=false;try{const d=await ref.get();on=!!(d.exists&&d.data().open===true)}catch(e){console.warn('kqcfg/join',e)}
+    let sw=document.getElementById('joinsw');if(!sw){sw=document.createElement('section');sw.id='joinsw';sw.className='acct';v.insertBefore(sw,v.firstChild)}
+    sw.innerHTML=`<h3>🧪 新規登録の承認</h3><p style="margin:4px 0 8px;font-size:13px">${on?'<b style="color:#c0392b">いまはテスト期間：承認なしで、だれでもすぐ登録できます</b>':'いまは承認制：担当トレーナー＋團野有花さんの2人の承認で入会です'}</p><button type="button" class="btn-main" id="joinswb">${on?'承認制にもどす（正式スタート）':'テスト期間にする（承認なしで登録）'}</button><small class="muted" style="display:block;margin-top:6px">👑 代表者だけが切りかえられます</small>`;
+    document.getElementById('joinswb').onclick=async e=>{e.target.disabled=true;try{await ref.set({open:!on,by:TN(),t:Date.now()});toast(!on?'🧪 テスト期間にしました（承認なしで登録できます）':'承認制にもどしました');joinSw(v)}catch(er){toast(JA(er));e.target.disabled=false}}}
   async function loadReq(){const ul=rqs.querySelector('ul'),db=firebase.firestore();try{const q=await db.collection('requests').get();const a=[];q.forEach(x=>a.push({id:x.id,...x.data()}));a.sort((x,y)=>(x.t||0)-(y.t||0));
     rqs.querySelector('h3').innerHTML=`📨 入会の申しこみ（承認まち）${a.length?` <i class="nbadge in">${a.length}</i>`:''}`;
     const HKN='團野有花',me0=TN(),done=x=>{const ok=x.ok||{},c=x.coach||'';return !!(c&&ok[c]&&ok[HKN]&&(c!==HKN||Object.keys(ok).length>1))},
       role=x=>{const c=x.coach||'';return me0===c?'担当トレーナー':me0===HKN?'健康管理室':''};
     ul.innerHTML=a.length?`<li class="muted rqhow">入会は <b>①担当トレーナー</b> と <b>②健康管理室（團野有花）</b> の2人の承認で決まります。いまの操作者：<b>${esc(me0)}</b>（上の「担当トレーナー」で切りかえ）</li>`+a.map(x=>{const ok=x.ok||{},c=x.coach||'',mine=role(x),did=!!ok[me0];
-      return `<li class="rq2"><span><b>${esc(x.name||'')}</b> ${esc(x.email||'')}${x.msg?`<br><span class="rqm">「${esc(x.msg)}」</span>`:''}
-       <span class="rqs2"><i class="${ok[c]?'y':''}">${ok[c]?'✅':'⏳'} 担当：<select data-rc="${esc(x.id)}">${TRAINERS.map(t=>`<option ${t===c?'selected':''}>${esc(t)}</option>`).join('')}</select></i><i class="${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'y':''}">${ok[HKN]?'✅':'⏳'} 健康管理室：團野有花</i></span>
-       ${c===HKN?'<small class="muted">担当が團野さんのときは、もう1人のトレーナーの承認も必要です</small>':''}</span>
+      return `<li class="rq2"><span><b>${esc(x.name||'')}</b> ${esc(x.email||'')}${rqBirth(x)?`<br><span class="rqm">🎂 ${esc(rqBirth(x))}</span>`:''}${x.msg&&!/^生年月日：/.test(x.msg)?`<br><span class="rqm">「${esc(x.msg)}」</span>`:''}
+       <span class="rqs2"><i class="${ok[c]?'y':''}">${ok[c]?'✅':'⏳'} 担当：<select data-rc="${esc(x.id)}">${c?'':'<option value="" selected>えらんでください</option>'}${TRAINERS.map(t=>`<option ${t===c?'selected':''}>${esc(t)}</option>`).join('')}</select></i><i class="${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'y':''}">${ok[HKN]?'✅':'⏳'} 健康管理室：團野有花</i></span>
+       ${c?'':'<small class="muted">まず「担当」で担当トレーナーをえらんでください</small>'}${c===HKN?'<small class="muted">担当が團野さんのときは、もう1人のトレーナーの承認も必要です</small>':''}</span>
        <span class="rqbtn">${did?'<span class="rqdid">承認ずみ</span>':`<button type="button" class="ok" data-ok="${esc(x.id)}" ${mine||(c===HKN&&ok[HKN])?'':'disabled'} title="${mine?'':'担当トレーナーか團野さんが承認します'}">${esc(me0)}として承認</button>`}<button type="button" data-ng="${esc(x.id)}">見送る</button></span></li>`}).join(''):'<li class="muted">いま、申請はありません。</li>';rqs.hidden=!a.length;
     ul.querySelectorAll('[data-rc]').forEach(sl=>sl.onchange=async()=>{try{await db.doc('requests/'+sl.dataset.rc).update({coach:sl.value});toast('担当トレーナーを変えました');loadReq()}catch(e){toast(JA(e))}});
     ul.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{const x=a.find(y=>y.id===b.dataset.ok);b.disabled=true;const ok=Object.assign({},x.ok||{},{[me0]:Date.now()}),y=Object.assign({},x,{ok});
       try{if(done(y)){await db.doc('roles/'+x.id).set({role:'member',email:x.email||'',name:x.name||'',coach:x.coach||'',via:'request',okBy:Object.keys(ok),t:Date.now()});await db.doc('requests/'+x.id).delete();
-          try{await db.doc('profiles/'+x.id).set({name:x.name||'',coach:x.coach||'',joinDate:new Date().toISOString().slice(0,10),t:Date.now()},{merge:true})}catch(e){console.warn('profiles',e)}
+          try{await db.doc('profiles/'+x.id).set(Object.assign({name:x.name||'',coach:x.coach||''},rqBirth(x)?{birth:rqBirth(x)}:{},{joinDate:new Date().toISOString().slice(0,10),t:Date.now()}),{merge:true})}catch(e){console.warn('profiles',e)}
           sNews('join',`${x.name||x.email}さんが新しく入会しました（担当：${x.coach||'未設定'}／承認：${Object.keys(ok).join('・')}）`);toast(`🎉 ${x.name||x.email} さんの入会が決まりました（2人の承認）`);memPanel(v,1)}
         else{await db.doc('requests/'+x.id).update({ok});sNews('joinok',`${x.name||x.email}さんの入会を ${me0} が承認しました（あと1人）`);const c=x.coach||'',wait=!ok[c]?c+'トレーナー':!ok[HKN]?'健康管理室の團野有花さん':'もう1人のトレーナー';toast(`承認しました。あと ${wait} の承認で入会です`)}loadReq()}catch(e){toast(JA(e));b.disabled=false}});
     ul.querySelectorAll('[data-ng]').forEach(b=>b.onclick=async()=>{const x=a.find(y=>y.id===b.dataset.ng);if(!confirm(`${x.name||x.email} さんの申請を見送りますか？`))return;try{await db.doc('requests/'+x.id).delete();loadReq()}catch(e){toast(JA(e))}})
@@ -2464,6 +2483,12 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
     let a=[],nReq=0,pf={};try{const q=await db.collection('roles').get();q.forEach(x=>{const d=x.data();if(!x.id.startsWith('g_')&&(d.role==='member'||d.role==='left'||d.role==='pause'))a.push(Object.assign({_id:x.id},d))})}catch(e){p.innerHTML=`<h3>📒 ゲスト名簿</h3><div class="muted">${JA(e)}</div>`;return}
     try{const q=await db.collection('requests').get();q.forEach(()=>nReq++)}catch(e){}
     try{const q=await db.collection('profiles').get();q.forEach(x=>pf[x.id]=x.data())}catch(e){console.warn('profiles',e);pf=null}
+    // テスト期間に自分で登録した人の生年月日（roles.birth）を、ゲスト名簿（profiles）へ写す
+    // 本人が選んだ担当トレーナー（roles.coach）は、名簿と「担当ゲスト」一覧（guests）にも入れる（1回だけ：profiles.tsync）
+    if(pf){const ts=a.filter(x=>x.via==='test'&&!(pf[x._id]||{}).tsync);let gs=null;if(ts.some(x=>x.coach))try{gs={};(await db.collection('guests').get()).forEach(d=>gs[String(d.data().name||'').replace(/[\s　]/g,'')]=1)}catch(e){gs=null}
+      for(const x of ts){const o=pf[x._id]||{},w={tsync:1};if(!o.name)w.name=x.name||'';if(x.birth&&!o.birth)w.birth=x.birth;if(x.coach&&!o.coach)w.coach=x.coach;if(!o.joinDate)w.joinDate=new Date(x.t||Date.now()).toISOString().slice(0,10);
+        if(x.coach&&gs&&x.name&&!gs[x.name.replace(/[\s　]/g,'')])try{await db.collection('guests').add({name:x.name,coach:x.coach,by:TN(),t:Date.now()})}catch(e){console.warn('guests',e)}
+        pf[x._id]=Object.assign({},o,w);db.doc('profiles/'+x._id).set(w,{merge:true}).catch(e=>console.warn('profiles',e))}}
     const last=x=>x.lastSeen||x.t||0,act=a.filter(x=>x.role==='member').sort((x,y)=>last(x)-last(y)),left=a.filter(x=>x.role==='left').sort((x,y)=>(y.leftAt||0)-(x.leftAt||0)),lp=a.filter(x=>x.role!=='left'&&x.leavePlan).sort((x,y)=>(x.leavePlan.date||'').localeCompare(y.leavePlan.date||'')),old=act.filter(x=>now-last(x)>30*DAY),
       pz=a.filter(x=>x.role==='pause').sort((x,y)=>(x.pausedAt||0)-(y.pausedAt||0)),pd=x=>Math.floor((now-(x.pausedAt||now))/DAY),pSoon=pz.filter(x=>pd(x)>=335),
       pr=act.filter(x=>x.pauseReq),nw=act.filter(x=>now-(x.t||0)<=30*DAY).sort((x,y)=>(y.t||0)-(x.t||0)),
@@ -3308,6 +3333,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="meal.js"></script>
 <script src="rank.js"></script>
 <script src="okaeri.js"></script>
+<script src="kiroku.js"></script>
 <script src="body.js"></script>
 <script src="iwai.js"></script>
 <script src="report.js"></script>
@@ -3342,7 +3368,14 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    await fetch(SHIREI+'/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path})})}catch(e){console.warn('line event',e)}}
  window.kqLineEvent=lineEvent;
  // 未読の数が変わった時だけ司令塔に知らせる（30秒ごとの読みこみのたびには呼ばない）。ゲストは自分あて、トレーナーはゲストから自分あて
- function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1)}})}
+ function gSync(){if(!isG()&&!isTr())return;const n=isG()?unG().length:GM.filter(x=>gIn(x)&&!(x.readT&&x.readT[me()])).length;if(n===lastUn)return;const first=lastUn===-1;lastUn=n;lineSync(null,first&&isTr()/* トレーナーが開いたら「お知らせ」の印を外す */).then(r=>{if(r&&typeof r.linked==='boolean'&&r.linked!==LINKED){LINKED=r.linked;draw(1);if(LINKED===false&&isG())askLine()}})}
+ // 入会が承認されて初めて入ったゲストに、1回だけ大きく「LINEとつなぐ」を案内（MITSUさん 2026-11-26）。
+ // つなぐと、公式LINEのメニューの「キタエル・クエスト」がこのアプリを開くボタンに変わり、新着の印も付く。
+ function askLine(){try{if(localStorage.getItem('kq-lineask'))return;localStorage.setItem('kq-lineask',String(Date.now()))}catch(e){return}
+  if(document.getElementById('kqlineask'))return;const o=document.createElement('div');o.id='kqlineask';
+  o.style.cssText='position:fixed;inset:0;background:rgba(30,40,20,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div style="background:#fff;border-radius:22px;padding:22px;max-width:340px;width:100%;text-align:center;color:#2f4a1e"><div style="font-size:40px">📱</div><h3 style="margin:6px 0 8px;font-size:20px">公式LINEとつなごう！</h3><p style="font-size:14.5px;line-height:1.7;margin:0 0 6px;text-align:left">入会おめでとうございます！ 下のボタンを1回押すだけで、公式LINE「333YOGA と 333GYM」とつながります。</p><ul style="font-size:13.5px;line-height:1.7;text-align:left;margin:0 0 12px;padding-left:20px"><li>LINEのメニューの「キタエル・クエスト」から、このアプリがすぐ開けます</li><li>トレーナーからメッセージが届くと、LINEのメニューに印が付きます</li></ul><button type="button" id="kqla-go" class="btn-main" style="width:100%;background:#06c755;font-size:17px;padding:12px">LINEとつなぐ</button><button type="button" id="kqla-no" style="margin-top:10px;background:none;border:0;color:#6a7a4a;font:inherit;text-decoration:underline;cursor:pointer">あとで（メッセージの欄からもつなげます）</button></div>`;
+  document.body.appendChild(o);o.querySelector('#kqla-go').onclick=()=>{o.remove();lineLink()};o.querySelector('#kqla-no').onclick=()=>o.remove()}
  const isG=()=>ready()&&AUTH.role==='member'&&!ADMIN;
  const me=()=>TN();
  const tt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -3843,6 +3876,23 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <button type="button" class="btn-main" id="cfsave">⚙ 設定を保存</button>`;
   own.appendChild(d);d.querySelector('#cfsave').onclick=async()=>{const fl={};d.querySelectorAll('[data-cf]').forEach(i=>fl[i.dataset.cf]=Math.max(0,Math.floor(+i.value||0)));const o={tevMode:d.querySelector('#cftev').value,fl,t:Date.now()};
    try{await fs().doc('kqcfg/main').set(o,{merge:true});KQCFG=Object.assign({},KQCFG,o);toast('⚙ 設定を保存しました')}catch(e){alert('保存できませんでした：'+(e.code||e.message))}}}
+ // v235 トレーナーのEXPリセット（MITSUさん 2026-11-26）：各端末で1回だけ0に戻す
+ // 冒険者EXPは各端末の中（localStorage）にあるので、開いた端末ごとに戻す。戻す前の数字は kq-trxp-backup-<t> に控えを残す
+ // 2026-11-26 MITSUさん依頼の1回目はコードに書いておき、だれも操作しなくても各端末で戻す（管理画面のボタンは作らない）
+ const TR_RESET_CODE={t:Date.UTC(2026,10,26,8,45),adv:true,staff:true,guests:false,by:'MITSUさん依頼'};// guests:true でゲストの冒険者EXPも0に
+ const trResetCur=()=>{const c=KQCFG.trExpReset;return c&&c.t>TR_RESET_CODE.t?c:TR_RESET_CODE};window.kqTrResetCur=trResetCur;
+ function trResetApply(){try{const r=trResetCur();if(!r||!r.t||!r.adv||(S.trResetSeen||0)>=r.t)return false;
+   const tr=S.members.filter(m=>m.tr||r.guests);try{localStorage.setItem('kq-trxp-backup-'+r.t,JSON.stringify(tr.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
+   tr.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.trResetSeen=r.t;save();return true}catch(e){console.warn('trReset',e);return false}}
+ // 2026-11-26 MITSUさん（カード「ゲストも含めて全員」）：ゲストの冒険者EXPも、各端末で1回だけ0に戻す。控えは kq-gxp-backup-<t>
+ const G_RESET={t:Date.UTC(2026,10,26,10,35)};
+ function gResetApply(){try{if((S.gResetSeen||0)>=G_RESET.t)return false;const gs=S.members.filter(m=>!m.tr);
+   try{localStorage.setItem('kq-gxp-backup-'+G_RESET.t,JSON.stringify(gs.map(m=>({id:m.id,name:m.name,stats:m.stats,weekXp:m.weekXp,daily:m.daily,wkStart:m.wkStart}))))}catch(e){}
+   gs.forEach(m=>{m.stats={str:0,end:0,tec:0,grit:0};m.weekXp=0;m.daily={};m.wkStart={}});S.gResetSeen=G_RESET.t;save();return true}catch(e){console.warn('gReset',e);return false}}
+ window.kqGResetApply=gResetApply;
+ window.kqTrResetApply=trResetApply;
+ async function trResetCheck(){if(!ok())return;await kqCfgLoad();const a=trResetApply(),b=gResetApply();if((a||b)&&typeof render==='function')try{render()}catch(e){}}
+ setTimeout(trResetCheck,4000);setInterval(trResetCheck,5*60000);
  const _r=render;render=function(){const r=_r.apply(this,arguments);try{panel();setTimeout(cfgBox,300)}catch(e){console.warn(e)}return r};
  document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='ownp'&&e.target.open)setTimeout(cfgBox,1500)},true);
  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#ownin [data-ot]'))setTimeout(cfgBox,200)},true);

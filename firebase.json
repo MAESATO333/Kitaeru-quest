@@ -46,12 +46,21 @@
         "source": "/talkapp",
         "destination": "/talkapp/",
         "type": 301
+      },
+      {
+        "source": "/touroku/",
+        "destination": "/touroku",
+        "type": 301
       }
     ],
     "rewrites": [
       {
         "source": "/taiken",
         "destination": "/taiken.html"
+      },
+      {
+        "source": "/touroku",
+        "destination": "/touroku.html"
       },
       {
         "source": "/meal",

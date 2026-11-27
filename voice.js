@@ -409,7 +409,7 @@ function annSay(t){annQ.push(t);annFlush()}
 function annFlush(){if(rec||!annQ.length||!root||root.hidden)return;const t=annQ.splice(0).join('');beep(660,120);setTimeout(()=>beep(990,160),160);buzz([60,60,60]);speak('お知らせです。'+t,true)}
 async function annTick(){if(annBusy||!started||hidden||!annOn()||document.hidden||!(window.AUTH&&AUTH.user))return;annBusy=1;
   try{const R=isTr()?await boardRows(1):null;if(R){const tn=TN(),now=new Date(),nm=now.getHours()*60+now.getMinutes();
-      R.forEach(r=>{if(r.ci&&!annSeen.has(r.key)){annSeen.add(r.key);if(annInit){const b=r.b,by=r.ci.via==='qr'?'QRで':r.ci.via==='online'?'オンラインで':r.ci.by&&r.ci.by!==tn?r.ci.by+'さんが受付して':'';
+      R.forEach(r=>{if(r.ci&&!annSeen.has(r.key)){annSeen.add(r.key);if(annInit){const b=r.b,by=r.ci.via==='qr'?(r.ci.studio?r.ci.studio+'の':'')+'QRで':r.ci.via==='online'?'オンラインで':r.ci.by&&r.ci.by!==tn?r.ci.by+'さんが受付して':'';
           annSay(`${r.name}さんが${r.ci.via==='online'?'参加':'入室'}しました。${by?by+'。':''}${b?jpT(b.time)+'からの'+b.prog+'の'+KIND(b.prog)+'。':''}担当は${r.coach===tn?'あなた':r.coach||'未設定'}です。`)}}
         const b=r.b;if(b&&b.tr===tn&&['kaku','gok'].includes(b.st)&&!r.ci){const [h,mi]=String(b.time).split(':').map(Number),d=h*60+mi-nm;
           if(d>0&&d<=10&&!remSeen.has(b.id)){remSeen.add(b.id);annSay(`${d}分後、${jpT(b.time)}から${r.name}さんの${b.prog}の${KIND(b.prog)}です。${/オンライン|Zoom/i.test(b.studio||'')?'オンライン、ズームです':b.studio+'です'}。`)}}});
