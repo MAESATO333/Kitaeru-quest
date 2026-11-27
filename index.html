@@ -2348,6 +2348,9 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
       const birth=$g('rqbirth').value;if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}$g('rqsend').disabled=true;
       // 担当トレーナーは、承認するときにジムで決める（申しこみ画面では聞かない）
       const base={email:(u.email||'').toLowerCase(),name,coach:'',t:Date.now()};
+      if(name.replace(/\s/g,'')===SITE_ADMIN){msg('その名前は使えません');$g('rqsend').disabled=false;return}
+      // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員として登録。ONでないとき・ルールが許さないときは、ふつうの申しこみ
+      try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){await db.doc('roles/'+u.uid).set({role:'member',email:base.email,name,birth,via:'test',t:Date.now()});return}}catch(e){console.warn('test join',e)}
       try{try{await rq.set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await rq.set(Object.assign({msg:'生年月日：'+birth},base))}if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
@@ -2434,8 +2437,13 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
   ${AUTH.owner?'':'<div class="muted" style="font-size:12px;color:#7a2350">🔒 トレーナー（管理ページに入れる人）の登録は、サイト管理人（MITSUさん）だけができます。</div>'}<button type="button" class="btn-main" id="amk">${AUTH.owner?'トレーナーとして登録':'会員として登録'}</button><div class="gm" id="amsg" style="font-size:13px"></div>
   <details id="alist"><summary style="cursor:pointer;font-size:13px;color:#2f6d2a;font-weight:700">登録されているアカウントを見る</summary><ul></ul></details></details>`;
   v.appendChild(d);
-  const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);
+  const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);if(AUTH.owner)joinSw(v);
   const rqBirth=x=>{const b=x.birth||((/^生年月日：(\d{4}-\d\d-\d\d)$/.exec(x.msg||'')||[])[1])||'';return /^\d{4}-\d\d-\d\d$/.test(b)?b:''};
+  // 🧪 テスト期間スイッチ（代表者だけ）：ONの間は、新規登録した人が承認なしですぐ入れる。OFFで担当トレーナー＋團野有花さんの承認制にもどる
+  async function joinSw(v){const db=firebase.firestore(),ref=db.doc('kqcfg/join');let on=false;try{const d=await ref.get();on=!!(d.exists&&d.data().open===true)}catch(e){console.warn('kqcfg/join',e)}
+    let sw=document.getElementById('joinsw');if(!sw){sw=document.createElement('section');sw.id='joinsw';sw.className='acct';v.insertBefore(sw,v.firstChild)}
+    sw.innerHTML=`<h3>🧪 新規登録の承認</h3><p style="margin:4px 0 8px;font-size:13px">${on?'<b style="color:#c0392b">いまはテスト期間：承認なしで、だれでもすぐ登録できます</b>':'いまは承認制：担当トレーナー＋團野有花さんの2人の承認で入会です'}</p><button type="button" class="btn-main" id="joinswb">${on?'承認制にもどす（正式スタート）':'テスト期間にする（承認なしで登録）'}</button><small class="muted" style="display:block;margin-top:6px">👑 代表者だけが切りかえられます</small>`;
+    document.getElementById('joinswb').onclick=async e=>{e.target.disabled=true;try{await ref.set({open:!on,by:TN(),t:Date.now()});toast(!on?'🧪 テスト期間にしました（承認なしで登録できます）':'承認制にもどしました');joinSw(v)}catch(er){toast(JA(er));e.target.disabled=false}}}
   async function loadReq(){const ul=rqs.querySelector('ul'),db=firebase.firestore();try{const q=await db.collection('requests').get();const a=[];q.forEach(x=>a.push({id:x.id,...x.data()}));a.sort((x,y)=>(x.t||0)-(y.t||0));
     rqs.querySelector('h3').innerHTML=`📨 入会の申しこみ（承認まち）${a.length?` <i class="nbadge in">${a.length}</i>`:''}`;
     const HKN='團野有花',me0=TN(),done=x=>{const ok=x.ok||{},c=x.coach||'';return !!(c&&ok[c]&&ok[HKN]&&(c!==HKN||Object.keys(ok).length>1))},
@@ -2474,6 +2482,8 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
     let a=[],nReq=0,pf={};try{const q=await db.collection('roles').get();q.forEach(x=>{const d=x.data();if(!x.id.startsWith('g_')&&(d.role==='member'||d.role==='left'||d.role==='pause'))a.push(Object.assign({_id:x.id},d))})}catch(e){p.innerHTML=`<h3>📒 ゲスト名簿</h3><div class="muted">${JA(e)}</div>`;return}
     try{const q=await db.collection('requests').get();q.forEach(()=>nReq++)}catch(e){}
     try{const q=await db.collection('profiles').get();q.forEach(x=>pf[x.id]=x.data())}catch(e){console.warn('profiles',e);pf=null}
+    // テスト期間に自分で登録した人の生年月日（roles.birth）を、ゲスト名簿（profiles）へ写す
+    if(pf)a.forEach(x=>{const o=pf[x._id]||{};if(x.birth&&!o.birth){const w={name:o.name||x.name||'',birth:x.birth};if(!o.joinDate)w.joinDate=new Date(x.t||Date.now()).toISOString().slice(0,10);pf[x._id]=Object.assign({},o,w);db.doc('profiles/'+x._id).set(w,{merge:true}).catch(e=>console.warn('profiles',e))}});
     const last=x=>x.lastSeen||x.t||0,act=a.filter(x=>x.role==='member').sort((x,y)=>last(x)-last(y)),left=a.filter(x=>x.role==='left').sort((x,y)=>(y.leftAt||0)-(x.leftAt||0)),lp=a.filter(x=>x.role!=='left'&&x.leavePlan).sort((x,y)=>(x.leavePlan.date||'').localeCompare(y.leavePlan.date||'')),old=act.filter(x=>now-last(x)>30*DAY),
       pz=a.filter(x=>x.role==='pause').sort((x,y)=>(x.pausedAt||0)-(y.pausedAt||0)),pd=x=>Math.floor((now-(x.pausedAt||now))/DAY),pSoon=pz.filter(x=>pd(x)>=335),
       pr=act.filter(x=>x.pauseReq),nw=act.filter(x=>now-(x.t||0)<=30*DAY).sort((x,y)=>(y.t||0)-(x.t||0)),
