@@ -3,7 +3,7 @@
   "short_name": "キタエル管理",
   "description": "ジムでのトレーニングで冒険者が育つ成長ゲーム",
   "lang": "ja",
-  "start_url": "/admin",
+  "start_url": "/admin?login=1",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
