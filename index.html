@@ -3272,7 +3272,7 @@ function bindNxReq(s){const o=s.querySelector('#nxo');if(o)o.onclick=()=>{nxOpen
     if(!gname){const r=(GB||[])[0];gname=r&&r.gname||''}
     const to=coach&&TRAINERS.includes(coach)&&coach!==SITE_ADMIN?coach:'all';
     const it={uid,gname,dir:'g2t',from:gname,fromUid:uid,owner:false,tr:to,kind:'msg',text:`📅 次回の予約の希望：${jp(date,time)}ごろ${memo?'\n'+memo:''}`,t:Date.now(),readG:0,readT:{}};
-    b.disabled=true;try{await db().collection('gMsgs').add(it);nxOpen=0;say(`💌 ${to==='all'?'トレーナー':to+'トレーナー'}に希望を送りました。予約が届いたら「承認」してください`);drawGuest()}catch(e){alert('送れませんでした：'+(e.code||e));b.disabled=false}}}
+    b.disabled=true;try{const rr=await db().collection('gMsgs').add(it);/* 担当トレーナーのスマホ通知にも */try{if(window.kqLineNotify)kqLineNotify(rr.id)}catch(e){}nxOpen=0;say(`💌 ${to==='all'?'トレーナー':to+'トレーナー'}に希望を送りました。予約が届いたら「承認」してください`);drawGuest()}catch(e){alert('送れませんでした：'+(e.code||e));b.disabled=false}}}
 window.bkRefresh=()=>{if(ADMIN)loadAdmin(1);else loadGuest(1)};
 const _rY=render;render=function(){const r=_rY.apply(this,arguments);try{panelA();panelG()}catch(e){console.warn(e)}return r};
 let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='trainer'||AUTH.role==='member')&&AUTH.user){clearInterval(w);try{render()}catch(e){}}if(tries>40)clearInterval(w)},500);
