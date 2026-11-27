@@ -401,10 +401,14 @@ const G_NAME_RE=/([一-龥々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|�
 const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
 function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
 // ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ姓名のカタカナ）
-//   漢字の読みは自動では決められないので、代表者が1回だけ入れる（ひらがなで打ってもカタカナに直す）。対応は kqcfg/gname {map} に残し、次からは自動。
+//   漢字の読みは自動では決められないので、代表者が1回だけ入れる（ひらがなで打ってもカタカナに直す）。対応は shifts/_gname {map} に残し、次からは自動。
 //   空のままの名前は置きかえない。「3B」などの場所や「体験」は名前の外なのでそのまま残る。
 const kata=t=>String(t||'').trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
-async function gMapLoad(){try{const d=await db().doc('kqcfg/gname').get();return(d.exists&&d.data().map)||{}}catch(e){console.warn('gname',e);return{}}}
+//   保存先は shifts/_gname（トレーナーだけが読める。日付がないので予定の一覧には出ない）。kqcfg は会員も読めるので、ゲストの本名は置かない（前に kqcfg/gname に入った分はここへ移して消す）。
+const GNREF=()=>db().collection('shifts').doc('_gname');
+async function gMapLoad(){let map={};try{const d=await GNREF().get();map=(d.exists&&d.data().map)||{}}catch(e){console.warn('gname',e)}
+  try{const o=await db().doc('kqcfg/gname').get();if(o.exists){map=Object.assign({},o.data().map||{},map);await GNREF().set({map,by:TNm(),byUid:uid(),t:Date.now()},{merge:true});await db().doc('kqcfg/gname').delete()}}catch(e){console.warn('gname move',e)}
+  return map}
 async function gNameDialog(names,map,title,okLabel){
   let gs=[];try{const r=await db().collection('guests').get();r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
   return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、姓名のカタカナにしてください。ゲストでない・わからない時は空のままで大丈夫です（そのまま残ります）。</div>
@@ -418,7 +422,7 @@ async function gNameDialog(names,map,title,okLabel){
       const by={};names.forEach(n=>{const v=m2[n];if(v)(by[v]=by[v]||[]).push(n)});const dup=Object.entries(by).filter(([,v])=>v.length>1);
       if(dup.length&&!confirm('同じカタカナの名前になる人がいます：\n'+dup.map(([k,v])=>k+'（'+v.join('・')+'）').join('\n')+'\n同じ人なら［OK］。別の人なら［キャンセル］して、姓名のカタカナにしてください。'))return;
       const b=o.querySelector('#gnok');b.disabled=true;
-      try{await db().doc('kqcfg/gname').set({map:m2,by:TNm(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
+      try{await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
       o.remove();res(m2)}})}
 async function gNameMap(todo){const map=await gMapLoad();const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!(n in map));if(!names.length)return map;
   return await gNameDialog(names,map,'👥 ゲストの名前あわせ（1回だけ）','保存して取り込みへ進む')}
