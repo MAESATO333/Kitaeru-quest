@@ -121,29 +121,29 @@ const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notific
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=()=>window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const inLine=()=>/ Line\//i.test(navigator.userAgent);
 const fromB64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
-async function api(path,body){const r=await fetch(SHIREI+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});return r.json().catch(()=>({ok:false}))}
+async function api(path,body){try{const r=await fetch(SHIREI+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});return await r.json().catch(()=>({ok:false,error:'http'+r.status}))}catch(e){return {ok:false,error:'net'}}}
 // アプリの裏の仕組み（Service Worker）が使えない画面でも、ボタンが消えないように3秒で待つのをやめる
 const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),3000))]);
 async function pushState(){if(!pushOk())return P.st='no';try{const reg=await swReady();if(!reg){P.st='off';return P.st}const sub=await reg.pushManager.getSubscription();let ep='';try{ep=localStorage.getItem(PK)||''}catch(e){}P.st=sub&&Notification.permission==='granted'&&ep===sub.endpoint?'on':Notification.permission==='denied'?'denied':'off'}catch(e){P.st='off'}return P.st}
-async function pushOn(){if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・クエストを「ホーム画面に追加」して、そのアイコンから開くと通知をオンにできます。':inLine()?'LINEの中では通知を使えません。Chrome（またはSafari）でキタエル・クエストを開いてください。':'このブラウザでは通知を使えません。';tDraw();return}
+async function pushOn(){P.msg='⏳ 設定しています…（「通知を許可しますか？」と出たら［許可］を押してください）';tDraw();if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・クエストを「ホーム画面に追加」して、そのアイコンから開くと通知をオンにできます。':inLine()?'LINEの中では通知を使えません。Chrome（またはSafari）でキタエル・クエストを開いてください。':'このブラウザでは通知を使えません。';tDraw();return}
  try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg=isIOS()?'通知が「許可しない」になっています。iPhoneの［設定］→［通知］→［キタエル管理］→［通知を許可］をオンにしてから、もう一度押してください。':'通知が「許可しない」になっています。スマホの設定で、このサイトの通知を許可してください。';P.st='denied';tDraw();return}
   const k=await api('/api/kq/push/key');if(!k.ok)throw new Error('key');const reg=await swReady();if(!reg)throw new Error('sw');
   let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.key)});
   const r=await api('/api/kq/push/sub',{fb_token:await AUTH.user.getIdToken(),sub:sub.toJSON()});
-  if(!r.ok){P.msg=r.error==='not_trainer'?'トレーナーとして登録された人だけ使えます。':'登録できませんでした。もう一度押してください。';tDraw();return}
+  if(!r.ok){const em=(AUTH.user&&AUTH.user.email)||'';P.msg=r.error==='not_trainer'?`トレーナーとしての確認ができませんでした（${r.why||'?'}）。代表者に「キタエルのトレーナー登録」を確認してもらってください。ログイン中：${em||'メールなし'}`:'登録できませんでした（'+(r.error||'通信')+'）。電波の良い所で、もう一度押してください。';tDraw();return}
   try{localStorage.setItem(PK,sub.endpoint)}catch(e){}P.st='on';P.msg='🔔 オンにしました。テストの通知が届きます。';say('🔔 このスマホに通知が届くようにしました')}
- catch(e){console.warn('push',e);P.msg='オンにできませんでした（'+(e.message||e)+'）'}tDraw()}
+ catch(e){console.warn('push',e);const m=String(e&&e.message||e);P.msg=m==='key'?'通知の窓口につながりませんでした。電波の良い所で、もう一度押してください。':m==='sw'?'アプリの準備がまだです。アプリを一度とじて開き直してから、もう一度押してください。':'オンにできませんでした（'+m+'）。アプリを一度とじて開き直してから、もう一度押してください。'}tDraw()}
 async function pushOffNow(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('/api/kq/push/off',{fb_token:await AUTH.user.getIdToken(),endpoint:sub.endpoint});await sub.unsubscribe()}try{localStorage.removeItem(PK)}catch(e){}P.st='off';P.msg='通知をオフにしました。';say('通知をオフにしました')}catch(e){P.msg='オフにできませんでした'}tDraw()}
 // 通知のカードは、管理ページのいちばん上に大きく出す（下の方にあると見つからないため 2026-11-27）
 function pDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
  let c=document.getElementById('kqpushtop');if(!c){c=document.createElement('section');c.id='kqpushtop'}
  if(v.firstChild!==c)v.insertBefore(c,v.firstChild);
- c.innerHTML=pushCard();const pb=c.querySelector('#kqpbtn');if(pb)pb.onclick=()=>{pb.disabled=true;P.st==='on'?pushOffNow():pushOn()}}
+ c.innerHTML=pushCard();const pb=c.querySelector('#kqpbtn');if(pb)pb.onclick=async()=>{if(P.busy)return;P.busy=1;pb.disabled=true;try{await (P.st==='on'?pushOffNow():pushOn())}finally{P.busy=0;tDraw()}}}
 function pushCard(){if(!P.st){P.st='off';pushState().then(()=>tDraw())}
- if(P.st==='on')return `<div class="card kqpush on kqpmini"><span>🔔 このスマホに通知：<b>オン</b></span><button type="button" class="kqundo" id="kqpbtn">オフにする</button>${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}</div>`;
+ if(P.st==='on')return `<div class="card kqpush on kqpmini"><span>🔔 このスマホに通知：<b>オン</b></span><button type="button" class="kqundo" ${P.busy?'disabled':''} id="kqpbtn">オフにする</button>${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}</div>`;
  return `<div class="card kqpush ${P.st==='on'?'on':''}"><div class="kqpt">${P.st==='on'?'🔔 このスマホに通知：<b>オン</b>':'🔕 このスマホに通知：<b>オフ</b>'}</div>
   <small>${P.st==='on'?'ゲストからの連絡（宿題の報告・メッセージ・予約の希望）が来ると、このスマホの画面に通知が出ます。':'オンにすると、ゲストから宿題の報告やメッセージが来た時に、このスマホの画面に通知が出ます（無料）。'}${isIOS()&&!standalone()?'<br>※ iPhoneは、先に「共有」→「ホーム画面に追加」をして、そのアイコンから開いてください。':''}</small>
-  ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button></div>`}
+  ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" ${P.busy?'disabled':''} id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button></div>`}
 
 // ================= お野菜十勇士のお祝い（アプリの中だけ・費用0）=================
 const CHEER=[
