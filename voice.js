@@ -249,6 +249,11 @@ async function trHomework(){
     if(stamp(x.m,x.h))speak(`${x.m.name}さんに花マルスタンプを押しました。パワーアップです。`);else speak('押せませんでした。管理ページで押してください。');await afterSpeak()}}
 function stamp(m,h){if(!ADMIN)return false;const t0=tab;let ok=false;try{tab='guild';render();const b=document.querySelector(`[data-st="${m.id}:${h.id}"]`);if(b){b.click();ok=true}}catch(e){console.warn(e)}try{tab=t0;render()}catch(e){}return ok&&h.status==='stamped'}
 async function gHomework(){const m=me();
+  // ログインしたゲストは、トレーナーから届いた本物の宿題（hw.js）だけを読む（2026-11-27）
+  const K=window.kqHwG&&kqHwG.on()?kqHwG:null;
+  if(K)for(;;){const L=K.list();
+    const x=await choose6('トレーナーからの宿題',L,h=>({l:h.text,sub:`${h.tn||'トレーナー'}さんより・これまで${h.n}回`,say:`${h.tn||'トレーナー'}さんからの宿題。${h.text}。これまで${h.n}回やりました。`}),{intro:L.length?'':'今は宿題はありません。'});
+    if(!x)return;if(await yes('この宿題を「1回やった」として、トレーナーに知らせますか？')){K.did(x.id);speak('トレーナーにお知らせしました。スタンプを待とう。');await afterSpeak()}}
   for(;;){const L=(m.homework||[]).filter(h=>h.status!=='stamped').slice().reverse();
     const x=await choose6('トレーナーからの宿題',L,h=>({l:h.text,sub:h.status==='open'?'まだ':'トレーナーに報告ずみ。花マルまち',say:`${h.text}。${h.status==='open'?'まだ完了していません':'報告ずみ。花マルスタンプまち'}。`}),{intro:L.length?'':'今は宿題はありません。'});
     if(!x)return;if(x.status!=='open'){speak('もうトレーナーに届いています。花マルスタンプを待ちましょう。');await afterSpeak();continue}

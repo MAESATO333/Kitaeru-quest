@@ -89,12 +89,14 @@ function push(m){if(!ready()||AUTH.role!=='member'||ADMIN||!m||m.tr)return;clear
 setTimeout(()=>{try{const m=me();if(isGuest(m)&&(m.mood||[]).length)push(m)}catch(e){}},9000);
 
 // ---------- 記録する ----------
-function record(m,s,ctx,prog,zoom,note,ai){const x={t:Date.now(),s,c:ctx||'day'};if(prog)x.p=prog;if(zoom)x.z=1;if(note)x.n=String(note).slice(0,200);if(ai)x.ai=1;
+function record(m,s,ctx,prog,zoom,note,ai){const x={t:Date.now(),s,c:ctx||'day'};if(prog)x.p=prog;if(zoom)x.z=1;if(note)x.n=String(note).slice(0,200);if(ai)x.ai=1;try{x.r=compose(m,s)}catch(e){}
   const first=!todayL(m).length;mine(m).push(x);if(m.mood.length>400)m.mood.splice(0,m.mood.length-400);
   if(first&&!m.moodXp?.[dk(now0())]){m.moodXp={[dk(now0())]:1};try{gain(m,'grit',5,'🌈 こころの天気を記録（ごほうび）')}catch(e){}}
   save();push(m);return x}
 
 // ---------- AI：ことばから段階を提案 ----------
+// CLAUDE.md ルール13-8：AIは費用が出るので MITSUさんの承認があるまで使わない（KK_AI=false：ことばの一致でさがす）
+const KK_AI=false;
 const AIV='12.19.0',AIM=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'];let AIX=null;
 async function aiModel(){if(AIX)return AIX;const [A,B]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${AIV}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${AIV}/firebase-ai.js`)]);
   let cfg=null;try{cfg=firebase.app().options}catch(e){}if(!cfg)cfg=await fetch('/__/firebase/init.json').then(r=>r.json());
@@ -117,7 +119,26 @@ ${list}
 function kwGuess(text){const t=String(text||'');let best=0,bs=0;ST.forEach((x,i)=>{if(!x)return;let sc=0;(x.w+'・'+x.y).split(/[・（）()]/).forEach(w=>{w=w.trim();if(w.length>=2&&t.includes(w))sc+=w.length});if(sc>bs){bs=sc;best=i}});return best||0}
 
 // ---------- 返事（相棒）----------
-function reply(m,s){const x=ST[s],h=heroOf(m),n=nm(m,h);const text=x.m.replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,n);
+// CLAUDE.md ルール13：毎回ちがう文（パーツの組み合わせ・1段階ごとに1000通り以上）、EXPにふれて次へのワクワク、心理に配慮。AIは使わない。
+// 文は記録した時に1回だけ作って、その記録（x.r：この端末だけ）に残す。この端末で最近の300通と同じ組み合わせは選ばない。
+const OPEN={
+ up:['わぁ、いい天気！','その気持ち、こっちまで伝わってきたよ！','いいねいいね〜！','キラキラしてる！✨','ミドリ村まで明るくなったよ！','うれしいなあ！','そのまま、そのまま！','おおっ、いい流れ！','にっこりしちゃった😊','ナイスな気持ち！','聞かせてくれてありがとう！','ばっちりだね！'],
+ mid:['教えてくれてありがとう。','そっか、そんな日なんだね。','うんうん、わかるよ。','そういう日もあるよね。','ちゃんと気づけてえらい！','話してくれてうれしいよ。','気持ちに名前をつけられたら、もう半分前進だよ。','大丈夫、ぼくがついてるよ。','くもりの日も、空の上はいつも晴れてるんだ。','正直にえらべた{n}、かっこいいよ。','一歩ずつでいいからね。','ここからいっしょに、少しずつ。'],
+ low:['教えてくれて、ほんとうにありがとう。','そっか…。そばにいるよ。','えらんでくれただけで、じゅうぶんだよ。','いまは、そのままで大丈夫。','ゆっくり息をしよう。ぼくもいっしょに。','話してくれて、ぼくはうれしいよ。','がんばらなくていい日だよ。','{n}は、ひとりじゃないよ。','ここは、いつでも{n}の居場所だよ。','今日は、自分にやさしくしてあげてね。','あったかい飲み物でも飲もうか。','いっしょに、ひと休みしよう。']};
+const LEAD=['いま{x}EXPの{n}、Lv{nx}まであと{r}EXPだよ！','次のLv{nx}まであと{r}EXP。気持ちが上がると、からだもよく動くよ！','{x}EXPまで来たんだね。ここまで続けた{n}、本当にすごい！','Lv{lv}の{n}、あと{r}EXPでレベルアップ！ 見えてきたね！','気持ちを記録するのも冒険のうち。Lv{nx}まであと{r}EXP！','{n}の{x}EXPは、毎日の小さな一歩の合計だよ。','あと{r}EXPでLv{nx}！ 今日の一歩で近づけるかも！','いい気分で動いた日は、EXPもぐんと育つよ。いま{x}EXP！','Lv{lv}→Lv{nx}まで、のこり{r}EXP。いっしょに行こう！','{n}の冒険は、まだまだこれから。次はLv{nx}だ！'];
+const CLOSE=['今日もいっしょに楽しもうね！','{n}のペースで、いこうね。','ぼくはずっと応援してるよ！','トレーナーのみんなも見守ってるよ。','また気持ちを教えてね！','小さな一歩で、じゅうぶんだよ。','終わったら、また気持ちを聞かせてね！','今日の{n}に、花マル🌸！','できたら自分をほめてあげてね。','明日の{n}も、きっと笑ってるよ。'];
+const LOWL=['気持ちに順番はないよ。いまのままで、大切な{n}だよ。','今日は、何かをがんばらなくても大丈夫。','つらい気持ちは、話すと少し軽くなることがあるよ。','ジムには、話を聞いてくれる人がたくさんいるよ。','深呼吸を3回。吸って…はいて…。それだけで、えらいよ。','あたたかくして、ゆっくり休もうね。','体を少し伸ばすだけでも、心がほどけることがあるよ。','{n}の気持ちを、だれも責めたりしないよ。','いつでも、ここで待ってるよ。','ほんの少しでも「ほっ」とできる時間がありますように。'];
+const LOWC=['ぼくは、ずっと{n}の味方だよ。','また、気持ちを教えてね。','無理しないでね。','そばにいるよ。','ゆっくりで、大丈夫。','いつでも話してね。','{n}が大切だよ。','今日はここまでで、じゅうぶん。','ひとりでかかえこまないでね。','また会えるのを楽しみにしてるよ。'];
+const HK='kq-kkhist';const hist=()=>{try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return []}};
+const remember=k=>{try{const h=hist();h.push(k);while(h.length>300)h.shift();localStorage.setItem(HK,JSON.stringify(h))}catch(e){}};
+const rnd=n=>Math.floor(Math.random()*n);const fill=(s,v)=>s.replace(/\{(\w+)\}/g,(a,k)=>v[k]!=null?v[k]:a);
+function compose(m,s){const x=ST[s],h=heroOf(m),n=nm(m,h);let X=0,lv=1,r=1;try{X=Math.round(total(m));const L=levelOf(X);lv=L.lv;r=Math.max(1,(L.need-L.into)||1)}catch(e){}
+  const v={n,x:X,lv,nx:lv+1,r},b=x.low?'low':s<=7?'up':'mid',O=OPEN[b],M=x.low?LOWL:LEAD,C=x.low?LOWC:CLOSE,H=new Set(hist());
+  let key='',ia=0,ib=0,ic=0;for(let t=0;t<12;t++){ia=rnd(O.length);ib=rnd(M.length);ic=rnd(C.length);key=`${s}.${ia}.${ib}.${ic}`;if(!H.has(key))break}remember(key);
+  const core=x.m.replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,n);
+  return fill(`${O[ia]} ${core} ${M[ib]} ${C[ic]}`,v)}
+window.KQ_KOKORO.count=()=>ST.slice(1).map(x=>x.low?OPEN.low.length*LOWL.length*LOWC.length:OPEN.up.length*LEAD.length*CLOSE.length);
+function reply(m,s,rec){const x=ST[s],h=heroOf(m);const text=(rec&&rec.r)||compose(m,s);
   let act=null;if(!x.low){const b=bestFor(m,m.mood);const pool=(x.a||[]).filter(k=>canDo(m,k));act=b&&(x.a||[]).includes(b.k)?b.k:(b&&s>=8?b.k:(pool[0]||'cardio'))}
   return {h,text,act,goal:x.low?'ほっとできる時間を、少しだけ':x.up}}
 
@@ -191,7 +212,7 @@ function draw(){const d=document.getElementById('kksh'),m=me();if(!d||!m)return;
    ${b?`<div class="kkst">${ST.map((x,i)=>x&&i>=b.r[0]&&i<=b.r[1]?`<button type="button" data-kks="${i}" class="${SH.s===i?'sel':''}"><b>${x.e}</b><span>${E(x.w)}<small>${E(x.y)}</small></span></button>`:'').join('')}</div>`:'<p class="kksub">↑ 天気をえらぶと、気持ちのことばが出ます</p>'}
    ${SH.s&&ST[SH.s].low?helpBox(m,SH.s):''}
    <div class="kkai"><b style="font-size:13px">✍ ことばで書いてもOK</b><textarea id="kkta" placeholder="例：仕事でうまくいかなくて、ちょっとモヤモヤしてる">${E(SH.note)}</textarea>
-    <div class="kkrow"><button type="button" id="kkaibt">🤖 近い気持ちをさがす</button><small>書いた文は このスマホだけに残ります</small></div><div class="kkaim" id="kkaim"></div></div>
+    <div class="kkrow"><button type="button" id="kkaibt">🔍 近い気持ちをさがす</button><small>書いた文は このスマホだけに残ります</small></div><div class="kkaim" id="kkaim"></div></div>
    <div class="kkok"><button type="button" class="no" id="kkno">${SH.ctx==='day'?'とじる':'あとで'}</button><button type="button" class="go" id="kkgo" ${SH.s?'':'disabled'}>${SH.s?`${ST[SH.s].e} これにする`:'えらんでね'}</button></div></div>`;
   d.querySelectorAll('[data-kkb]').forEach(x=>x.onclick=()=>{SH.band=x.dataset.kkb;keep();draw()});
   d.querySelectorAll('[data-kks]').forEach(x=>x.onclick=()=>{SH.s=+x.dataset.kks;SH.ai=0;keep();draw()});
@@ -199,17 +220,17 @@ function draw(){const d=document.getElementById('kksh'),m=me();if(!d||!m)return;
   bindHelp(d,m);
   const ta=d.querySelector('#kkta');ta.oninput=()=>{SH.note=ta.value};
   d.querySelector('#kkno').onclick=()=>{if(SH.ctx==='post'){m.moodSkip=m.moodSkip||{};m.moodSkip[dk(now0())+SH.prog]=1;save()}close()};
-  d.querySelector('#kkaibt').onclick=async e=>{const t=ta.value.trim(),out=d.querySelector('#kkaim');if(t.length<2){ta.focus();return}e.target.disabled=true;out.textContent='🤖 考えています…';
-    let g=null;try{g=await aiGuess(t)}catch(er){const s=kwGuess(t);if(s)g={s,r:'ことばから見つけました',kw:1}}
+  d.querySelector('#kkaibt').onclick=async e=>{const t=ta.value.trim(),out=d.querySelector('#kkaim');if(t.length<2){ta.focus();return}e.target.disabled=true;out.textContent='🔍 さがしています…';
+    let g=null;try{if(!KK_AI)throw 0;g=await aiGuess(t)}catch(er){const s=kwGuess(t);if(s)g={s,r:'ことばから見つけました',kw:1}}
     if(!g){out.textContent='見つけられませんでした。上の天気からえらんでね';e.target.disabled=false;return}
-    SH.s=g.s;SH.band=bandOf(g.s).k;SH.ai=g.kw?0:1;keep();draw();const o2=document.getElementById('kkaim');if(o2)o2.textContent=`🤖「${ST[g.s].e} ${ST[g.s].w}」かな？（${g.r}）ちがったら、ほかのをえらんでね`};
+    SH.s=g.s;SH.band=bandOf(g.s).k;SH.ai=g.kw?0:1;keep();draw();const o2=document.getElementById('kkaim');if(o2)o2.textContent=`${SH.ai?'🤖':'🔍'}「${ST[g.s].e} ${ST[g.s].w}」かな？（${g.r}）ちがったら、ほかのをえらんでね`};
   d.querySelector('#kkgo').onclick=()=>{if(!SH.s)return;const s=SH.s;record(m,s,SH.ctx,SH.prog,SH.zoom,SH.note,SH.ai);close();
     const x=ST[s];if(x.low)setTimeout(()=>say('🫶 教えてくれてありがとう。'),50);
     try{if(tab==='hero')render();else placeLogBar()}catch(e){}
     if(SH.ctx!=='day'||tab!=='hero')showReply(m,s)}}
 function keep(){const ta=document.getElementById('kkta');if(ta)SH.note=ta.value}
 // 記録画面などで選んだあとの返事
-function showReply(m,s){const r=reply(m,s),x=ST[s];let d=document.getElementById('kksh');if(!d)return;d.hidden=false;
+function showReply(m,s){const r=reply(m,s,latest(m)),x=ST[s];let d=document.getElementById('kksh');if(!d)return;d.hidden=false;
   d.innerHTML=`<div class="kksheet"><h3>${x.e} ${E(x.w)}</h3><div class="kkr" style="border:0;padding:0;background:none">${replyHTML(m,s,r)}</div><div class="kkok"><button type="button" class="go" id="kkfin">${x.low?'ありがとう':'うん！'}</button></div></div>`;
   bindHelp(d,m);d.querySelector('#kkfin').onclick=close}
 function replyHTML(m,s,r){const x=ST[s];return `<div class="kkh"><canvas data-hero="${r.h.key}" width="52" height="52"></canvas><p><b>${E(r.h.name)}より</b><br>${E(r.text)}</p></div>
@@ -224,7 +245,7 @@ function card(){if(tab!=='hero')return;const v=document.getElementById('view');i
   const strip=`<div class="kkstrip" aria-label="14日のこころの天気">${days.map(o=>`<span title="${o.k}">${o.a?bandOf(o.a.s).e:'・'}<i>${o.i===0?'今日':o.i%7===0?md(dk(now0()-o.i*D).replace(/-/g,'/')):''}</i></span>`).join('')}</div>`;
   const sw=bestFor(m,m.mood);
   let body='';
-  if(tl.length){const x=tl.slice().sort((a,b)=>b.t-a.t)[0],s=x.s;body=`<div class="kknow"><span class="kkbig">${bandOf(s).e}</span><div><div class="kkw">${ST[s].e} ${E(ST[s].w)}</div><div class="kkt">今日 ${hm(x.t)} ${x.c==='post'?`・${E(PN(x.p))}のあと`:''}${x.z?'（Zoom）':''}</div></div></div>${replyHTML(m,s,reply(m,s))}`}
+  if(tl.length){const x=tl.slice().sort((a,b)=>b.t-a.t)[0],s=x.s;body=`<div class="kknow"><span class="kkbig">${bandOf(s).e}</span><div><div class="kkw">${ST[s].e} ${E(ST[s].w)}</div><div class="kkt">今日 ${hm(x.t)} ${x.c==='post'?`・${E(PN(x.p))}のあと`:''}${x.z?'（Zoom）':''}</div></div></div>${replyHTML(m,s,reply(m,s,x))}`}
   else body=`<p style="margin:2px 0 0;font-size:13.5px">今日の気持ちを、天気でおしえてね。${E(heroOf(m).name)}が、今より一段だけ軽い気持ちになれるお手伝いをするよ。<br><small style="color:#888">1日1回 +5EXP（どの気持ちでも同じ）</small></p>`;
   w.innerHTML=`<h3>🌈 こころの天気<small>${l?'最近14日':''}</small></h3>${body}${mine(m).length?strip:''}
    ${sw?`<div class="kksw">✨ <b>${E(m.name)}さんの元気スイッチ</b>：${E(PN(sw.k))}のあと、気持ちが平均 ${sw.avg.toFixed(1)}段 軽くなっています（${sw.n}回）</div>`:mine(m).filter(x=>x.c==='post').length?'':`<div class="kksw" style="background:#f7f7f7">🔍 トレーニング・レッスンの前と後に気持ちをえらぶと、${E(m.name)}さんの「元気スイッチ」を見つけていくよ</div>`}
