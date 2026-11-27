@@ -210,6 +210,10 @@ function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElem
 if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){let t0=0;try{t0=total(m)}catch(e){}const r=_g.apply(this,arguments);
  try{if(!isG()||!m||m!==me())return r;const t1=total(m);if(!(t1>t0))return r;const L0=levelOf(t0).lv,L1=levelOf(t1).lv,tx=String(text||'');
   if(L1>L0){setTimeout(()=>waitOv(()=>cheer('lvup',{n:5,icon:'🆙🎉',title:`レベル${L1}になりました！`,xp:t1-t0,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':/こころの天気/.test(tx)?'こころの天気の記録':tx}})),700);return r}
+  // いつもより多くEXPをもらった時（最近20回の平均の1.5倍以上、かつ40EXP以上）：30分の制限なしで3人から
+  const XK='kq-xphist-'+uid();let XH=[];try{XH=JSON.parse(localStorage.getItem(XK)||'[]')}catch(e){}const dx=t1-t0,avg=XH.length?XH.reduce((a,b)=>a+b,0)/XH.length:0;
+  XH.push(dx);try{localStorage.setItem(XK,JSON.stringify(XH.slice(-20)))}catch(e){}
+  if(XH.length>=4&&dx>=40&&dx>=avg*1.5&&!/宿題|スタンプ/.test(tx)&&!(extra&&extra.by==='trainer')){setTimeout(()=>waitOv(()=>cheer('big',{n:3,icon:'💎🎉',title:`いつもより多い +${dx}EXP！`,xp:dx,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':tx}})),700);return r}
   if(/宿題|スタンプ|こころの天気/.test(tx)||(extra&&extra.by==='trainer'))return r;
   let last=0;try{last=+localStorage.getItem(CK)||0}catch(e){}if(Date.now()-last<30*60e3)return r;try{localStorage.setItem(CK,String(Date.now()))}catch(e){}
   setTimeout(()=>waitOv(()=>cheer('rec',{n:2,icon:'💪✨',title:'記録できました！',xp:t1-t0,tn:coachName(m),h:{text:tx}})),700)}catch(e){console.warn('cheer',e)}return r}}
@@ -219,7 +223,11 @@ function streakCheer(){if(!isG())return;const m=me();if(!m)return;const dk=d=>{c
  if([3,7,10,12,13,14,19,20,21,30,40,50,60].includes(n))setTimeout(()=>waitOv(()=>cheer('streak',{n:3,icon:'🔥🎉',title:`${n}日つづけて来てくれました！`,tn:coachName(m),h:{text:'毎日のキタエル・クエスト'}})),1500)}
 
 // ジムに来た瞬間（QR入室・トレーナーの入室ボタン）と、トレーニングが終わったころ（入室から1時間たってから開いた時）
-function gymCheer(){if(!isG())return;const m=me();if(!m)return;let dk='';try{dk=dayKey()}catch(e){return}if(!(m.visits||[]).map(String).includes(dk))return;
+function gymCheer(){if(!isG())return;const m=me();if(!m)return;let dk='';try{dk=dayKey()}catch(e){return}const VS=(m.visits||[]).map(String);
+ // トレーニングの翌日：「昨日はありがとうございました！」（その日はじめて開いた時に1回）
+ {const y=new Date(Date.now()-D),yk=`${y.getFullYear()}-${y.getMonth()+1}-${y.getDate()}`,TK='kq-thx-'+uid();let td='';try{td=localStorage.getItem(TK)||''}catch(e){}
+  if(VS.includes(yk)&&td!==dk){try{localStorage.setItem(TK,dk)}catch(e){}setTimeout(()=>waitOv(()=>cheer('thanks',{n:3,icon:'🙏✨',title:'昨日はありがとうございました！',tn:coachName(m),h:{text:'昨日のトレーニング'}})),1500)}}
+ if(!VS.includes(dk))return;
  const K='kq-gym-'+uid();let o={};try{o=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}if(o.d!==dk)o={d:dk};
  const put=()=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
  if(!o.a){o.a=Date.now();put();setTimeout(()=>waitOv(()=>cheer('arrive',{n:3,icon:'🚪✨',title:'ジムに来てくれました！',tn:coachName(m),h:{text:'ジムでのトレーニング'}})),1200);return}

@@ -61,6 +61,9 @@ const CALM={
  v:['やってくれたんだね。それだけで十分だよ。','今日の{n}のペース、それでいいんだよ。','「{t}」、できた自分をそっとほめてあげてね。','むりしなくて大丈夫。十勇士はいつもそばにいるよ。','話したくなったら、トレーナーや看護師さんがいるからね。','ゆっくり深呼吸して、あったかくして休んでね。','{n}がここにいてくれて、うれしいよ。','どんな気持ちの日も、{n}は{n}のままで大丈夫。'],
  s:['取り組んでくださって、ありがとうございます。','今日はご自分のペースを大切にしてくださいね。','「{t}」、できたことを大切にしてください。','むりはしないでくださいね。いつでもお話を聞きます。','話したくなったら、いつでもスタッフや看護師に声をかけてください。','ゆっくり休むことも、大事なトレーニングです。','{n}さんがここにいてくださることが、うれしいです。','どんな日も、スタッフは{n}さんの味方です。']};
 
+// トレーニングの翌日の「昨日はありがとう」の書き出し（MITSUさん 2026-11-27）
+const TY={v:['昨日はジムに来てくれて、ありがとう！','昨日のトレーニング、ほんとにおつかれさま！ ありがとう！','昨日の{n}、すっごくかっこよかったよ！ ありがとう！','昨日はがんばってくれて、ありがとう！ 筋肉痛は成長のしるしだよ！','昨日の汗、ちゃんと届いてるよ！ ありがとう！','昨日の努力に、十勇士みんなで感謝してるよ！'],
+ s:['昨日はご来館いただき、ありがとうございました！','昨日のトレーニング、本当にお疲れさまでした。ありがとうございました！','昨日のがんばりに、心から感謝しています！','昨日はありがとうございました！ 筋肉痛は、からだが育っているサインです。','昨日も一緒にトレーニングできて、うれしかったです。ありがとうございました！','昨日の努力、しっかり見ていました。ありがとうございました！']};
 const HK='kq-cheer-hist';
 const hist=()=>{try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return []}};
 const remember=k=>{try{const h=hist();h.push(k);localStorage.setItem(HK,JSON.stringify(h.slice(-300)))}catch(e){}};
@@ -78,7 +81,7 @@ function make(kind,who,i,v){const P=who==='v'?V:S,HP=who==='v'?HV:HS,H=new Set(h
  const core=kind==='lvup'||kind==='streak'||kind==='arrive'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':c0[i%c0.length];const h2=O[1][i%O[1].length];
  for(let tries=0;tries<12;tries++){
   const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];const PC=kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}|宿題/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
-  const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
+  const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):kind==='thanks'?TY[who]:P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
   const key=`${kind}${who}${a===P.open?'o':'s'}${ia}.${core}${ib}.${h1}${ic}.${h2}${id}`;
   if(H.has(key)&&tries<11)continue;remember(key);
   return fill(`${a[ia]} ${PC[ib]} ${C1[ic]} ${HP[h2][id]}`,v)}}
