@@ -2343,7 +2343,7 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
   else{box.innerHTML=`<div class="rqh">ようこそ333GYMへ！<br><b>${esc(u.email||'')}</b> で入会を申しこみます。<br>お名前と生年月日を入れて「入会を申しこむ」を押してください。</div>
     <label>お名前<input id="rqname" maxlength="20" autocomplete="name" value="${esc(u.displayName||'')}"></label>
     <label>生年月日<input id="rqbirth" type="date" min="1920-01-01" max="${new Date().toISOString().slice(0,10)}" value="1980-01-01"></label>
-    <label>担当トレーナー<small style="font-weight:400">（わからなければ、そのままでOK）</small><select id="rqcoach" style="font-size:16px;padding:10px;border-radius:10px;border:2px solid #d6e6b0"><option value="">わからない（あとで決める）</option>${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
+    <label>担当トレーナー<small style="font-weight:400">（わからなければ、そのままでOK）</small><select id="rqcoach" style="font-size:16px;padding:10px;background:#fff;color:inherit;border-radius:10px;border:2px solid #d6e6b0"><option value="">わからない（あとで決める）</option>${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
     <button type="button" class="gb" id="rqsend">入会を申しこむ</button>${out}`;
     $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}
       const birth=$g('rqbirth').value;if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}$g('rqsend').disabled=true;
