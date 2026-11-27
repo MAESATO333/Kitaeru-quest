@@ -2857,6 +2857,7 @@ function coursePanel(){if(!ADMIN||tab!=='guild'||document.getElementById('cpan')
 const _r4=render;render=function(){const r=_r4.apply(this,arguments);try{tevPanel();coursePanel();kenkoPanel();snapInbox();stagPanel();nyuPanel()}catch(e){console.warn(e)}return r};
 // ===== 333GYMニュース（トレーナーが配信 → ゲスト全員に表示） =====
 function NEWS(){S.news=S.news||[];return S.news}
+window.kqNEWS=NEWS;window.kqNewsLine=()=>{try{newsLine()}catch(e){}};
 // 写真館・掲示板に投稿されたら、ニュースにも自動でのせる（ゲストの名前は出さない）
 function autoNews(link,title,body,tn){NEWS().push({id:Date.now()+Math.random(),t:Date.now(),tn:tn||'キタエル・クエスト',title,body:body||'',auto:link});const a=NEWS().filter(n=>n.auto);if(a.length>40){const old=new Set(a.slice(0,a.length-40).map(n=>n.id));S.news=NEWS().filter(n=>!old.has(n.id))}save();setTimeout(()=>{try{newsLine()}catch(e){}},0)}
 function newsSorted(){const m=me();return NEWS().filter(n=>!n.auto||canSee(m,myKind((n.body||'')+' '+n.title))).slice().sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.t-a.t)}
@@ -2889,9 +2890,9 @@ function newsAdmin(){if(!ADMIN||tab!=='guild'||document.getElementById('nwadm'))
    <button type="button" class="btn-main" id="nwsend">📣 ゲスト全員に配信する</button>
    <div class="tevh"><div class="tevht">配信したニュース</div><ul id="nwlist" class="nwlist"></ul></div></div>`;
   v.insertBefore(d,h);draw();
-  d.querySelector('#nwsend').onclick=()=>{const ti=d.querySelector('#nwti').value.trim();if(!ti){toast('タイトルを入れてください');return}const n={id:Date.now(),t:Date.now(),tn:TN(),title:ti,body:d.querySelector('#nwbo').value.trim(),pin:d.querySelector('#nwpin').checked};NEWS().push(n);
+  d.querySelector('#nwsend').onclick=()=>{const ti=d.querySelector('#nwti').value.trim();if(!ti){toast('タイトルを入れてください');return}const n={id:Date.now(),t:Date.now(),tn:TN(),title:ti,body:d.querySelector('#nwbo').value.trim(),pin:d.querySelector('#nwpin').checked};NEWS().push(n);if(window.kqNewsPush)kqNewsPush(n);
     S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📣 333GYMニュース：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();['#nwti','#nwbo'].forEach(q=>d.querySelector(q).value='');d.querySelector('#nwpin').checked=false;draw();toast('ゲスト全員に配信しました')};
-  d.querySelector('#nwlist').onclick=e=>{const p=e.target.closest('[data-np]'),x=e.target.closest('[data-nd]');if(p){const n=NEWS().find(n=>n.id==p.dataset.np);n.pin=!n.pin;save();draw()}if(x){S.news=NEWS().filter(n=>n.id!=x.dataset.nd);save();draw();toast('ニュースを消しました')}}}
+  d.querySelector('#nwlist').onclick=e=>{const p=e.target.closest('[data-np]'),x=e.target.closest('[data-nd]');if(p){const n=NEWS().find(n=>n.id==p.dataset.np);n.pin=!n.pin;if(window.kqNewsPin)kqNewsPin(n);save();draw()}if(x){const dn=NEWS().find(n=>n.id==x.dataset.nd);if(dn&&window.kqNewsDel)kqNewsDel(dn);S.news=NEWS().filter(n=>n.id!=x.dataset.nd);save();draw();toast('ニュースを消しました')}}}
 // ===== キタエル写真館 =====
 // 試作版：写真はこの端末に保存（小さくしてから）。動画はこの画面を開いている間だけ。本番はFirebase Storageに保存します。
 const PKEY='kq-photos';let PH=[];try{PH=JSON.parse(localStorage.getItem(PKEY))||[]}catch(e){PH=[]}PH.forEach(x=>{if(x.st==='pending')x.st='ok'});
@@ -3996,5 +3997,6 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 </script>
 <script src="staffchar.js"></script>
 <script src="hw.js"></script>
+<script src="kqnews.js"></script>
 </body>
 </html>

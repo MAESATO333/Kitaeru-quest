@@ -84,7 +84,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
   ${T.err?`<div class="card kqhwerr">⚠ ${E(T.err)}</div>`:''}
   <div class="stack">${W.length?W.map(r=>repCard(r,1)).join(''):`<div class="card muted">${T.at?'新しい報告はありません。':'読みこみ中…'}</div>`}</div>
   ${O.length?`<details class="hwoth"><summary>👀 ほかのトレーナーの担当ゲスト（${O.length}件・見るだけ）</summary>${O.map(r=>repCard(r,0)).join('')}</details>`:''}
-  <h2>📝 ゲストに宿題を出す</h2>
+  <h2>📝 ゲストに宿題をおくる</h2>
   <p class="muted kqhwn">上から順に ①→②→③→④ を押すだけ。宿題はゲストのスマホの<b>冒険者画面のいちばん上</b>に届きます。</p>
   <div class="card stack kqhwf">
    <label class="kqst"><span class="kqno">①</span><b>ゲストをえらぶ</b><select id="kqhg">${T.gu?guOpts(keep.g):'<option value="">読みこみ中…</option>'}</select></label>
