@@ -100,3 +100,16 @@
  }
  if(typeof vMy==='function'){const _vM=vMy;vMy=function(){const r=_vM.apply(this,arguments);try{pbox()}catch(e){console.warn('kqpriv',e)}return r}}
 })();
+
+// ===== 👑 代表者だけの設定（MITSUさん 2026-11-27）=====
+// 「トレーナーを登録する」と「🤖 AIの使用回数・上限」は、トレーナー画面には出さない。代表者だけ、「👑 運営代表責任者 専用」（#ownp）のすぐ下の閉じた箱にまとめる。
+(function(){
+ let OPEN=false;
+ function own(){if(!(window.AUTH&&AUTH.owner)||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
+  const items=['acct','aicap'].map(id=>document.getElementById(id)).filter(Boolean);if(!items.length)return;
+  let b=document.getElementById('ownbox');
+  if(!b){b=document.createElement('details');b.id='ownbox';b.className='acctd ownbox';b.open=OPEN;b.innerHTML='<summary><b>👑 運営代表責任者 専用</b>：トレーナー登録・AIの使用回数 <small>（前里光秀だけが見られます・タップで開く）</small></summary>';b.ontoggle=()=>{OPEN=b.open};const op=document.getElementById('ownp');if(op&&op.parentNode===v)op.after(b);else items[0].before(b)}
+  {const op=document.getElementById('ownp');if(op&&op.parentNode===v&&op.nextElementSibling!==b)op.after(b)}
+  items.forEach(x=>{if(x.parentNode!==b)b.appendChild(x)})}
+ let MO=null;const _r=render;render=function(){const r=_r.apply(this,arguments);try{own();if(!MO&&window.AUTH&&AUTH.owner){const v=document.getElementById('view');if(v){MO=new MutationObserver(()=>{const A=document.getElementById('acct'),B=document.getElementById('aicap'),O=document.getElementById('ownp'),X=document.getElementById('ownbox');if(A&&A.parentNode!==X||B&&B.parentNode!==X||O&&X&&O.nextElementSibling!==X)own()});MO.observe(v,{childList:true})}}}catch(e){console.warn('ownbox',e)}return r};
+})();
