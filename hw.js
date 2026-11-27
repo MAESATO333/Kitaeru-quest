@@ -179,8 +179,12 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
  const n=kind==='stamp'?3:5,veg=shuffle(HS),vp=shuffle(kind==='stamp'?STAMPCHEER:CHEER),sp=shuffle(kind==='stamp'?SSTAMP:SCHEER);
  let st=shuffle(staffList());const tn=o.tn||'';const mine=st.find(c=>c.name===tn);if(mine)st=[mine,...st.filter(c=>c!==mine)];
  const fill=t=>t.split('{s}').join(o.s||'');const L=[];let vi=0,si=0;
- for(let i=0;i<n;i++){if(i%2===0||!st.length){const h=veg[vi%veg.length];L.push({v:h,text:fill(vp[vi%vp.length].split('{n}').join(nmOf(m,h.key)))});vi++}
-  else{const c=st[si%st.length],x=sp[si%sp.length];L.push({s:c,e:x[0],text:fill(x[1].split('{n}').join(gNm(m)+'さん'))});si++}}
+ // 文は hwmsg.js で毎回組み立てる（やった宿題・回数・今のEXP・次のレベルまでのEXPにふれる。数十万通り、同じ文は続けない）。無いときは下の短い文
+ const TX=window.kqCheerText,base={h:o.h,R:G.R,g:o.xp||0,s:o.s||''};
+ for(let i=0;i<n;i++){if(i%2===0||!st.length){const h=veg[vi%veg.length],nm=nmOf(m,h.key);let t='';try{if(TX)t=TX(kind,'v',i,Object.assign({n:nm},base))}catch(e){}
+   L.push({v:h,text:t||fill(vp[vi%vp.length].split('{n}').join(nm))});vi++}
+  else{const c=st[si%st.length],x=sp[si%sp.length];let t='';try{if(TX)t=TX(kind,'s',i,Object.assign({n:gNm(m)},base))}catch(e){}
+   L.push({s:c,e:x[0],text:t||fill(x[1].split('{n}').join(gNm(m)+'さん'))});si++}}
  // 📬 十勇士からのお便り にも残す（十勇士の分）
  if(m){m.mmsg=m.mmsg||[];L.filter(x=>x.v).forEach(x=>m.mmsg.unshift({t:Date.now(),hero:x.v.key,st:kind==='stamp'?(o.e||'🌸'):'📝',text:x.text}));if(m.mmsg.length>40)m.mmsg.length=40;try{save()}catch(e){}}
  let d=document.getElementById('kqcheer');if(!d){d=document.createElement('div');d.id='kqcheer';document.body.appendChild(d)}
@@ -204,7 +208,7 @@ async function gLoad(force){if(G.busy||(!force&&Date.now()-G.at<FRESH))return;G.
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
 function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;const A=awarded();const nw=G.R.filter(r=>r.st==='stamped'&&!A.includes(r.id));if(!nw.length)return;let xp=0;
  nw.forEach(r=>{A.push(r.id);const s=skOf(r),x=Math.min(100,+r.xp||s[2]);xp+=x;try{gain(m,'grit',x,`${r.stT||'トレーナー'}さんから宿題「${line1(r.text).slice(0,40)}」に${s[0]}「${s[1]}」スタンプ！`,{by:'trainer'})}catch(e){console.warn(e)}});
- setAw(A);try{save()}catch(e){}const s=skOf(nw[0]);cheer('stamp',{s:s[1]+(nw.length>1?`ほか${nw.length-1}こ`:''),e:s[0],xp,tn:nw[0].stT||''})}
+ setAw(A);try{save()}catch(e){}const s=skOf(nw[0]);cheer('stamp',{s:s[1]+(nw.length>1?`ほか${nw.length-1}こ`:''),e:s[0],xp,tn:nw[0].stT||'',h:(G.L||[]).find(x=>x.id===nw[0].hid)||{text:nw[0].text}})}
 function recType(t){const m=typeof me==='function'?me():null,ok=k=>typeof canSee!=='function'||canSee(m,k);t=String(t||'');
  const k=/食事|お食事|水分|ごはん/.test(t)?'meal':/YOGA|ヨガ|アーサナ/i.test(t)?'yoga':/カパラ|呼吸/.test(t)?'kapala':/マシン/.test(t)?'machine':'lift';return ok(k)?k:'lift'}
 async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;const m=typeof me==='function'?me():null,nm=String(AUTH.name||(m&&m.name)||'ゲスト').slice(0,20);
@@ -212,10 +216,13 @@ async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;const m
  try{const r=await fs().collection('hwRep').add(it);G.R.unshift(Object.assign({id:r.id},it))}catch(e){alert('送れませんでした：'+(e.code||e.message));gDraw();return}
  // すぐ担当トレーナーへ（管理画面の💌・LINEメニューの「💌 ゲストから新着」。通数は使わない）
  if(h.tn&&h.tn!==OWNER_NAME)fs().collection('gMsgs').add({uid:uid(),gname:nm,dir:'g2t',from:nm,fromUid:uid(),owner:false,tr:h.tn,kind:'hw',text:`✅ 宿題を1回やりました！ スタンプをお願いします🌸\n${line1(h.text).slice(0,80)}`,t:Date.now(),readG:0,readT:{}}).then(r=>{/* 担当トレーナーのLINEメニュー💌＋スマホ通知 */if(window.kqLineNotify)kqLineNotify(r.id)}).catch(e=>console.warn(e));
- gDraw();cheer('did',{tn:h.tn||''})}
+ gDraw();cheer('did',{tn:h.tn||'',h})}
 function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v)return;
  const L=G.L||[],R=G.R||[],op=L.filter(h=>h.st==='open'),past=L.filter(h=>h.st!=='open');let d=document.getElementById('kqhwg');
- if(!L.length){if(d)d.remove();return}
+ // 古い「トレーナーからの宿題」（この端末の中だけの見本データ）はゲストには出さない。宿題は上の1か所だけ（MITSUさん 2026-11-27）
+ const h2o=[...v.querySelectorAll('h2')].find(x=>x.textContent.trim()==='トレーナーからの宿題');
+ if(h2o){const nx=h2o.nextElementSibling;if(nx&&nx.classList.contains('stack'))nx.remove();h2o.remove()}
+ if(!G.L){if(d)d.remove();return}
  if(!d){d=document.createElement('section');d.id='kqhwg';d.className='kqhwg';v.insertBefore(d,v.firstChild)}
  const cnt=h=>{const rs=R.filter(r=>r.hid===h.id),st=rs.filter(r=>r.st==='stamped'),w=rs.length-st.length,td=rs.filter(r=>ymd(r.t)===ymd(Date.now())).length;
   return `<div class="kqgcnt">これまで <b>${rs.length}回</b>${td?`（今日 ${td}回）`:''}　${st.length?st.slice(0,12).map(r=>skOf(r)[0]).join(''):''}${w?` <small>スタンプ待ち ${w}</small>`:''}</div>`};
@@ -226,11 +233,11 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
   ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回</small></span></div>`).join('')}</details>`:''}`;
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
- const h2=[...v.querySelectorAll('h2')].find(x=>x.textContent.trim()==='トレーナーからの宿題');const nx=h2&&h2.nextElementSibling;
- if(nx&&nx.textContent.trim()==='今は宿題はありません。')nx.innerHTML='<div class="card muted">届いた宿題は、この画面のいちばん上にあります。</div>';
  const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=op.length?`宿題 <i class="nbadge in">${op.length}</i>`:'宿題'}
-// 宿題ボタン：ゲストはいちばん上の宿題へ（押した時だけ）
-const hwb=document.getElementById('hwBtn');if(hwb)hwb.addEventListener('click',()=>{if(isG()&&G.L&&G.L.length)setTimeout(()=>window.scrollTo(0,0),120)},true);
+window.kqHwG={on:()=>isG()&&!!G.L,list:()=>(G.L||[]).filter(h=>h.st==='open').map(h=>({id:h.id,tn:h.tn,text:line1(h.text),n:(G.R||[]).filter(r=>r.hid===h.id).length})),did:id=>did(id)};
+// 宿題ボタン：ゲストは上の「📝 トレーナーからの宿題」へ（押した時だけ。古い見本の欄には行かない）
+const hwb=document.getElementById('hwBtn');if(hwb)hwb.addEventListener('click',e=>{if(!isG())return;e.stopImmediatePropagation();e.preventDefault();
+ if(tab!=='hero'){tab='hero';render()}setTimeout(()=>{const d=document.getElementById('kqhwg');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo(0,0)},80)},true);
 
 const css=document.createElement('style');css.textContent=`
 .kqhw .kqhwn{font-size:13px;margin:-4px 2px 8px}.kqhwerr{background:#fff4f0;color:#b3402a;font-weight:700}
