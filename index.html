@@ -2433,7 +2433,7 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
   <input id="ae" type="email" placeholder="メールアドレス"><input id="ap" type="text" placeholder="パスワード（Googleで入る人は空のまま）" maxlength="40">
   ${AUTH.owner?'':'<div class="muted" style="font-size:12px;color:#7a2350">🔒 トレーナー（管理ページに入れる人）の登録は、サイト管理人（MITSUさん）だけができます。</div>'}<button type="button" class="btn-main" id="amk">${AUTH.owner?'トレーナーとして登録':'会員として登録'}</button><div class="gm" id="amsg" style="font-size:13px"></div>
   <details id="alist"><summary style="cursor:pointer;font-size:13px;color:#2f6d2a;font-weight:700">登録されているアカウントを見る</summary><ul></ul></details></details>`;
-  v.appendChild(d);
+  v.appendChild(d);/* 2026-11-27 MITSUさん：「トレーナーを登録する」はトレーナー画面では見せない。代表者だけ「👑 運営代表責任者 専用」の下に出す（kiroku.js） */if(!AUTH.owner)d.hidden=true;
   const rqs=document.createElement('section');rqs.id='rqlist';rqs.className='acct rqlist';rqs.innerHTML='<h3>📨 入会の申しこみ（承認まち）</h3><ul><li class="muted">読みこみ中…</li></ul>';v.insertBefore(rqs,v.firstChild);loadReq();memPanel(v);
   const rqBirth=x=>{const b=x.birth||((/^生年月日：(\d{4}-\d\d-\d\d)$/.exec(x.msg||'')||[])[1])||'';return /^\d{4}-\d\d-\d\d$/.test(b)?b:''};
   async function loadReq(){const ul=rqs.querySelector('ul'),db=firebase.firestore();try{const q=await db.collection('requests').get();const a=[];q.forEach(x=>a.push({id:x.id,...x.data()}));a.sort((x,y)=>(x.t||0)-(y.t||0));

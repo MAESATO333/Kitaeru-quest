@@ -39,7 +39,7 @@ setTimeout(()=>{if(ok())load().then(()=>{try{if(C.full&&typeof render==='functio
 
 // ---------- 管理タブ ----------
 function bar(n,l){const p=l?Math.min(100,Math.round(n/l*100)):100;return `<div class="aicb"><i style="width:${p}%" class="${p>=100?'full':p>=80?'warn':''}"></i></div>`}
-async function panel(){if(!isTr()||tab!=='guild')return;const v=document.getElementById('view');if(!v||document.getElementById('aicap'))return;
+async function panel(){/* 2026-11-27 MITSUさん：トレーナー画面からは消す。代表者だけ「👑 代表者だけの設定」の中に出す */if(!isTr()||tab!=='guild'||!(window.AUTH&&AUTH.owner))return;const v=document.getElementById('view');if(!v||document.getElementById('aicap'))return;
   const s=document.createElement('section');s.id='aicap';s.className='aicap';s.innerHTML='<h3>🤖 AIの使用回数（今月）</h3><p class="muted">読みこみ中…</p>';
   const vo=document.getElementById('vxadm');if(vo&&vo.parentNode===v)v.insertBefore(s,vo);else v.appendChild(s);
   await load(true);
