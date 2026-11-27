@@ -203,10 +203,10 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
  d.querySelector('[data-kqok]').onclick=()=>{d.hidden=true};d.onclick=e=>{if(e.target===d)d.hidden=true}}
 
 // ================= お祝いをたくさん（MITSUさん 2026-11-27：LINEではなくキタエル・クエストの中で・費用0）=================
-// ・トレーニングなどを記録した時（2人から。30分に1回まで）・レベルが上がった時（5人から）・アプリを3/7/14/21/30/50/100日つづけて開いた時（3人から）
+// ・トレーニングなどを記録した時（2人から。30分に1回まで）・レベルが上がった時（5人から）・アプリを3/7/10/12/13/14/19/20/21/30/40/50/60日つづけて開いた時（3人から）・ジムに来た瞬間（入室、3人から）・トレーニングが終わったころ（入室から1時間後以降にアプリを開いた時、3人から）
 // ・宿題をやった時（5人）・スタンプをもらった時（3人）は上の仕組みのまま。LINEには送らない（通数0）。
 const CK='kq-cheer-rec',coachName=m=>{try{return (window.coachOf&&coachOf(m))||''}catch(e){return ''}};
-function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden))){setTimeout(()=>waitOv(f,k+1),500);return}f()}
+function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer'),q=document.querySelector('.kqov');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden)||q)){setTimeout(()=>waitOv(f,k+1),500);return}f()}
 if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){let t0=0;try{t0=total(m)}catch(e){}const r=_g.apply(this,arguments);
  try{if(!isG()||!m||m!==me())return r;const t1=total(m);if(!(t1>t0))return r;const L0=levelOf(t0).lv,L1=levelOf(t1).lv,tx=String(text||'');
   if(L1>L0){setTimeout(()=>waitOv(()=>cheer('lvup',{n:5,icon:'🆙🎉',title:`レベル${L1}になりました！`,xp:t1-t0,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':/こころの天気/.test(tx)?'こころの天気の記録':tx}})),700);return r}
@@ -216,7 +216,14 @@ if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){l
 function streakCheer(){if(!isG())return;const m=me();if(!m)return;const dk=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()},K='kq-opendays-'+uid();
  let A=[];try{A=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}const td=dk(Date.now());if(A.includes(td))return;A.push(td);A=A.slice(-120);try{localStorage.setItem(K,JSON.stringify(A))}catch(e){}
  let n=0;for(let i=0;i<120;i++){if(A.includes(dk(Date.now()-i*D)))n++;else break}
- if([3,7,14,21,30,50,100].includes(n))setTimeout(()=>waitOv(()=>cheer('streak',{n:3,icon:'🔥🎉',title:`${n}日つづけて来てくれました！`,tn:coachName(m),h:{text:'毎日のキタエル・クエスト'}})),1500)}
+ if([3,7,10,12,13,14,19,20,21,30,40,50,60].includes(n))setTimeout(()=>waitOv(()=>cheer('streak',{n:3,icon:'🔥🎉',title:`${n}日つづけて来てくれました！`,tn:coachName(m),h:{text:'毎日のキタエル・クエスト'}})),1500)}
+
+// ジムに来た瞬間（QR入室・トレーナーの入室ボタン）と、トレーニングが終わったころ（入室から1時間たってから開いた時）
+function gymCheer(){if(!isG())return;const m=me();if(!m)return;let dk='';try{dk=dayKey()}catch(e){return}if(!(m.visits||[]).map(String).includes(dk))return;
+ const K='kq-gym-'+uid();let o={};try{o=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}if(o.d!==dk)o={d:dk};
+ const put=()=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
+ if(!o.a){o.a=Date.now();put();setTimeout(()=>waitOv(()=>cheer('arrive',{n:3,icon:'🚪✨',title:'ジムに来てくれました！',tn:coachName(m),h:{text:'ジムでのトレーニング'}})),1200);return}
+ if(!o.f&&Date.now()-o.a>=60*60e3&&Date.now()-o.a<10*36e5){o.f=Date.now();put();setTimeout(()=>waitOv(()=>cheer('after',{n:3,icon:'🍵🎉',title:'トレーニングおつかれさまでした！',tn:coachName(m),h:{text:'今日のトレーニング'}})),1200)}}
 
 // ================= ゲスト =================
 const G={L:null,R:[],at:0,busy:0,err:''};
@@ -298,6 +305,6 @@ document.head.appendChild(css);
 
 const _r=render;render=function(){const r=_r.apply(this,arguments);
  try{if(isTr()&&tab==='guild'){tDraw();tLoad()}else if(isTr())tBadge();
-  if(isG()){if(tab==='hero')gDraw();gLoad();streakCheer()}}catch(e){console.warn('hw',e)}return r};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{if(isTr()&&tab==='guild')tLoad();if(isG())gLoad()}catch(e){}});
+  if(isG()){if(tab==='hero')gDraw();gLoad();streakCheer();gymCheer()}}catch(e){console.warn('hw',e)}return r};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{gymCheer()}catch(e){}try{if(isTr()&&tab==='guild')tLoad();if(isG())gLoad()}catch(e){}});
 })();
