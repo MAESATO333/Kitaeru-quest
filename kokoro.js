@@ -96,7 +96,7 @@ function record(m,s,ctx,prog,zoom,note,ai){const x={t:Date.now(),s,c:ctx||'day'}
 
 // ---------- AI：ことばから段階を提案 ----------
 // CLAUDE.md ルール13-8：AIは費用が出るので MITSUさんの承認があるまで使わない（KK_AI=false：ことばの一致でさがす）
-const KK_AI=false;
+const KK_AI=false; // MITSUさん 2026-11-27：AIは仕組みを作るときだけ。動くときは辞書KWで（費用0）
 const AIV='12.19.0',AIM=['gemini-2.5-flash','gemini-flash-latest','gemini-2.0-flash'];let AIX=null;
 async function aiModel(){if(AIX)return AIX;const [A,B]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${AIV}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${AIV}/firebase-ai.js`)]);
   let cfg=null;try{cfg=firebase.app().options}catch(e){}if(!cfg)cfg=await fetch('/__/firebase/init.json').then(r=>r.json());
@@ -115,8 +115,35 @@ ${list}
     const r=await mdl.generateContent(P);X.i=i;try{localStorage.setItem(key,String(n+1))}catch(e){}
     const o=JSON.parse(r.response.text().replace(/^```(json)?|```$/g,'').trim());const s=Math.round(+o.s);if(s>=1&&s<=22)return {s,r:String(o.r||'').slice(0,40)};throw new Error('bad')}catch(e){last=e;if(!/not.?found|404|unsupported|is not supported/i.test(String(e&&e.message)))break}}
   throw last||new Error('ai')}
-// ことばだけでの簡単な見当（AIが使えないとき）
-function kwGuess(text){const t=String(text||'');let best=0,bs=0;ST.forEach((x,i)=>{if(!x)return;let sc=0;(x.w+'・'+x.y).split(/[・（）()]/).forEach(w=>{w=w.trim();if(w.length>=2&&t.includes(w))sc+=w.length});if(sc>bs){bs=sc;best=i}});return best||0}
+// ことばの辞書（MITSUさん 2026-11-27「AIは仕組みを作るときだけ。動くときは決めたルールで」→ 作るときに用意した言葉で、アプリの中だけでさがす・費用0）
+const KW=[null,
+ 'うれしい,嬉しい,しあわせ,幸せ,ありがとう,感謝,感動,最高,大好き,愛してる,満たされ,幸福,ハッピー,至福,感無量,ほっこり,心があたたか,誇らしい,生きててよかった',
+ 'やる気,燃え,熱い,気合,勇気,挑戦したい,頑張れる,がんばれる,集中,没頭,夢中,闘志,本気,やってやる,絶対やる,テンション高,みなぎ',
+ 'ワクワク,わくわく,楽しい,たのしい,ウキウキ,うきうき,元気いっぱい,できる気,調子いい,絶好調,ノリノリ,はりきって,いい感じ,気分いい,気分がいい,ルンルン',
+ '信頼,安心して任せ,任せられ,ゆったり,ゆだね,委ね,見守,信じてる,頼れる,心強い,落ち着いて',
+ 'きっと大丈夫,なんとかなる,前向き,ポジティブ,うまくいく,大丈夫そう,晴れやか,明るい気持ち,希望,楽観',
+ '楽しみ,待ち遠しい,心待ち,期待,ほっと,安心,ホッと,週末が,明日が',
+ 'まあまあ,ふつう,普通,ほどほど,おだやか,穏やか,落ち着,満足,のんびり,平和,リラックス,悪くない,居心地',
+ '退屈,ひま,暇,つまらない,飽きた,あきた,だるい,ダルい,ぼんやり,ぼーっと,なんとなく,やる気が出ない日,面倒,めんどう,めんどくさい,マンネリ,眠い,ねむい',
+ 'イライラ,いらいら,あせ,焦,もどかしい,落ち着かない,ムカッ,せかせか,急いで,時間がない,余裕がない,空回り,歯がゆい,ピリピリ,カリカリ',
+ 'がっかり,ガッカリ,しょんぼり,落胆,残念,期待外れ,失望,へこ,凹,気落ち,せつない,切ない,ショック,うまくいかな,ダメだった,失敗',
+ '物足りない,満たされない,むなしい,虚しい,心残り,欠けて,足りない,フラストレーション,モヤッ,不完全燃焼,なんか違う',
+ '疑,信じられない,信じきれ,モヤモヤ,もやもや,引っかか,誤解,わかってもらえ,本当かな,怪しい,納得いかない,腑に落ちない',
+ '心配,不安,緊張,こわばっ,ドキドキ,どきどき,ビクビク,ソワソワ,そわそわ,胸騒ぎ,気になって眠れ,大丈夫かな,怖いかも,ハラハラ,検査',
+ '腹が立,腹立,ムカつく,むかつく,ムカムカ,怒,許せない,ずるい,不公平,あの人のせい,文句,責めたい,納得できない,ふざけ',
+ '後悔,反省,自分が悪い,自分のせい,やっちゃった,しくじ,恥ずかし,はずかし,罪悪感,申し訳ない,ごめんなさい,食べ過ぎ,さぼっ,サボっ,また失敗',
+ '悲しい,かなしい,さみしい,寂しい,さびしい,孤独,ひとりぼっち,泣きたい,涙,しんどい,つらい,辛い,落ち込,憂鬱,ゆううつ,心が沈,ブルー',
+ '仕返し,やり返,復讐,見返して,根に持,恨,うらみ,くやしい,悔しい',
+ '激怒,キレ,ブチ切れ,爆発,かっと,カッと,怒鳴,ぶっ飛ばし,イライラが止まらない,我慢の限界',
+ 'ねたみ,妬,嫉妬,うらやまし,羨まし,比べて,くらべて,劣等感,自己嫌悪,自分が嫌,自分がいや,みじめ,惨め,負けた',
+ '価値がない,いなくていい,自分なんて,役に立たない,許せない自分,自信がない,自信ない,無力,存在',
+ 'どうせ無理,どうせ,あきらめ,諦め,絶望,生きる意味,何もしたくない,やる気が出ない,無気力,もう無理,疲れ果て,消えたい',
+ 'こわい,怖い,恐怖,逃げたい,閉じこもり,何も感じない,わからない不安,混乱,パニック,ひとりにして,孤立,誰とも会いたくない'].map(x=>x?x.split(','):null);
+window.KQ_KOKORO_kw=t=>{const s=kwGuess(t);return s?s+':'+ST[s].w:'none'};
+// ことばだけでの見当
+function kwGuess(text){const t=String(text||'').replace(/\s/g,'');let best=0,bs=0;
+  ST.forEach((x,i)=>{if(!x)return;let sc=0;const words=(x.w+'・'+x.y).split(/[・（）()]/).map(w=>w.trim()).filter(w=>w.length>=2).concat(KW[i]||[]);
+    words.forEach(w=>{if(t.includes(w))sc+=w.length+(i>=20?2:0)});if(sc>bs||(sc===bs&&sc>0&&i>best)){bs=sc;best=i}});return best||0}
 
 // ---------- 返事（相棒）----------
 // CLAUDE.md ルール13：毎回ちがう文（パーツの組み合わせ・1段階ごとに1000通り以上）、EXPにふれて次へのワクワク、心理に配慮。AIは使わない。
