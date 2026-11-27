@@ -106,12 +106,23 @@
 // ===== 👑 代表者だけの設定（MITSUさん 2026-11-27）=====
 // 「トレーナーを登録する」と「🤖 AIの使用回数・上限」は、トレーナー画面には出さない。代表者だけ、「👑 運営代表責任者 専用」（#ownp）のすぐ下の閉じた箱にまとめる。
 (function(){
- let OPEN=false;
+ let OPEN=false,WANT=0;
+ /* 「トレーナーを登録する」を開いて、名前の欄へ（画面が描き直されても4秒間は開いたままにする） */
+ function openReg(go){const X=document.getElementById('ownbox');if(!X)return;if(!X.open)X.open=true;const A=document.querySelector('#acct > details.acctd');if(A&&!A.open)A.open=true;
+  if(go){(A||X).scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>{openReg(0);const n=document.getElementById('an');if(n)try{n.focus({preventScroll:true})}catch(e){}},500)}}
+ try{const st=document.createElement('style');st.textContent='.owntr{display:block;width:100%;margin:0 0 12px;font-size:19px;padding:14px 10px;background:#7a2350!important;color:#fff!important;border:0;border-radius:14px;box-shadow:0 3px 0 #4d1532;font-weight:800}.owntr small{display:block;font-size:12px;font-weight:600;opacity:.9}.ownbox>summary b{color:#7a2350}';document.head.appendChild(st)}catch(e){}
  function own(){if(!(window.AUTH&&AUTH.owner)||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
   const items=['acct','aicap'].map(id=>document.getElementById(id)).filter(Boolean);if(!items.length)return;
   let b=document.getElementById('ownbox');
-  if(!b){b=document.createElement('details');b.id='ownbox';b.className='acctd ownbox';b.open=OPEN;b.innerHTML='<summary><b>👑 運営代表責任者 専用</b>：トレーナー登録・AIの使用回数 <small>（前里光秀だけが見られます・タップで開く）</small></summary>';b.ontoggle=()=>{OPEN=b.open};const op=document.getElementById('ownp');if(op&&op.parentNode===v)op.after(b);else items[0].before(b)}
+  if(!b){b=document.createElement('details');b.id='ownbox';b.className='acctd ownbox';b.open=OPEN;b.innerHTML='<summary><b>👔 トレーナー登録・🤖 AIの使用回数</b> <small>（代表者だけ・タップで開く）</small></summary>';b.ontoggle=()=>{OPEN=b.open};const op=document.getElementById('ownp');if(op&&op.parentNode===v)op.after(b);else items[0].before(b)}
   {const op=document.getElementById('ownp');if(op&&op.parentNode===v&&op.nextElementSibling!==b)op.after(b)}
-  items.forEach(x=>{if(x.parentNode!==b)b.appendChild(x)})}
- let MO=null;const _r=render;render=function(){const r=_r.apply(this,arguments);try{own();if(!MO&&window.AUTH&&AUTH.owner){const v=document.getElementById('view');if(v){MO=new MutationObserver(()=>{const A=document.getElementById('acct'),B=document.getElementById('aicap'),O=document.getElementById('ownp'),X=document.getElementById('ownbox');if(A&&A.parentNode!==X||B&&B.parentNode!==X||O&&X&&O.nextElementSibling!==X)own()});MO.observe(v,{childList:true})}}}catch(e){console.warn('ownbox',e)}return r};
+  items.forEach(x=>{if(x.parentNode!==b)b.appendChild(x)})
+  if(WANT&&Date.now()-WANT<4000)openReg(0);
+  /* 2026-11-27 MITSUさん「探しにくい！」：［管理］のいちばん上（通知カードのすぐ下）に、代表者だけの大きなボタン */
+  let t=document.getElementById('ownTrBtn');
+  if(!t){t=document.createElement('button');t.type='button';t.id='ownTrBtn';t.className='btn-main owntr';t.innerHTML='👔 トレーナーを登録する<small>（代表者だけ）</small>';
+   t.onclick=()=>{WANT=Date.now();OPEN=true;openReg(1)}}
+  const pt=document.getElementById('kqpushtop');
+  if(pt&&pt.parentNode===v){if(pt.nextElementSibling!==t)pt.after(t)}else if(v.firstChild!==t)v.insertBefore(t,v.firstChild)}
+ let MO=null;const _r=render;render=function(){const r=_r.apply(this,arguments);try{own();if(!MO&&window.AUTH&&AUTH.owner){const v=document.getElementById('view');if(v){MO=new MutationObserver(()=>{const A=document.getElementById('acct'),B=document.getElementById('aicap'),O=document.getElementById('ownp'),X=document.getElementById('ownbox');if(A&&A.parentNode!==X||B&&B.parentNode!==X||O&&X&&O.nextElementSibling!==X||!document.getElementById('ownTrBtn'))own()});MO.observe(v,{childList:true})}}}catch(e){console.warn('ownbox',e)}return r};
 })();
