@@ -197,7 +197,7 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
  let d=document.getElementById('kqcheer');if(!d){d=document.createElement('div');d.id='kqcheer';document.body.appendChild(d)}
  const img=c=>{try{return `<img src="${kqStaff.url(c.name)}" alt="">`}catch(e){return ''}};
  d.innerHTML=`<div class="kqchb" role="dialog" aria-label="お祝い"><div class="kqchs">${kind==='stamp'?(o.e||'🌸')+'🎉':'🎉✨'}</div><div class="kqcht">${kind==='stamp'?`「${E(o.s)}」をもらいました！`:'宿題 1回クリア！'}</div>
-  ${o.xp?`<div class="kqchx">+${o.xp} EXP</div>`:''}<div class="kqchl">${L.map(x=>x.v?`<div class="kqchh"><canvas data-kqh="${x.v.key}"></canvas><div><b>🌱 ${E(x.v.name)}より</b>${E(x.text)}</div></div>`:`<div class="kqchh st">${img(x.s)}<div><b>🛡 ${E(x.s.title||'')}（${E(x.s.name)}）より</b><span class="kqchst">${x.e}</span>${E(x.text)}</div></div>`).join('')}</div>
+  ${o.xp&&!(window.kqStorm&&kqStorm())?`<div class="kqchx">+${o.xp} EXP</div>`:''}<div class="kqchl">${L.map(x=>x.v?`<div class="kqchh"><canvas data-kqh="${x.v.key}"></canvas><div><b>🌱 ${E(x.v.name)}より</b>${E(x.text)}</div></div>`:`<div class="kqchh st">${img(x.s)}<div><b>🛡 ${E(x.s.title||'')}（${E(x.s.name)}）より</b><span class="kqchst">${x.e}</span>${E(x.text)}</div></div>`).join('')}</div>
   ${kind==='stamp'?'':'<p class="kqchn">担当トレーナーにお知らせしました。スタンプを待とう！</p>'}<button type="button" class="btn-main" data-kqok>ありがとう！</button></div>`;
  d.hidden=false;d.querySelectorAll('canvas[data-kqh]').forEach(c=>{try{drawHero(c,HS.find(h=>h.key===c.dataset.kqh))}catch(e){}});
  d.querySelector('[data-kqok]').onclick=()=>{d.hidden=true};d.onclick=e=>{if(e.target===d)d.hidden=true}}
