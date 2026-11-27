@@ -401,7 +401,12 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
 // 漢字は旧字・異体字（藤﨑の「﨑」など、互換漢字 F900-FAFF・拡張A 3400-4DBF）も名前に入れる（2026-11-27 「藤﨑智美さん」が「智美」だけになっていた）
 const G_NAME_RE=/([\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
 const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
-function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
+// 社員・トレーナー・看護師の名前はカタカナにしない（2026-11-27 MITSUさん「社員、トレーナー、看護師は普通の名前。ゲストのみカタカナ」）
+//   トレーナー名簿（TRAINERS）の姓名・下の名前（名簿の名前の終わりと同じ）・よく使う呼び名は、名前あわせに出さない。名前あわせで「社員」にした名前は map に '=' で残す
+const G_STAFF_NICK=['ゆきい','ゆきぃ','ゆっきー','ミツ','みつ','ミツさん'];
+function gIsStaff(n){const x=nz(n);if(!x)return false;if(G_STAFF_NICK.includes(x))return true;
+  return [...STAFF(),typeof SITE_ADMIN!=='undefined'?SITE_ADMIN:''].map(nz).filter(Boolean).some(t=>t===x||(x.length>=2&&t.endsWith(x)))}
+function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]&&map[n]!=='='&&!gIsStaff(n)?map[n]+'さん':all)}
 // ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ姓名のカタカナ）
 //   漢字の読みは自動では決められないので、代表者が1回だけ入れる（ひらがなで打ってもカタカナに直す）。対応は shifts/_gname {map} に残し、次からは自動。
 //   空のままの名前は置きかえない。「3B」などの場所や「体験」は名前の外なのでそのまま残る。
@@ -413,27 +418,27 @@ async function gMapLoad(){let map={};try{const d=await GNREF().get();map=(d.exis
   return map}
 async function gNameDialog(names,map,title,okLabel){
   let gs=[];try{const r=await db().collection('guests').get();r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
-  return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、姓名のカタカナにしてください。ゲストでない・わからない時は空のままで大丈夫です（そのまま残ります）。</div>
+  return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、姓名のカタカナにしてください。<b>カタカナにするのはゲストだけ</b>です。社員・トレーナー・看護師は［社員］にチェックすると、普通の名前のまま残り、次からは出てきません（トレーナー名簿の名前は最初から出しません）。わからない時は空のままで大丈夫です。</div>
     <datalist id="gnl">${gs.map(g=>`<option value="${E(g)}">`).join('')}</datalist>
-    <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<input data-gn="${i}" list="gnl" maxlength="30" value="${E(map[n]||'')}" placeholder="下の名前のカタカナ"></label>`).join('')}
+    <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<span style="display:flex;gap:6px;align-items:center"><input data-gn="${i}" list="gnl" maxlength="30" value="${E(map[n]&&map[n]!=='='?map[n]:'')}" placeholder="下の名前のカタカナ" style="flex:1"><span style="white-space:nowrap;font-size:12.5px"><input type="checkbox" data-gst="${i}" ${map[n]==='='?'checked':''}> 社員</span></span></label>`).join('')}
     <details><summary style="font-size:12.5px;cursor:pointer">まとめて貼る（1行に「漢字の名前=カタカナ」）</summary><textarea id="gnpaste" rows="5" placeholder="春木麻美子=マミコ"></textarea><button type="button" class="ksbtn w sm" id="gnapply">↑ 欄に入れる</button></details>
     <button type="button" class="ksbtn" id="gnok">${okLabel}</button></div>`);
     o.querySelector('.x').onclick=()=>{o.remove();res(null)};
     o.querySelector('#gnapply').onclick=()=>{o.querySelector('#gnpaste').value.split(/\n/).forEach(l=>{const m=l.split(/[=＝,，\t]/);if(m.length<2)return;const k=m[0].replace(/(さん|様|さま)$/,'').trim(),ix=names.indexOf(k);if(ix>=0)o.querySelector(`[data-gn="${ix}"]`).value=kata(m[1])})};
-    o.querySelector('#gnok').onclick=async()=>{const m2=Object.assign({},map);o.querySelectorAll('[data-gn]').forEach(el=>{m2[names[+el.dataset.gn]]=kata(el.value)});
-      const by={};names.forEach(n=>{const v=m2[n];if(v)(by[v]=by[v]||[]).push(n)});const dup=Object.entries(by).filter(([,v])=>v.length>1);
+    o.querySelector('#gnok').onclick=async()=>{const m2=Object.assign({},map);o.querySelectorAll('[data-gn]').forEach(el=>{const i=+el.dataset.gn,st=o.querySelector(`[data-gst="${i}"]`);m2[names[i]]=st&&st.checked?'=':kata(el.value)});
+      const by={};names.forEach(n=>{const v=m2[n];if(v&&v!=='=')(by[v]=by[v]||[]).push(n)});const dup=Object.entries(by).filter(([,v])=>v.length>1);
       if(dup.length&&!confirm('同じカタカナの名前になる人がいます：\n'+dup.map(([k,v])=>k+'（'+v.join('・')+'）').join('\n')+'\n同じ人なら［OK］。別の人なら［キャンセル］して、姓名のカタカナにしてください。'))return;
       const b=o.querySelector('#gnok');b.disabled=true;
       try{await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
       o.remove();res(m2)}})}
 async function gNameMap(todo){const map=await gMapLoad();// まだカタカナが入っていない名前（前に「そのまま」にした名前も）を出す。2026-11-27 MITSUさん「全員ゲストなので全部カタカナに」
-  const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!map[n]).sort((a,b)=>a.localeCompare(b,'ja'));if(!names.length)return map;
+  const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!map[n]&&!gIsStaff(n)).sort((a,b)=>a.localeCompare(b,'ja'));if(!names.length)return map;
   return await gNameDialog(names,map,'👥 ゲストの名前あわせ（1回だけ）','保存して取り込みへ進む')}
 // 🔤 取り込みずみの予定のゲスト名を、あとから直す（代表者だけ。2026-11-27 MITSUさん「ゲストが正式なフルネーム。カタカナ表記に、名前のみを」）
 //   取り込んだ予定（gid あり）の、もとの文（otext。無ければ今の文）から名前を集め、名前あわせのあと文を書きかえる。何回でもやり直せる。
 async function gFix(btn){if(!isOwn())return;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
   try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid)L.push({id:d.id,x})});
-    const map0=await gMapLoad(),names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].filter(n=>!map0[n]).sort((a,b)=>a.localeCompare(b,'ja'));
+    const map0=await gMapLoad(),names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].filter(n=>!map0[n]&&!gIsStaff(n)).sort((a,b)=>a.localeCompare(b,'ja'));
     if(!L.length){alert('取り込める予定はありませんでした。');return}
     if(!names.length){alert(`✅ 取り込みずみの予定 ${L.length}件は、名前もそろっています。`);return}
     const map=await gNameDialog(names,map0,'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
