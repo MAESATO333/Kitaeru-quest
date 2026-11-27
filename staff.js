@@ -397,7 +397,8 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     for(let i=0;i<todo.length;i+=100){const bt=db().batch();todo.slice(i,i+100).forEach(x=>bt.set(db().collection('shifts').doc(),x));await bt.commit();n=Math.min(i+100,todo.length);btn.textContent=`⏳ 取り込んでいます… ${n}/${todo.length}`}
     await load(1);say(`📥 ${n}件の予定を取り込みました`);draw();alert(`📥 ${n}件の予定を取り込みました`)}
   catch(e){const pd=(e.code||'').includes('permission');alert('取り込めませんでした：'+(e.code||e.message||e)+(pd?'\n\nFirestoreのルールがまだ古いままのようです。新しいルール（firestore_rules_test_touroku.txt）を貼りかえて［公開］してから、もう一度押してください。':''))}finally{btn.disabled=false;btn.textContent=lab}}
-const G_NAME_RE=/([一-龥々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
+// 漢字は旧字・異体字（藤﨑の「﨑」など、互換漢字 F900-FAFF・拡張A 3400-4DBF）も名前に入れる（2026-11-27 「藤﨑智美さん」が「智美」だけになっていた）
+const G_NAME_RE=/([\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
 const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
 function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]?map[n]+'さん':all)}
 // ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ姓名のカタカナ）
@@ -424,13 +425,15 @@ async function gNameDialog(names,map,title,okLabel){
       const b=o.querySelector('#gnok');b.disabled=true;
       try{await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
       o.remove();res(m2)}})}
-async function gNameMap(todo){const map=await gMapLoad();const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!(n in map));if(!names.length)return map;
+async function gNameMap(todo){const map=await gMapLoad();// まだカタカナが入っていない名前（前に「そのまま」にした名前も）を出す。2026-11-27 MITSUさん「全員ゲストなので全部カタカナに」
+  const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!map[n]).sort((a,b)=>a.localeCompare(b,'ja'));if(!names.length)return map;
   return await gNameDialog(names,map,'👥 ゲストの名前あわせ（1回だけ）','保存して取り込みへ進む')}
 // 🔤 取り込みずみの予定のゲスト名を、あとから直す（代表者だけ。2026-11-27 MITSUさん「ゲストが正式なフルネーム。カタカナ表記に、名前のみを」）
 //   取り込んだ予定（gid あり）の、もとの文（otext。無ければ今の文）から名前を集め、名前あわせのあと文を書きかえる。何回でもやり直せる。
 async function gFix(btn){if(!isOwn())return;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
   try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid)L.push({id:d.id,x})});
     const names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].sort((a,b)=>a.localeCompare(b,'ja'));
+    if(!L.length){alert('まだ取り込んだ予定がありません。先に［📥 社員のGoogleカレンダーから取り込む］を押してください（取り込む時にカタカナの名前も入れられます）。');return}
     if(!names.length){alert('直す名前はありませんでした');return}
     const map=await gNameDialog(names,await gMapLoad(),'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
     const ch=L.map(r=>{const o0=r.x.otext||r.x.text,t=gApply(o0,map);return t!==r.x.text||!r.x.otext?{id:r.id,text:t,otext:o0}:null}).filter(Boolean);
