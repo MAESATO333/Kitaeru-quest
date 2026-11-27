@@ -41,7 +41,9 @@
  const inLog=()=>typeof tab!=='undefined'&&tab==='log'&&typeof logType!=='undefined'&&RT.includes(logType);
  let SEL=null;
  const sel=()=>{SEL=DT.fix(SEL,BACK);if(SEL.lt!==logType||!KL()[SEL.k]){SEL.k=kDef();SEL.lt=logType}return SEL};
- function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=sel(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
+ // 📝 宿題の［✏ 宿題の記録をつける］から来た時は「宿題」を選んでおく（hw.js）
+ const _sel=sel;const selHw=()=>{const st=_sel();if(window.kqRecHw){window.kqRecHw=0;if(KL().hw)st.k='hw'}return st};
+ function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=selHw(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
   w=document.createElement('div');w.id='kqrec';w.className='kqrec';
   w.innerHTML=`<div class="kqrh">いつの記録？</div>${DT.html('rec',st,BACK)}
    <div class="kqkind"><span>種類</span>${Object.keys(KL()).map(k=>`<button type="button" data-kqk="${k}" class="${st.k===k?'on':''}">${KL()[k]}</button>`).join('')}</div>
