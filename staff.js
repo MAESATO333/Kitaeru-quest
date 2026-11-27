@@ -367,7 +367,7 @@ function allCol(n,k,forPrint){const sh=shiftOf(n,k),it=allItems(n,k);
   return `<div class="ksall-c"><div class="ksall-h">${E(n)}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(i=>`<li class="${i.bk?'bk':i.g?'g':''}"><b>${i.allDay?'終日':`${E(i.s)}-${E(i.e)}`}</b> ${i.bk&&!forPrint?'🏋 ':''}${i.g&&!forPrint?'📅 ':''}${E(i.text)}${i.pl?` <span class="pl">${E(i.pl)}</span>`:''}${i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai'&&!forPrint?' <small>（仮）</small>':''}${i.task&&i.mine&&!forPrint?` <button type="button" class="ksbtn w sm" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`).join(''):'<li class="none">—</li>'}</ul></div>`}
 function vAll(){const td=today(),k=X.date||td;
   return `<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
-   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button><button type="button" class="ksbtn sm" data-act="gfix" style="background:#6a4a8a">🔤 取り込んだ予定のゲスト名をカタカナに直す</button>':''}</div>
+   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button>':''}</div>
    <div class="ksall">${STAFF().map(n=>allCol(n,k)).join('')}</div>
    ${D.gevErr?`<div class="ksnote" style="color:#a8321c">📅 ${E(D.gevErr)}さんのGoogleカレンダーが読めませんでした（係への共有を確かめてください）</div>`:''}
    <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、Zoom＝オンライン。</div>`}
@@ -389,7 +389,8 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     //   カレンダーの「深澤絵さん」のような漢字の名前は自動では読めないので、1回だけ代表者がキタエルのゲストをえらぶ。えらんだ対応は kqcfg/gname に残し、次からは自動。
     const gm=await gNameMap(todo);if(gm===null)return;
     todo.forEach(x=>{x.text=gApply(x.text,gm)});
-    if(!todo.length){alert('新しく取り込む予定はありませんでした（もう取り込みずみか、キタエルに同じ予定があります）。'+(failed.size?'\n読めなかったカレンダー：'+[...failed].join('、'):''));return}
+    // 新しい予定がない時は、取り込みずみの予定の名前をカタカナに直す（2026-11-27 ボタンを1つにまとめた。MITSUさんが灰色の［直す］を押して迷ったため）
+    if(!todo.length){btn.disabled=false;btn.textContent=lab;return await gFix(btn)}
     const per={};todo.forEach(x=>per[x.name]=(per[x.name]||0)+1);
     if(!confirm(`${jpDay(from)}〜${jpDay(to)} の予定 ${todo.length}件を、キタエルの予定に移します。\n${Object.entries(per).map(([k,v])=>k+'：'+v+'件').join('\n')}${failed.size?'\n（読めなかった：'+[...failed].join('、')+'）':''}\nよろしいですか？`))return;
     // 2026-11-27 まとめて書く（100件ずつ）。1件ずつだと400件で数分かかり、止まったように見えたため
@@ -432,10 +433,10 @@ async function gNameMap(todo){const map=await gMapLoad();// まだカタカナ�
 //   取り込んだ予定（gid あり）の、もとの文（otext。無ければ今の文）から名前を集め、名前あわせのあと文を書きかえる。何回でもやり直せる。
 async function gFix(btn){if(!isOwn())return;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
   try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid)L.push({id:d.id,x})});
-    const names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].sort((a,b)=>a.localeCompare(b,'ja'));
-    if(!L.length){alert('まだ取り込んだ予定がありません。先に［📥 社員のGoogleカレンダーから取り込む］を押してください（取り込む時にカタカナの名前も入れられます）。');return}
-    if(!names.length){alert('直す名前はありませんでした');return}
-    const map=await gNameDialog(names,await gMapLoad(),'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
+    const map0=await gMapLoad(),names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].filter(n=>!map0[n]).sort((a,b)=>a.localeCompare(b,'ja'));
+    if(!L.length){alert('取り込める予定はありませんでした。');return}
+    if(!names.length){alert(`✅ 取り込みずみの予定 ${L.length}件は、名前もそろっています。`);return}
+    const map=await gNameDialog(names,map0,'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
     const ch=L.map(r=>{const o0=r.x.otext||r.x.text,t=gApply(o0,map);return t!==r.x.text||!r.x.otext?{id:r.id,text:t,otext:o0}:null}).filter(Boolean);
     let n=0;for(let i=0;i<ch.length;i+=100){const bt=db().batch();ch.slice(i,i+100).forEach(c=>bt.update(db().collection('shifts').doc(c.id),{text:c.text,otext:c.otext}));await bt.commit();n=Math.min(i+100,ch.length);btn.textContent=`⏳ 直しています… ${n}/${ch.length}`}
     await load(1);draw();alert(`🔤 ${ch.filter(c=>c.text!==c.otext).length}件の予定の名前をカタカナにしました`)}
