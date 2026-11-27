@@ -2456,19 +2456,25 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
     document.getElementById('joinswb').onclick=async e=>{e.target.disabled=true;try{await ref.set({open:!on,by:TN(),t:Date.now()});toast(!on?'🧪 テスト期間にしました（承認なしで登録できます）':'承認制にもどしました');joinSw(v)}catch(er){toast(JA(er));e.target.disabled=false}}}
   async function loadReq(){const ul=rqs.querySelector('ul'),db=firebase.firestore();try{const q=await db.collection('requests').get();const a=[];q.forEach(x=>a.push({id:x.id,...x.data()}));a.sort((x,y)=>(x.t||0)-(y.t||0));
     rqs.querySelector('h3').innerHTML=`📨 入会の申しこみ（承認まち）${a.length?` <i class="nbadge in">${a.length}</i>`:''}`;
-    const HKN='團野有花',me0=TN(),done=x=>{const ok=x.ok||{},c=x.coach||'';return !!(c&&ok[c]&&ok[HKN]&&(c!==HKN||Object.keys(ok).length>1))},
-      role=x=>{const c=x.coach||'';return me0===c?'担当トレーナー':me0===HKN?'健康管理室':''};
-    ul.innerHTML=a.length?`<li class="muted rqhow">入会は <b>①担当トレーナー</b> と <b>②健康管理室（團野有花）</b> の2人の承認で決まります。いまの操作者：<b>${esc(me0)}</b>（上の「担当トレーナー」で切りかえ）</li>`+a.map(x=>{const ok=x.ok||{},c=x.coach||'',mine=role(x),did=!!ok[me0];
+    /* 2026-11-27 MITSUさん「入会は前里光秀は承認しない！担当トレーナーと團野有花の2人で承認する」
+       承認できるのは、ログインした本人（AUTH.name）だけ。上の「担当トレーナー」の切りかえ（S.tname）では承認しない。
+       代表者（前里光秀）・名前のないアカウントには承認ボタンを出さず、代表者の承認は数えない。Firestoreルールでも同じ決まり */
+    const HKN='團野有花',ME=(window.AUTH&&AUTH.on&&AUTH.role==='trainer'&&!AUTH.owner&&AUTH.name&&AUTH.name!=='オーナー'&&AUTH.name!==SITE_ADMIN)?AUTH.name:'',
+      okK=ok=>Object.keys(ok||{}).filter(k=>k!==SITE_ADMIN),cOf=x=>{const c=x.coach||'';return c===SITE_ADMIN?'':c},
+      done=x=>{const ok=x.ok||{},c=cOf(x);return !!(c&&ok[c]&&ok[HKN]&&(c!==HKN||okK(ok).length>1))},
+      role=x=>{const c=cOf(x),ok=x.ok||{};if(!ME||!c)return '';return ME===c?'担当トレーナー':ME===HKN?'健康管理室':(c===HKN&&ok[HKN])?'もう1人のトレーナー':''};
+    const who=AUTH.owner?`👑 代表者（${esc(SITE_ADMIN)}）は承認しません（見ることと「担当」をえらぶこと・「見送る」はできます）。`:ME?`あなた（<b>${esc(ME)}</b>）は、ログインした本人として承認します。`:'このアカウントには名前が登録されていないため、承認できません（代表者に名前の登録をお願いしてください）。';
+    ul.innerHTML=a.length?`<li class="muted rqhow">入会は <b>①担当トレーナー</b> と <b>②健康管理室（團野有花）</b> の2人だけが承認して決まります。${who}</li>`+a.map(x=>{const ok=x.ok||{},c=cOf(x),mine=role(x),did=!!(ME&&ok[ME]);
       return `<li class="rq2"><span><b>${esc(x.name||'')}</b> ${esc(x.email||'')}${rqBirth(x)?`<br><span class="rqm">🎂 ${esc(rqBirth(x))}</span>`:''}${x.msg&&!/^生年月日：/.test(x.msg)?`<br><span class="rqm">「${esc(x.msg)}」</span>`:''}
-       <span class="rqs2"><i class="${ok[c]?'y':''}">${ok[c]?'✅':'⏳'} 担当：<select data-rc="${esc(x.id)}">${c?'':'<option value="" selected>えらんでください</option>'}${TRAINERS.map(t=>`<option ${t===c?'selected':''}>${esc(t)}</option>`).join('')}</select></i><i class="${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'y':''}">${ok[HKN]?'✅':'⏳'} 健康管理室：團野有花</i></span>
+       <span class="rqs2"><i class="${c&&ok[c]?'y':''}">${c&&ok[c]?'✅':'⏳'} 担当：<select data-rc="${esc(x.id)}">${c?'':'<option value="" selected>えらんでください</option>'}${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option ${t===c?'selected':''}>${esc(t)}</option>`).join('')}</select></i><i class="${ok[HKN]&&(c!==HKN||okK(ok).length>1)?'y':''}">${ok[HKN]?'✅':'⏳'} 健康管理室：團野有花</i></span>
        ${c?'':'<small class="muted">まず「担当」で担当トレーナーをえらんでください</small>'}${c===HKN?'<small class="muted">担当が團野さんのときは、もう1人のトレーナーの承認も必要です</small>':''}</span>
-       <span class="rqbtn">${did?'<span class="rqdid">承認ずみ</span>':`<button type="button" class="ok" data-ok="${esc(x.id)}" ${mine||(c===HKN&&ok[HKN])?'':'disabled'} title="${mine?'':'担当トレーナーか團野さんが承認します'}">${esc(me0)}として承認</button>`}<button type="button" data-ng="${esc(x.id)}">見送る</button></span></li>`}).join(''):'<li class="muted">いま、申請はありません。</li>';rqs.hidden=!a.length;
+       <span class="rqbtn">${did?'<span class="rqdid">承認ずみ</span>':AUTH.owner?'':`<button type="button" class="ok" data-ok="${esc(x.id)}" ${mine?'':'disabled'} title="${mine?'':'担当トレーナーか團野さんが承認します'}">${mine?esc(ME)+'として承認':'担当と團野さんが承認'}</button>`}<button type="button" data-ng="${esc(x.id)}">見送る</button></span></li>`}).join(''):'<li class="muted">いま、申請はありません。</li>';rqs.hidden=!a.length;
     ul.querySelectorAll('[data-rc]').forEach(sl=>sl.onchange=async()=>{try{await db.doc('requests/'+sl.dataset.rc).update({coach:sl.value});toast('担当トレーナーを変えました');loadReq()}catch(e){toast(JA(e))}});
-    ul.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{const x=a.find(y=>y.id===b.dataset.ok);b.disabled=true;const ok=Object.assign({},x.ok||{},{[me0]:Date.now()}),y=Object.assign({},x,{ok});
-      try{if(done(y)){await db.doc('roles/'+x.id).set({role:'member',email:x.email||'',name:x.name||'',coach:x.coach||'',via:'request',okBy:Object.keys(ok),t:Date.now()});await db.doc('requests/'+x.id).delete();
+    ul.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{const x=a.find(y=>y.id===b.dataset.ok);if(!x||!role(x)){toast('入会の承認は、担当トレーナーと團野有花さんだけができます');return}b.disabled=true;const ok=Object.assign({},x.ok||{},{[ME]:Date.now()}),y=Object.assign({},x,{ok});
+      try{if(done(y)){await db.doc('roles/'+x.id).set({role:'member',email:x.email||'',name:x.name||'',coach:x.coach||'',via:'request',okBy:okK(ok),t:Date.now()});await db.doc('requests/'+x.id).delete();
           try{await db.doc('profiles/'+x.id).set(Object.assign({name:x.name||'',coach:x.coach||''},rqBirth(x)?{birth:rqBirth(x)}:{},{joinDate:new Date().toISOString().slice(0,10),t:Date.now()}),{merge:true})}catch(e){console.warn('profiles',e)}
-          sNews('join',`${x.name||x.email}さんが新しく入会しました（担当：${x.coach||'未設定'}／承認：${Object.keys(ok).join('・')}）`);toast(`🎉 ${x.name||x.email} さんの入会が決まりました（2人の承認）`);memPanel(v,1)}
-        else{await db.doc('requests/'+x.id).update({ok});sNews('joinok',`${x.name||x.email}さんの入会を ${me0} が承認しました（あと1人）`);const c=x.coach||'',wait=!ok[c]?c+'トレーナー':!ok[HKN]?'健康管理室の團野有花さん':'もう1人のトレーナー';toast(`承認しました。あと ${wait} の承認で入会です`)}loadReq()}catch(e){toast(JA(e));b.disabled=false}});
+          sNews('join',`${x.name||x.email}さんが新しく入会しました（担当：${x.coach||'未設定'}／承認：${okK(ok).join('・')}）`);toast(`🎉 ${x.name||x.email} さんの入会が決まりました（2人の承認）`);memPanel(v,1)}
+        else{await db.doc('requests/'+x.id).update({ok});sNews('joinok',`${x.name||x.email}さんの入会を ${ME} が承認しました（あと1人）`);const c=x.coach||'',wait=!ok[c]?c+'トレーナー':!ok[HKN]?'健康管理室の團野有花さん':'もう1人のトレーナー';toast(`承認しました。あと ${wait} の承認で入会です`)}loadReq()}catch(e){toast(JA(e));b.disabled=false}});
     ul.querySelectorAll('[data-ng]').forEach(b=>b.onclick=async()=>{const x=a.find(y=>y.id===b.dataset.ng);if(!confirm(`${x.name||x.email} さんの申請を見送りますか？`))return;try{await db.doc('requests/'+x.id).delete();loadReq()}catch(e){toast(JA(e))}})
   }catch(e){console.warn('requests',e);rqs.hidden=true}}
   const am=(t,ok)=>{const m=document.getElementById('amsg');m.textContent=t;m.style.color=ok?'#2f6d2a':'#c0392b'};
