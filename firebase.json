@@ -40,12 +40,21 @@
         "source": "/talk/",
         "destination": "https://claude.ai/artifact/QLGaSx18fkLHyxNDZdFPRB",
         "type": 302
+      },
+      {
+        "source": "/touroku/",
+        "destination": "/touroku",
+        "type": 301
       }
     ],
     "rewrites": [
       {
         "source": "/taiken",
         "destination": "/taiken.html"
+      },
+      {
+        "source": "/touroku",
+        "destination": "/touroku.html"
       },
       {
         "source": "/meal",

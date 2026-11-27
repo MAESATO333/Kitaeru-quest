@@ -41,7 +41,9 @@
  const inLog=()=>typeof tab!=='undefined'&&tab==='log'&&typeof logType!=='undefined'&&RT.includes(logType);
  let SEL=null;
  const sel=()=>{SEL=DT.fix(SEL,BACK);if(SEL.lt!==logType||!KL()[SEL.k]){SEL.k=kDef();SEL.lt=logType}return SEL};
- function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=sel(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
+ // 📝 宿題の［✏ 宿題の記録をつける］から来た時は「宿題」を選んでおく（hw.js）
+ const _sel=sel;const selHw=()=>{const st=_sel();if(window.kqRecHw){window.kqRecHw=0;if(KL().hw)st.k='hw'}return st};
+ function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=selHw(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
   w=document.createElement('div');w.id='kqrec';w.className='kqrec';
   w.innerHTML=`<div class="kqrh">いつの記録？</div>${DT.html('rec',st,BACK)}
    <div class="kqkind"><span>種類</span>${Object.keys(KL()).map(k=>`<button type="button" data-kqk="${k}" class="${st.k===k?'on':''}">${KL()[k]}</button>`).join('')}</div>
@@ -99,4 +101,17 @@
   s.querySelectorAll('[data-pd]').forEach(b=>b.onclick=async()=>{if(!confirm('この記録を消しますか？'))return;try{await col().doc(b.dataset.pd).delete();PL=PL.filter(x=>x.id!==b.dataset.pd);pbox()}catch(e){alert('消せませんでした：'+(e.code||e))}});
  }
  if(typeof vMy==='function'){const _vM=vMy;vMy=function(){const r=_vM.apply(this,arguments);try{pbox()}catch(e){console.warn('kqpriv',e)}return r}}
+})();
+
+// ===== 👑 代表者だけの設定（MITSUさん 2026-11-27）=====
+// 「トレーナーを登録する」と「🤖 AIの使用回数・上限」は、トレーナー画面には出さない。代表者だけ、「👑 運営代表責任者 専用」（#ownp）のすぐ下の閉じた箱にまとめる。
+(function(){
+ let OPEN=false;
+ function own(){if(!(window.AUTH&&AUTH.owner)||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
+  const items=['acct','aicap'].map(id=>document.getElementById(id)).filter(Boolean);if(!items.length)return;
+  let b=document.getElementById('ownbox');
+  if(!b){b=document.createElement('details');b.id='ownbox';b.className='acctd ownbox';b.open=OPEN;b.innerHTML='<summary><b>👑 運営代表責任者 専用</b>：トレーナー登録・AIの使用回数 <small>（前里光秀だけが見られます・タップで開く）</small></summary>';b.ontoggle=()=>{OPEN=b.open};const op=document.getElementById('ownp');if(op&&op.parentNode===v)op.after(b);else items[0].before(b)}
+  {const op=document.getElementById('ownp');if(op&&op.parentNode===v&&op.nextElementSibling!==b)op.after(b)}
+  items.forEach(x=>{if(x.parentNode!==b)b.appendChild(x)})}
+ let MO=null;const _r=render;render=function(){const r=_r.apply(this,arguments);try{own();if(!MO&&window.AUTH&&AUTH.owner){const v=document.getElementById('view');if(v){MO=new MutationObserver(()=>{const A=document.getElementById('acct'),B=document.getElementById('aicap'),O=document.getElementById('ownp'),X=document.getElementById('ownbox');if(A&&A.parentNode!==X||B&&B.parentNode!==X||O&&X&&O.nextElementSibling!==X)own()});MO.observe(v,{childList:true})}}}catch(e){console.warn('ownbox',e)}return r};
 })();
