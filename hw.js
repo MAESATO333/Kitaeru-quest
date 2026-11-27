@@ -125,25 +125,41 @@ async function api(path,body){try{const r=await fetch(SHIREI+path,{method:'POST'
 // アプリの裏の仕組み（Service Worker）が使えない画面でも、ボタンが消えないように3秒で待つのをやめる
 const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),3000))]);
 async function pushState(){if(!pushOk())return P.st='no';try{const reg=await swReady();if(!reg){P.st='off';return P.st}const sub=await reg.pushManager.getSubscription();let ep='';try{ep=localStorage.getItem(PK)||''}catch(e){}P.st=sub&&Notification.permission==='granted'&&ep===sub.endpoint?'on':Notification.permission==='denied'?'denied':'off'}catch(e){P.st='off'}return P.st}
-async function pushOn(){P.msg='⏳ 設定しています…（「通知を許可しますか？」と出たら［許可］を押してください）';tDraw();if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・クエストを「ホーム画面に追加」して、そのアイコンから開くと通知をオンにできます。':inLine()?'LINEの中では通知を使えません。Chrome（またはSafari）でキタエル・クエストを開いてください。':'このブラウザでは通知を使えません。';tDraw();return}
- try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg=isIOS()?'通知が「許可しない」になっています。iPhoneの［設定］→［通知］→［キタエル管理］→［通知を許可］をオンにしてから、もう一度押してください。':'通知が「許可しない」になっています。スマホの設定で、このサイトの通知を許可してください。';P.st='denied';tDraw();return}
+const devOf=()=>isIOS()?'iphone':/Android/i.test(navigator.userAgent)?'android':/Windows|Macintosh|Linux/.test(navigator.userAgent)?'pc':'other';
+// アプリの中で止まった理由を司令塔に残す（代表者が［👑 みんなの通知の状態］で見る）
+async function plog(why){try{if(AUTH.user)await api('/api/kq/push/log',{fb_token:await AUTH.user.getIdToken(),why,dev:devOf(),name:TN()})}catch(e){}}
+async function pushOn(){P.msg='⏳ 設定しています…（「通知を許可しますか？」と出たら［許可］を押してください）';tDraw();
+ if(!pushOk()){const ios=isIOS(),ln=inLine();P.msg=ln?'LINEの中では通知を使えません。iPhoneはSafari、AndroidはChromeでキタエル管理を開いてください（iPhoneはそのあと［共有］→［ホーム画面に追加］）。':ios?'iPhoneは、Safariでキタエル管理を開き［共有］→［ホーム画面に追加］をして、そのアイコンから開くと通知をオンにできます。':'このブラウザでは通知を使えません。AndroidはChrome、iPhoneはホーム画面のアイコンから開いてください。';plog(ln?'line':ios?'not_home':'no_support');tDraw();return}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg=isIOS()?'通知が「許可しない」になっています。iPhoneの［設定］→［通知］→［キタエル管理］→［通知を許可］をオンにしてから、もう一度押してください。':'通知が「許可しない」になっています。Chromeの右上［︙］→［設定］→［サイトの設定］→［通知］で、キタエル・クエストを「許可」にしてから、もう一度押してください。';P.st='denied';plog('denied');tDraw();return}
   const k=await api('/api/kq/push/key');if(!k.ok)throw new Error('key');const reg=await swReady();if(!reg)throw new Error('sw');
   let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.key)});
-  const r=await api('/api/kq/push/sub',{fb_token:await AUTH.user.getIdToken(),sub:sub.toJSON()});
-  if(!r.ok){const em=(AUTH.user&&AUTH.user.email)||'';P.msg=r.error==='not_trainer'?`トレーナーとしての確認ができませんでした（${r.why||'?'}）。代表者に「キタエルのトレーナー登録」を確認してもらってください。ログイン中：${em||'メールなし'}`:'登録できませんでした（'+(r.error||'通信')+'）。電波の良い所で、もう一度押してください。';tDraw();return}
-  try{localStorage.setItem(PK,sub.endpoint)}catch(e){}P.st='on';P.msg='🔔 オンにしました。テストの通知が届きます。';say('🔔 このスマホに通知が届くようにしました')}
- catch(e){console.warn('push',e);const m=String(e&&e.message||e);P.msg=m==='key'?'通知の窓口につながりませんでした。電波の良い所で、もう一度押してください。':m==='sw'?'アプリの準備がまだです。アプリを一度とじて開き直してから、もう一度押してください。':'オンにできませんでした（'+m+'）。アプリを一度とじて開き直してから、もう一度押してください。'}tDraw()}
+  const r=await api('/api/kq/push/sub',{fb_token:await AUTH.user.getIdToken(),sub:sub.toJSON(),dev:devOf(),name:TN()});
+  if(!r.ok){const em=(AUTH.user&&AUTH.user.email)||'';if(r.error!=='not_trainer')plog(r.error==='net'?'net':'error');P.msg=r.error==='not_trainer'?`トレーナーとしての確認ができませんでした（${r.why||'?'}）。代表者に「キタエルのトレーナー登録」を確認してもらってください。ログイン中：${em||'メールなし'}`:'登録できませんでした（'+(r.error||'通信')+'）。電波の良い所で、もう一度押してください。';tDraw();return}
+  try{localStorage.setItem(PK,sub.endpoint)}catch(e){}P.st='on';
+  P.msg=r.test>=200&&r.test<300?'🔔 オンにしました。テストの通知がこのスマホに届きます（届かない時は、スマホの「おやすみモード」や「集中モード」を確かめてください）。':`登録はできましたが、テストの通知が送れませんでした（${r.test||'?'}）。一度［オフにする］を押してから、もう一度オンにしてください。`;
+  say('🔔 このスマホに通知が届くようにしました')}
+ catch(e){console.warn('push',e);const m=String(e&&e.message||e);plog(m==='key'?'key':m==='sw'?'sw':'error');P.msg=m==='key'?'通知の窓口につながりませんでした。電波の良い所で、もう一度押してください。':m==='sw'?'アプリの準備がまだです。アプリを一度とじて開き直してから、もう一度押してください。':'オンにできませんでした（'+m+'）。アプリを一度とじて開き直してから、もう一度押してください。'}tDraw()}
+// 👑 代表者だけ：トレーナーごとの通知の状態と、最近の記録（開いた時だけ読む）
+const WHY={on:'オンにできた',no_role:'名簿に本人がない',not_trainer_role:'名簿で会員のまま',no_name:'名簿に名前がない',denied:'スマホで「許可しない」',no_support:'通知が使えないブラウザ',line:'LINEの中で開いた',not_home:'iPhoneでホーム画面のアイコンから開いていない',sw:'アプリの準備エラー',key:'通信エラー',net:'通信エラー',error:'その他のエラー'};
+const jt=t=>{const d=new Date(String(t).replace(' ','T')+'Z');return isNaN(d)?String(t):`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const DEV={iphone:'iPhone',android:'Android',pc:'PC',other:''};
+async function ownerStatus(box){box.innerHTML='<p class="muted">読みこみ中…</p>';try{const r=await api('/api/kq/push/status',{fb_token:await AUTH.user.getIdToken()});if(!r.ok)throw 0;
+ const on=new Map(r.subs.map(x=>[String(x.tr_name).replace(/[ 　]/g,''),x]));const names=(typeof TRAINERS!=='undefined'?TRAINERS:[]).filter((x,i,a)=>a.indexOf(x)===i);
+ const rows=names.map(n=>{const x=on.get(n.replace(/[ 　]/g,''));return `<tr><td>${E(n)}</td><td>${x?`🔔 オン（${x.n}台）`:'🔕 まだ'}</td></tr>`}).join('');
+ const lg=r.log.map(x=>`<li>${E(jt(x.t))} ${E(x.tr_name||'名前なし')} ${E(DEV[x.dev]||'')}：${x.ok?'✅':'⚠'} ${E(x.why.startsWith('test_')?'テスト通知が送れない（'+x.why.slice(5)+'）':WHY[x.why]||x.why)}</li>`).join('');
+ box.innerHTML=`<table class="kqpst">${rows}</table><p class="muted">最近の記録（新しい順）</p><ul class="kqplog">${lg||'<li>まだありません</li>'}</ul>`}catch(e){box.innerHTML='<p class="muted">読みこめませんでした。もう一度ひらいてください。</p>'}}
 async function pushOffNow(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('/api/kq/push/off',{fb_token:await AUTH.user.getIdToken(),endpoint:sub.endpoint});await sub.unsubscribe()}try{localStorage.removeItem(PK)}catch(e){}P.st='off';P.msg='通知をオフにしました。';say('通知をオフにしました')}catch(e){P.msg='オフにできませんでした'}tDraw()}
 // 通知のカードは、管理ページのいちばん上に大きく出す（下の方にあると見つからないため 2026-11-27）
 function pDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
  let c=document.getElementById('kqpushtop');if(!c){c=document.createElement('section');c.id='kqpushtop'}
  if(v.firstChild!==c)v.insertBefore(c,v.firstChild);
- c.innerHTML=pushCard();const pb=c.querySelector('#kqpbtn');if(pb)pb.onclick=async()=>{if(P.busy)return;P.busy=1;pb.disabled=true;try{await (P.st==='on'?pushOffNow():pushOn())}finally{P.busy=0;tDraw()}}}
+ const wasOpen=!!(c.querySelector('.kqpown')||{}).open,keep=(c.querySelector('#kqpownb')||{}).innerHTML||'';c.innerHTML=pushCard();{const dd=c.querySelector('.kqpown');if(dd){if(wasOpen){dd.open=true;c.querySelector('#kqpownb').innerHTML=keep}dd.ontoggle=()=>{if(dd.open)ownerStatus(c.querySelector('#kqpownb'))}}}const pb=c.querySelector('#kqpbtn');if(pb)pb.onclick=async()=>{if(P.busy)return;P.busy=1;pb.disabled=true;try{await (P.st==='on'?pushOffNow():pushOn())}finally{P.busy=0;tDraw()}}}
 function pushCard(){if(!P.st){P.st='off';pushState().then(()=>tDraw())}
- if(P.st==='on')return `<div class="card kqpush on kqpmini"><span>🔔 このスマホに通知：<b>オン</b></span><button type="button" class="kqundo" ${P.busy?'disabled':''} id="kqpbtn">オフにする</button>${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}</div>`;
+ if(P.st==='on')return `<div class="card kqpush on kqpmini"><span>🔔 このスマホに通知：<b>オン</b></span><button type="button" class="kqundo" ${P.busy?'disabled':''} id="kqpbtn">オフにする</button>${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}${ownBlk()}</div>`;
  return `<div class="card kqpush ${P.st==='on'?'on':''}"><div class="kqpt">${P.st==='on'?'🔔 このスマホに通知：<b>オン</b>':'🔕 このスマホに通知：<b>オフ</b>'}</div>
   <small>${P.st==='on'?'ゲストからの連絡（宿題の報告・メッセージ・予約の希望）が来ると、このスマホの画面に通知が出ます。':'オンにすると、ゲストから宿題の報告やメッセージが来た時に、このスマホの画面に通知が出ます（無料）。'}${isIOS()&&!standalone()?'<br>※ iPhoneは、先に「共有」→「ホーム画面に追加」をして、そのアイコンから開いてください。':''}</small>
-  ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" ${P.busy?'disabled':''} id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button></div>`}
+  ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" ${P.busy?'disabled':''} id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button>${ownBlk()}</div>`}
+const ownBlk=()=>AUTH.owner?`<details class="kqpown"><summary>👑 みんなの通知の状態（代表者だけ）</summary><div id="kqpownb"></div></details>`:'';
 
 // ================= お野菜十勇士のお祝い（アプリの中だけ・費用0）=================
 const CHEER=[
@@ -307,7 +323,7 @@ const css=document.createElement('style');css.textContent=`
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}
-.kqpush{background:#fffbe0;border:3px solid #f0b400;margin:0 0 12px;box-shadow:0 3px 0 #d39b00}.kqpush .kqpt{font-size:19px;font-weight:800}.kqpush .btn-main{font-size:19px;padding:14px 10px}.kqpmini{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;box-shadow:none}.kqpmini .kqundo{margin:0}.kqpmini .kqpm{width:100%;margin:0}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
+.kqpush{background:#fffbe0;border:3px solid #f0b400;margin:0 0 12px;box-shadow:0 3px 0 #d39b00}.kqpush .kqpt{font-size:19px;font-weight:800}.kqpush .btn-main{font-size:19px;padding:14px 10px}.kqpmini{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;box-shadow:none}.kqpmini .kqundo{margin:0}.kqpmini .kqpm{width:100%;margin:0}.kqpown{width:100%;margin-top:8px;font-size:13px}.kqpown summary{cursor:pointer;font-weight:700;color:#6a4a00}.kqpst{width:100%;border-collapse:collapse;margin:6px 0}.kqpst td{border-bottom:1px solid #eee3b0;padding:4px 6px}.kqplog{margin:4px 0 0;padding-left:18px;line-height:1.6}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
 .kqhwg{margin:4px 0 14px;padding:12px;border-radius:16px;background:#fffbea;border:3px solid #f2c230;box-shadow:0 2px 8px rgba(200,150,26,.15)}
 .kqhwgh{font-size:20px;font-weight:800;margin-bottom:8px;color:#7a5200}.kqhwgh b{display:inline-block;min-width:26px;text-align:center;background:#e8553c;color:#fff;border-radius:999px;font-size:15px;padding:1px 8px;vertical-align:middle}
 .kqgc{background:#fff;margin-bottom:8px}.kqgw{font-size:12px;color:#6a746a;margin-bottom:6px}

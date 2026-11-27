@@ -220,7 +220,7 @@ function helpBox(m,s,where){const x=ST[s];if(!x||!x.low)return '';const coach=m.
 async function sendHelp(m,to,btn){if(!ready()||AUTH.role!=='member'){say('ログインすると、トレーナーに伝えられます。ジムで直接声をかけてもらっても大丈夫だよ');return}
   const uid=AUTH.user.uid,gname=m.name||AUTH.name||'';
   const it={uid,gname,dir:'g2t',from:gname,fromUid:uid,owner:false,tr:to,kind:'msg',text:'🌈 少し話を聞いてもらえますか？（こころの天気から）',t:Date.now(),readG:0,readT:{}};
-  if(btn)btn.disabled=true;try{await FS().collection('gMsgs').add(it);m.moodHelp=Date.now();save();push(m);say(`💌 ${to==='all'?'トレーナー':to==='團野有花'?'看護師の團野さん':to+'さん'}に伝えました。声をかけてもらえるからね`);if(btn)btn.textContent='✅ 伝えました'}
+  if(btn)btn.disabled=true;try{const rr=await FS().collection('gMsgs').add(it);/* 担当トレーナーのスマホ通知・LINEメニューにも */try{if(window.kqLineNotify)kqLineNotify(rr.id)}catch(e){}m.moodHelp=Date.now();save();push(m);say(`💌 ${to==='all'?'トレーナー':to==='團野有花'?'看護師の團野さん':to+'さん'}に伝えました。声をかけてもらえるからね`);if(btn)btn.textContent='✅ 伝えました'}
   catch(e){alert('送れませんでした：'+(e.code||e.message));if(btn)btn.disabled=false}}
 function bindHelp(box,m){box.querySelectorAll('[data-kkhelp]').forEach(b=>b.onclick=()=>sendHelp(m,b.dataset.kkhelp,b))}
 
