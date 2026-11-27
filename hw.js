@@ -183,7 +183,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const staffList=()=>(window.kqStaff&&kqStaff.list||[]).filter(c=>c&&c.name);
 // お野菜十勇士とスタッフ勇者が「交互に」お祝い（担当トレーナーのスタッフ勇者がいれば、その人から）
 function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof HEROES!=='undefined'?HEROES:[];if(!HS.length)return;
- const n=kind==='stamp'?3:5,veg=shuffle(HS),vp=shuffle(kind==='stamp'?STAMPCHEER:CHEER),sp=shuffle(kind==='stamp'?SSTAMP:SCHEER);
+ const n=o.n||(kind==='stamp'?3:5),veg=shuffle(HS),vp=shuffle(kind==='stamp'?STAMPCHEER:CHEER),sp=shuffle(kind==='stamp'?SSTAMP:SCHEER);
  let st=shuffle(staffList());const tn=o.tn||'';const mine=st.find(c=>c.name===tn);if(mine)st=[mine,...st.filter(c=>c!==mine)];
  const fill=t=>t.split('{s}').join(o.s||'');const L=[];let vi=0,si=0;
  // 文は hwmsg.js で毎回組み立てる（やった宿題・回数・今のEXP・次のレベルまでのEXPにふれる。数十万通り、同じ文は続けない）。無いときは下の短い文
@@ -196,11 +196,27 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
  if(m){m.mmsg=m.mmsg||[];L.filter(x=>x.v).forEach(x=>m.mmsg.unshift({t:Date.now(),hero:x.v.key,st:kind==='stamp'?(o.e||'🌸'):'📝',text:x.text}));if(m.mmsg.length>40)m.mmsg.length=40;try{save()}catch(e){}}
  let d=document.getElementById('kqcheer');if(!d){d=document.createElement('div');d.id='kqcheer';document.body.appendChild(d)}
  const img=c=>{try{return `<img src="${kqStaff.url(c.name)}" alt="">`}catch(e){return ''}};
- d.innerHTML=`<div class="kqchb" role="dialog" aria-label="お祝い"><div class="kqchs">${kind==='stamp'?(o.e||'🌸')+'🎉':'🎉✨'}</div><div class="kqcht">${kind==='stamp'?`「${E(o.s)}」をもらいました！`:'宿題 1回クリア！'}</div>
+ d.innerHTML=`<div class="kqchb" role="dialog" aria-label="お祝い"><div class="kqchs">${o.icon||(kind==='stamp'?(o.e||'🌸')+'🎉':'🎉✨')}</div><div class="kqcht">${o.title?E(o.title):kind==='stamp'?`「${E(o.s)}」をもらいました！`:'宿題 1回クリア！'}</div>
   ${o.xp&&!(window.kqStorm&&kqStorm())?`<div class="kqchx">+${o.xp} EXP</div>`:''}<div class="kqchl">${L.map(x=>x.v?`<div class="kqchh"><canvas data-kqh="${x.v.key}"></canvas><div><b>🌱 ${E(x.v.name)}より</b>${E(x.text)}</div></div>`:`<div class="kqchh st">${img(x.s)}<div><b>🛡 ${E(x.s.title||'')}（${E(x.s.name)}）より</b><span class="kqchst">${x.e}</span>${E(x.text)}</div></div>`).join('')}</div>
-  ${kind==='stamp'?'':'<p class="kqchn">担当トレーナーにお知らせしました。スタンプを待とう！</p>'}<button type="button" class="btn-main" data-kqok>ありがとう！</button></div>`;
+  ${kind==='did'?'<p class="kqchn">担当トレーナーにお知らせしました。スタンプを待とう！</p>':''}<button type="button" class="btn-main" data-kqok>ありがとう！</button></div>`;
  d.hidden=false;d.querySelectorAll('canvas[data-kqh]').forEach(c=>{try{drawHero(c,HS.find(h=>h.key===c.dataset.kqh))}catch(e){}});
  d.querySelector('[data-kqok]').onclick=()=>{d.hidden=true};d.onclick=e=>{if(e.target===d)d.hidden=true}}
+
+// ================= お祝いをたくさん（MITSUさん 2026-11-27：LINEではなくキタエル・クエストの中で・費用0）=================
+// ・トレーニングなどを記録した時（2人から。30分に1回まで）・レベルが上がった時（5人から）・アプリを3/7/14/21/30/50/100日つづけて開いた時（3人から）
+// ・宿題をやった時（5人）・スタンプをもらった時（3人）は上の仕組みのまま。LINEには送らない（通数0）。
+const CK='kq-cheer-rec',coachName=m=>{try{return (window.coachOf&&coachOf(m))||''}catch(e){return ''}};
+function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden))){setTimeout(()=>waitOv(f,k+1),500);return}f()}
+if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){let t0=0;try{t0=total(m)}catch(e){}const r=_g.apply(this,arguments);
+ try{if(!isG()||!m||m!==me())return r;const t1=total(m);if(!(t1>t0))return r;const L0=levelOf(t0).lv,L1=levelOf(t1).lv,tx=String(text||'');
+  if(L1>L0){setTimeout(()=>waitOv(()=>cheer('lvup',{n:5,icon:'🆙🎉',title:`レベル${L1}になりました！`,xp:t1-t0,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':/こころの天気/.test(tx)?'こころの天気の記録':tx}})),700);return r}
+  if(/宿題|スタンプ|こころの天気/.test(tx)||(extra&&extra.by==='trainer'))return r;
+  let last=0;try{last=+localStorage.getItem(CK)||0}catch(e){}if(Date.now()-last<30*60e3)return r;try{localStorage.setItem(CK,String(Date.now()))}catch(e){}
+  setTimeout(()=>waitOv(()=>cheer('rec',{n:2,icon:'💪✨',title:'記録できました！',xp:t1-t0,tn:coachName(m),h:{text:tx}})),700)}catch(e){console.warn('cheer',e)}return r}}
+function streakCheer(){if(!isG())return;const m=me();if(!m)return;const dk=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()},K='kq-opendays-'+uid();
+ let A=[];try{A=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}const td=dk(Date.now());if(A.includes(td))return;A.push(td);A=A.slice(-120);try{localStorage.setItem(K,JSON.stringify(A))}catch(e){}
+ let n=0;for(let i=0;i<120;i++){if(A.includes(dk(Date.now()-i*D)))n++;else break}
+ if([3,7,14,21,30,50,100].includes(n))setTimeout(()=>waitOv(()=>cheer('streak',{n:3,icon:'🔥🎉',title:`${n}日つづけて来てくれました！`,tn:coachName(m),h:{text:'毎日のキタエル・クエスト'}})),1500)}
 
 // ================= ゲスト =================
 const G={L:null,R:[],at:0,busy:0,err:''};
@@ -282,6 +298,6 @@ document.head.appendChild(css);
 
 const _r=render;render=function(){const r=_r.apply(this,arguments);
  try{if(isTr()&&tab==='guild'){tDraw();tLoad()}else if(isTr())tBadge();
-  if(isG()){if(tab==='hero')gDraw();gLoad()}}catch(e){console.warn('hw',e)}return r};
+  if(isG()){if(tab==='hero')gDraw();gLoad();streakCheer()}}catch(e){console.warn('hw',e)}return r};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{if(isTr()&&tab==='guild')tLoad();if(isG())gLoad()}catch(e){}});
 })();

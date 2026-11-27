@@ -75,7 +75,7 @@ const shuf=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=rnd(k+1);[a[k],
 let ORD=null,ORDT=0;const ord=()=>{if(!ORD||Date.now()-ORDT>5000)ORD=[shuf(CARE),shuf(LIFT)];ORDT=Date.now();return ORD};
 function make(kind,who,i,v){const P=who==='v'?V:S,HP=who==='v'?HV:HS,H=new Set(hist());
  if(v.storm){const C=CALM[who];for(let tries=0;tries<12;tries++){const a=rnd(C.length),b=rnd(C.length);if(a===b)continue;const key=`calm${who}${a}.${b}`;if(H.has(key)&&tries<11)continue;remember(key);return fill(`${C[a]} ${C[b]}`,v)}return fill(C[0],v)}
- const core=i%2===0?'did':'exp',O=ord(),h1=v.soft&&i===0?'emo':O[0][i%O[0].length],h2=O[1][i%O[1].length];
+ const core=kind==='lvup'||kind==='streak'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':c0[i%c0.length];const h2=O[1][i%O[1].length];
  for(let tries=0;tries<12;tries++){
   const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];
   const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):P.open,ia=rnd(a.length),ib=rnd(P[core].length),ic=rnd(C1.length),id=rnd(HP[h2].length);
