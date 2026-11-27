@@ -6,12 +6,21 @@
 <title>キタエル・クエスト</title>
 <meta name="theme-color" content="#d6ec6e">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* トレーナー管理ページ（/admin）で「ホーム画面に追加」した時は、アイコンから管理ページが開くようにする（2026-11-27） */
+(function(){try{var ad=/^\/admin\/?$/.test(location.pathname)||/[?&]admin=1/.test(location.search);
+ if(ad){document.querySelector('link[rel="manifest"]').href='/manifest-admin.webmanifest';}
+ var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ if(ad){try{localStorage.setItem('kq-home-admin','1')}catch(e){}}
+ /* 前に管理ページから追加したアイコンが、ゲストのページで開いた時だけ管理ページへ（アプリを開いた最初の1回だけ） */
+ else if(sa&&location.pathname==='/'&&!location.search&&!sessionStorage.getItem('kq-opened')){var h='';try{h=localStorage.getItem('kq-home-admin')}catch(e){}if(h==='1'){sessionStorage.setItem('kq-opened','1');location.replace('/admin');return}}
+ sessionStorage.setItem('kq-opened','1')}catch(e){}})();</script>
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="キタエル">
+<script>try{if(/^\/admin\/?$/.test(location.pathname))document.querySelector('meta[name="apple-mobile-web-app-title"]').content='キタエル管理'}catch(e){}</script>
 <style>html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}button{-webkit-tap-highlight-color:transparent}
 #gate{position:fixed;inset:0;z-index:9999;background:linear-gradient(180deg,#e9f6c9,#fdf7d8);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
 body.locked #gate{display:flex}body.authwait #gate .gc{display:none}#gate .gwait{display:none;flex-direction:column;align-items:center;gap:10px;color:#33501a;font-weight:800;font-size:16px}body.authwait #gate .gwait{display:flex}#gate .gwait i{width:42px;height:42px;border-radius:50%;border:5px solid #cfe3a8;border-top-color:#33501a;animation:gwspin .8s linear infinite}@keyframes gwspin{to{transform:rotate(360deg)}}body.locked>*:not(#gate):not(script){visibility:hidden}
