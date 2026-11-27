@@ -49,7 +49,7 @@ const coachOfG=g=>g.coach||'';
 const myRep=r=>AUTH.owner||r.tn===TN()||(T.gu||[]).some(g=>g.uid===r.uid&&coachOfG(g)===TN());
 function guOpts(sel){const G=T.gu||[],a=G.filter(g=>coachOfG(g)===TN()),b=G.filter(g=>coachOfG(g)!==TN());const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&g.coach!==TN()?`（担当：${E(g.coach)}）`:''}</option>`;
  return `<option value="">👆 タップしてえらぶ</option>${a.length?`<optgroup label="わたしの担当ゲスト">${a.map(o).join('')}</optgroup>`:''}${b.length?`<optgroup label="${a.length?'ほかのゲスト':'ゲスト'}">${b.map(o).join('')}</optgroup>`:''}`}
-const tMsg=(g,text)=>fs().collection('gMsgs').add({uid:g.uid,gname:g.gname||g.name||'',dir:'t2g',from:TN(),fromUid:uid(),owner:!!AUTH.owner,tr:TN(),kind:'msg',text,t:Date.now(),readG:0,readT:{}}).then(()=>sync(g.uid)).catch(e=>console.warn('hw msg',e));
+const tMsg=(g,text)=>fs().collection('gMsgs').add({uid:g.uid,gname:g.gname||g.name||'',dir:'t2g',from:TN(),fromUid:uid(),owner:!!AUTH.owner,tr:TN(),kind:'hw',text,t:Date.now(),readG:0,readT:{}}).then(()=>sync(g.uid)).catch(e=>console.warn('hw msg',e));
 // 送る（かんたん・くわしい の両方から使う）
 async function give(guid,text,due){const g=(T.gu||[]).find(x=>x.uid===guid);if(!g){say('① ゲストをえらんでください');return false}
  text=String(text||'').replace(/\s+$/,'');if(!text.trim()){say('② 宿題の内容を書いてください');return false}if(text.length>3000){say('内容が長すぎます（3,000字まで）');return false}
@@ -75,11 +75,11 @@ const stampBtns=r=>`<div class="kqsk">${Object.keys(SK).map(k=>`<button type="bu
 function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
  let d=document.getElementById('kqhw');const anchor=document.getElementById('hwnotice');
  if(!d){if(!anchor)return;d=document.createElement('section');d.id='kqhw';d.className='kqhw';v.insertBefore(d,anchor)}
- const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:(d.querySelector('#kqhtp')||{}).value||''};
+ const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:''};
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
  const repCard=(r,btn)=>`<div class="card kqrc"><div class="hwn"><small>ゲスト</small>${E(r.gname)}<span>さん</span></div><div class="hwwhen">✅ 宿題を1回やりました：${md(r.t)} ${hm(r.t)}${r.tn&&r.tn!==TN()?`・出した人：${E(r.tn)}`:''}</div><div class="muted kqtx">${E(r.text)}</div>${btn?stampBtns(r):''}</div>`;
- d.innerHTML=`<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2>
+ d.innerHTML=`${pushCard()}<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2>
   <p class="muted kqhwn">ゲストが［✅ 1回やった！］を押すと、すぐここに届きます。スタンプを1つ押すと、ゲストにEXPが入ります。</p>
   ${T.err?`<div class="card kqhwerr">⚠ ${E(T.err)}</div>`:''}
   <div class="stack">${W.length?W.map(r=>repCard(r,1)).join(''):`<div class="card muted">${T.at?'新しい報告はありません。':'読みこみ中…'}</div>`}</div>
@@ -89,7 +89,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
   <div class="card stack kqhwf">
    <label class="kqst"><span class="kqno">①</span><b>ゲストをえらぶ</b><select id="kqhg">${T.gu?guOpts(keep.g):'<option value="">読みこみ中…</option>'}</select></label>
    <div class="kqst"><span class="kqno">②</span><b>宿題の内容</b>
-    <select id="kqhtp"><option value="">テンプレートから選ぶ（使わなくてもOK）</option>${tpl.map((t,i)=>`<option value="${i}"${String(i)===keep.p?' selected':''}>${E(t[0])}</option>`).join('')}</select>
+    <select id="kqhtp"><option value="">＋ テンプレートを追加（何こでも・使わなくてもOK）</option>${tpl.map((t,i)=>`<option value="${i}"${String(i)===keep.p?' selected':''}>${E(t[0])}</option>`).join('')}</select>
     <textarea id="kqht" rows="7" maxlength="3000" placeholder="例：お風呂上がりにストレッチ 10分&#10;スクワット 20回×3セット&#10;&#10;改行・絵文字もそのまま届きます。">${E(keep.t)}</textarea></div>
    <div class="kqst"><span class="kqno">③</span><b>期限</b><div class="kqdues">${dueBtns}<label class="kqdpick">日を選ぶ<input type="date" id="kqhd" min="${ymd(Date.now())}" value="${E(T.due)}"></label></div></div>
    <button type="button" class="btn-main kqsend" id="kqhsend"><span class="kqno">④</span>📨 宿題を送る</button>
@@ -97,17 +97,41 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
   </div>
   <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(h=>h.st==='open').length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${h.st==='open'?'📝 出ています':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${h.st==='open'?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
   <h2 class="kqold">📚 くわしい宿題（項目を組み合わせて作る）</h2>`;
- const tp=d.querySelector('#kqhtp');tp.onchange=()=>{const t=tpl[+tp.value];if(tp.value!==''&&t){const ta=d.querySelector('#kqht');if(!ta.value.trim()||confirm('今書いている内容を、テンプレートに置きかえますか？'))ta.value=t[1]}};
+ const tp=d.querySelector('#kqhtp');tp.onchange=()=>{const t=tpl[+tp.value];if(tp.value!==''&&t){const ta=d.querySelector('#kqht'),cur=ta.value.replace(/\s+$/,'');/* テンプレートは選ぶたびに下に追加（前の内容・手打ちは消さない） */ta.value=cur?cur+'\n\n'+t[1]:t[1];tp.value='';say(`「${t[0]}」を追加しました`)}};
  d.querySelectorAll('[data-kqdue]').forEach(b=>b.onclick=()=>{T.due=b.dataset.kqdue;d.querySelector('#kqhd').value=T.due;d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x===b))});
  d.querySelector('#kqhd').onchange=e=>{T.due=e.target.value||'';d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x.dataset.kqdue===T.due))};
  const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{sb.disabled=true;const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due);sb.disabled=false;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';tDraw()}};
  d.querySelectorAll('[data-kqst]').forEach(b=>b.onclick=()=>{d.querySelectorAll(`[data-kqst="${b.dataset.kqst}"]`).forEach(x=>x.disabled=true);stamp(b.dataset.kqst,b.dataset.sk)});
+ {const pb=d.querySelector('#kqpbtn');if(pb)pb.onclick=()=>{pb.disabled=true;P.st==='on'?pushOffNow():pushOn()}}
  d.querySelectorAll('[data-kqclose]').forEach(b=>b.onclick=()=>close(b.dataset.kqclose));
  d.querySelectorAll('[data-kqundo]').forEach(b=>b.onclick=()=>undo(b.dataset.kqundo));
  const dm=d.querySelector('.kqmine');dm.ontoggle=()=>{T.open=dm.open};
  const hmS=document.getElementById('hm');if(hmS&&T.gu&&!hmS.dataset.kq){hmS.dataset.kq=1;hmS.innerHTML=guOpts('')}
  tBadge()}
 function tBadge(){const hb=document.getElementById('hwBtn');if(!hb||!isTr())return;const n=T.rep.filter(myRep).length;if(n)hb.innerHTML=`宿題 <i class="nbadge in">${n}</i>`}
+
+// ---- 🔔 トレーナーのスマホ通知（Web Push・無料。司令塔が送る）----
+const SHIREI='https://line-shireitou.goal0531.workers.dev',PK='kq-push-ep';
+const P={st:'',msg:''};
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=()=>window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const inLine=()=>/ Line\//i.test(navigator.userAgent);
+const fromB64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function api(path,body){const r=await fetch(SHIREI+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});return r.json().catch(()=>({ok:false}))}
+async function pushState(){if(!pushOk())return P.st='no';try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();let ep='';try{ep=localStorage.getItem(PK)||''}catch(e){}P.st=sub&&Notification.permission==='granted'&&ep===sub.endpoint?'on':Notification.permission==='denied'?'denied':'off'}catch(e){P.st='off'}return P.st}
+async function pushOn(){if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・クエストを「ホーム画面に追加」して、そのアイコンから開くと通知をオンにできます。':inLine()?'LINEの中では通知を使えません。Chrome（またはSafari）でキタエル・クエストを開いてください。':'このブラウザでは通知を使えません。';tDraw();return}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg='通知が「許可しない」になっています。スマホの設定で、このサイトの通知を許可してください。';P.st='denied';tDraw();return}
+  const k=await api('/api/kq/push/key');if(!k.ok)throw new Error('key');const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.key)});
+  const r=await api('/api/kq/push/sub',{fb_token:await AUTH.user.getIdToken(),sub:sub.toJSON()});
+  if(!r.ok){P.msg=r.error==='not_trainer'?'トレーナーとして登録された人だけ使えます。':'登録できませんでした。もう一度押してください。';tDraw();return}
+  try{localStorage.setItem(PK,sub.endpoint)}catch(e){}P.st='on';P.msg='🔔 オンにしました。テストの通知が届きます。';say('🔔 このスマホに通知が届くようにしました')}
+ catch(e){console.warn('push',e);P.msg='オンにできませんでした（'+(e.message||e)+'）'}tDraw()}
+async function pushOffNow(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('/api/kq/push/off',{fb_token:await AUTH.user.getIdToken(),endpoint:sub.endpoint});await sub.unsubscribe()}try{localStorage.removeItem(PK)}catch(e){}P.st='off';P.msg='通知をオフにしました。';say('通知をオフにしました')}catch(e){P.msg='オフにできませんでした'}tDraw()}
+function pushCard(){if(!P.st){pushState().then(()=>tDraw());return ''}
+ return `<div class="card kqpush ${P.st==='on'?'on':''}"><div class="kqpt">${P.st==='on'?'🔔 このスマホに通知：<b>オン</b>':'🔕 このスマホに通知：<b>オフ</b>'}</div>
+  <small>${P.st==='on'?'ゲストからの連絡（宿題の報告・メッセージ・予約の希望）が来ると、このスマホの画面に通知が出ます。':'オンにすると、ゲストから宿題の報告やメッセージが来た時に、このスマホの画面に通知が出ます（無料）。'}${isIOS()&&!standalone()?'<br>※ iPhoneは、先に「共有」→「ホーム画面に追加」をして、そのアイコンから開いてください。':''}</small>
+  ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button></div>`}
 
 // ================= お野菜十勇士のお祝い（アプリの中だけ・費用0）=================
 const CHEER=[
@@ -187,7 +211,7 @@ async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;const m
  const it={hid:h.id,uid:uid(),gname:nm,tn:h.tn||'',text:String(h.text||'').slice(0,300),t:Date.now(),st:'wait'};
  try{const r=await fs().collection('hwRep').add(it);G.R.unshift(Object.assign({id:r.id},it))}catch(e){alert('送れませんでした：'+(e.code||e.message));gDraw();return}
  // すぐ担当トレーナーへ（管理画面の💌・LINEメニューの「💌 ゲストから新着」。通数は使わない）
- if(h.tn&&h.tn!==OWNER_NAME)fs().collection('gMsgs').add({uid:uid(),gname:nm,dir:'g2t',from:nm,fromUid:uid(),owner:false,tr:h.tn,kind:'msg',text:`✅ 宿題を1回やりました！ スタンプをお願いします🌸\n${line1(h.text).slice(0,80)}`,t:Date.now(),readG:0,readT:{}}).then(()=>sync(uid())).catch(e=>console.warn(e));
+ if(h.tn&&h.tn!==OWNER_NAME)fs().collection('gMsgs').add({uid:uid(),gname:nm,dir:'g2t',from:nm,fromUid:uid(),owner:false,tr:h.tn,kind:'hw',text:`✅ 宿題を1回やりました！ スタンプをお願いします🌸\n${line1(h.text).slice(0,80)}`,t:Date.now(),readG:0,readT:{}}).then(r=>{/* 担当トレーナーのLINEメニュー💌＋スマホ通知 */if(window.kqLineNotify)kqLineNotify(r.id)}).catch(e=>console.warn(e));
  gDraw();cheer('did',{tn:h.tn||''})}
 function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v)return;
  const L=G.L||[],R=G.R||[],op=L.filter(h=>h.st==='open'),past=L.filter(h=>h.st!=='open');let d=document.getElementById('kqhwg');
@@ -224,6 +248,7 @@ const css=document.createElement('style');css.textContent=`
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}
+.kqpush{background:#fff;border:2px dashed #9ccf8f;margin-bottom:10px}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
 .kqhwg{margin:4px 0 14px;padding:12px;border-radius:16px;background:#fffbea;border:3px solid #f2c230;box-shadow:0 2px 8px rgba(200,150,26,.15)}
 .kqhwgh{font-size:20px;font-weight:800;margin-bottom:8px;color:#7a5200}.kqhwgh b{display:inline-block;min-width:26px;text-align:center;background:#e8553c;color:#fff;border-radius:999px;font-size:15px;padding:1px 8px;vertical-align:middle}
 .kqgc{background:#fff;margin-bottom:8px}.kqgw{font-size:12px;color:#6a746a;margin-bottom:6px}
