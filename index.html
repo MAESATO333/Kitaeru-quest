@@ -2174,7 +2174,7 @@ function vGuild(){
 $('#who').onchange=e=>{S.current=e.target.value;save();render()};
 window.kensaToggle=()=>{S.kensa=!KS();save();render();toast(KS()?'検査モード：ぜんぶ表示します':'ふつうの表示にもどしました')};
 $('#myBtn').onclick=()=>{tab='mypage';render();window.scrollTo(0,0)};
-$('#hwBtn').onclick=()=>{const tr=ADMIN;tab=tr?'guild':'hero';render();setTimeout(()=>{const h=[...document.querySelectorAll('#view h2')].find(x=>x.textContent.includes(tr?'宿題を出す':'トレーナーからの宿題'));if(h)h.scrollIntoView({behavior:'smooth',block:'start'})},80)};
+$('#hwBtn').onclick=()=>{const tr=ADMIN;tab=tr?'guild':'hero';render();setTimeout(()=>{const hs=[...document.querySelectorAll('#view h2')];const h=tr?(hs.find(x=>x.textContent.includes('ゲストが宿題をやりました'))||hs.find(x=>x.textContent.includes('宿題を出す'))):hs.find(x=>x.textContent.includes('トレーナーからの宿題'));if(h)h.scrollIntoView({behavior:'smooth',block:'start'})},80)};
 $('#modeBtn').onclick=()=>{};
 render();
 
