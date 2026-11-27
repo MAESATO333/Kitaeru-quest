@@ -954,6 +954,23 @@ body::before { background: var(--bg); }
 /* 赤ペン文字起こし */
 .anno { display: flex; flex-direction: column; gap: 12px; }
 .anno h2 small { font-size: 13px; color: var(--muted); margin-left: 6px; font-family: var(--body); }
+.emo22 { background: #f6fbec; border: 2px solid #cfe3a8; border-radius: 16px; padding: 12px 14px; display: grid; gap: 8px; }
+.emo-h { font-weight: 800; font-size: 16px; } .emo-h small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.emo-move { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; font-weight: 800; font-size: 17px; }
+.emo-move small { font-weight: 600; font-size: 12.5px; color: var(--muted); }
+.emo-from { background: #fff; border: 2px solid #f6c9d6; border-radius: 12px; padding: 6px; } .emo-to { background: #fff; border: 2px solid #8cc152; border-radius: 12px; padding: 6px; }
+.emo-ar { font-size: 22px; color: #4f7d2a; }
+.emo-res { margin: 0; font-size: 14.5px; line-height: 1.6; } .emo-res .up { color: #2f8f3a; } .emo-res .dn { color: #c0392b; }
+.emo-bar { display: grid; grid-template-columns: repeat(22, 1fr); gap: 2px; }
+.emo-bar i { height: 22px; border-radius: 4px; background: #f3d6dc; font: 800 10px/22px inherit; font-style: normal; text-align: center; color: #fff; }
+.emo-bar i.mid { background: #f5e6b8; } .emo-bar i.hi { background: #cfe8b0; }
+.emo-bar i.s { background: #e86a8a; } .emo-bar i.t { background: #2f8f3a; }
+.emo-lab { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.emo-feel, .emo-me { margin: 0; font-size: 13.5px; color: var(--muted); }
+.emo-up { background: #fff; border-left: 4px solid #8cc152; border-radius: 8px; padding: 8px 10px; font-size: 15px; line-height: 1.6; } .emo-up b { display: block; font-size: 13px; color: #4f7d2a; }
+.emo-list summary { cursor: pointer; font-size: 13.5px; color: #4f7d2a; font-weight: 700; }
+.emo-list ol { margin: 6px 0 0; padding-left: 1.6em; font-size: 13px; line-height: 1.5; } .emo-list li { margin: 3px 0; } .emo-list li small { display: block; color: var(--muted); } .emo-list li.on { background: #fff6c9; border-radius: 6px; }
+.emo-chip { display: inline-block; font-size: 11px; font-weight: 700; background: #f6fbec; border: 1px solid #cfe3a8; color: #4f7d2a; border-radius: 999px; padding: 0 7px; margin: 0 4px 2px; }
 .hsum { background: #fff6f8; border: 2px solid #f6c9d6; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .hs-real span { font-weight: 800; color: #c2416b; font-size: 13px; }
 .hs-real p { margin: 4px 0 0; font-size: 17px; font-weight: 700; line-height: 1.6; }
@@ -2319,6 +2336,35 @@ let samplePromise = (window.claude?.use ? window.claude.use("sample") : Promise.
   .then(sm => { if (!sm || window.TALK_SA) return sm; const cut = o => { if (o && typeof o === "object" && "feature" in o) { o = { ...o }; delete o.feature; } return o; };
     const f = (i, o) => sm(i, cut(o)); f.json = (i, o) => sm.json(i, cut(o)); if (sm.limits) f.limits = (...a) => sm.limits(...a); return f; });
 
+/* v59 MITSUさん：エイブラハムの感情22段階（感情リスト・類義語つき）。1がいちばん上（喜び・感謝）、22がいちばん下。
+   分析では「お客様の心が何段階 → 何段階まで上がったか」と「あと1段階上げる一言」に使う。AIへの指示には短い版だけを送る（料金をふやさない） */
+const EMO22 = [
+  [1, "喜び・感謝・自由・愛・パワー", "喜び、幸福、感動、愛情、感謝、自信、達成感、安心感、満足、尊敬", "歓喜、うれしさ、晴れやかさ、至福、感無量、心温まる、信頼感、誇り"],
+  [2, "情熱", "興奮、勇気", "やる気、闘志、熱中、没頭、やりがい、冒険心、燃える心"],
+  [3, "熱意・やる気・幸福感", "楽しさ、期待、肯定感", "ワクワク、うきうき、元気いっぱい、自分ならできる"],
+  [4, "ポジティブな期待・信念", "信頼", "信念、安心して任せられる、見守る気持ち、委ねる"],
+  [5, "楽観", "希望、自信", "前向き、信じている、きっとうまくいく、心晴れやか"],
+  [6, "ポジティブな期待", "期待、安心感", "心待ち、安心して待てる、未来への穏やかな信頼"],
+  [7, "満足", "満足", "まあまあ、ほどほど、居心地のよさ、平穏、安定感"],
+  [8, "退屈", "退屈", "倦怠、無関心、ぼんやり、時間を持て余す、飽きる"],
+  [9, "イライラ・焦燥感", "焦り、苛立ち、もどかしさ", "落ち着かない、歯がゆい、先を急ぐ気持ち、空回り"],
+  [10, "落胆", "落胆、がっかり、失望", "期待外れ、しょんぼり、気落ち、切なさ"],
+  [11, "不満", "不安、満たされない", "物足りなさ、フラストレーション、心残り、空虚感"],
+  [12, "疑い", "疑い、誤解された", "不信感、猜疑心、信じきれない、引っかかる感覚"],
+  [13, "心配", "心配、警戒、緊張", "不安、懸念、胸騒ぎ、身構える、用心"],
+  [14, "非難（他者への怒り）", "怒り、恨み、拒絶感、被害感", "批判、腹立たしさ、責めたい気持ち、不当感"],
+  [15, "落胆（自責）", "後悔、罪悪感、羞恥", "自責の念、恥ずかしさ、しくじった"],
+  [16, "落ち込み・憂鬱", "悲しみ、孤独、無力感", "虚しさ、孤立感、しんどい、心が沈む"],
+  [17, "復讐", "恨み、拒絶感", "仕返し、怒りの余韻、攻撃的感情、執念"],
+  [18, "怒り（自己・他者）", "怒り、苛立ち", "激怒、かっとなる、キレる"],
+  [19, "憎しみ・自己嫌悪", "劣等感、羨望、優越感", "ねたみ、嫉妬、自己嫌悪、比較"],
+  [20, "罪悪感・無価値感", "罪悪感、自信喪失", "自分を許せない、価値がないと感じる"],
+  [21, "無力感・あきらめ", "無力感、絶望、諦め", "どうせ無理、やる気が出ない"],
+  [22, "恐れ・悲嘆・無気力", "恐れ、混乱、倦怠感、疎外感", "恐怖、逃げたい気持ち、閉じこもりたい"]
+];
+const emoName = n => { const e = EMO22[Math.round(+n) - 1]; return e ? e[1] : ""; };
+const EMO_PROMPT = `感情の22段階（1がいちばん上。数字が小さいほど良い気持ち）：${EMO22.map(e => e[0] + e[1] + "（" + e[2].split("、").slice(0, 3).join("・") + "）").join(" / ")}
+emoのルール：${"お客様"}の気持ちを上の段階で判定する。startは会話の最初、endは最後。meは分析する人の段階。upは「いまの段階から1つ上げる（数字を1つ小さくする）」ための、そのまま言える一言。段階は発言の根拠から推測する。19〜22は決めつけず、体調や心の深い不調には触れずに看護師（健康管理室）への相談をすすめる。annotのemoは、その行の時点の${"お客様"}の段階。`;
 const NURSE_ANALYSIS = `
 この会話では、分析する人はジムの健康管理室の看護師です。通常の観点に加えて、次も評価し、cautions・improvements・practiceに反映してください。
 - 健康管理カウンセリングの流れ：あいさつと目的の説明 → 体調・既往歴・服薬・健診結果の確認 → 生活習慣（運動・食事・睡眠・仕事）の聞き取り → 目標の共有 → 安全に配慮した運動の提案 → 次回の確認、が押さえられているか。
@@ -2375,7 +2421,8 @@ ${meta.liveShare != null ? `- ライブ計測の話す割合（ボタン計測�
 ${mindPromptPart()}
   "categories": {"c01": {"count": 回数, "quality": 1〜5, "example": "その型の代表的な原文"}, ...},
   "heart": {"real": "${M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者")}のいちばんの本音（心の声として1文）", "wants": ["本当はほしいもの・叶えたいこと（2〜3）"], "fears": ["不安・ためらい・言えずにいること（2〜3）"], "keys": ["この人の心を動かすアプローチのコツ（3つ、具体的に）"]},
-  "annot": [{"l": 行番号（会話のL番号）, "think": "この発言をした人の頭の中（思考・ねらい）", "heart": "${M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者")}の心の声（一人称の本音。相手の発言ならその裏の本音、こちらの発言ならそれを聞いた直後の気持ち）", "sync": "共鳴 か ズレ か 空文字", "why": "共鳴・ズレの理由（短く）", "fix": "赤ペン：直したほうがいい点（分析する人の発言のときだけ。なければ空）", "better": "こう言うと良い（セリフ。なければ空）", "approach": "この心の声へのアプローチ（次に聞く・言うと良いこと）", "temp": ${M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者")}の気持ちの温度 0〜10}]
+  "annot": [{"l": 行番号（会話のL番号）, "think": "この発言をした人の頭の中（思考・ねらい）", "heart": "${M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者")}の心の声（一人称の本音。相手の発言ならその裏の本音、こちらの発言ならそれを聞いた直後の気持ち）", "sync": "共鳴 か ズレ か 空文字", "why": "共鳴・ズレの理由（短く）", "fix": "赤ペン：直したほうがいい点（分析する人の発言のときだけ。なければ空）", "better": "こう言うと良い（セリフ。なければ空）", "approach": "この心の声へのアプローチ（次に聞く・言うと良いこと）", "temp": ${M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者")}の気持ちの温度 0〜10, "emo": 感情の段階 1〜22}],
+  "emo": {"start": 最初の段階 1〜22, "end": 最後の段階 1〜22, "start_feel": "最初の気持ち（短く）", "end_feel": "最後の気持ち（短く）", "why": "段階が上がった・下がった理由（1文）", "me": 分析する人の段階 1〜22, "up": "あと1段階上げる一言（話し言葉で）"}
 }
 annot（赤ペン文字起こし）のルール：
 - 会話の中で大事な行を選び、最大30行。両方の話者の行を入れる。会話の最初から最後まで、流れがわかるように選ぶ。
@@ -2387,6 +2434,7 @@ categoriesは、分析する人の発言を下の24の「トークの型」に�
 ${CATS.map(([id, n]) => id + " " + n).join(" / ")}
 ${modeExtraAnalysis()}${/看護師|健康管理/.test(meta.scene + (meta.roleplayScene || "")) ? NURSE_ANALYSIS : ""}${/333YOGA(?!研究科)|高額/.test(meta.scene + (meta.roleplayScene || "")) ? PREMIUM_ANALYSIS : ""}${progAnalysis(meta.scene + (meta.roleplayScene || ""))}${/退会/.test(meta.scene + (meta.roleplayScene || "")) ? QUIT_ANALYSIS + (meta.hidden ? `- お客様役が隠していた${meta.hidden}　担当者がこれを聞き出せたかを必ず評価し、summaryの最後に「今回の本当の理由は〜でした」と一言入れてください。\n` : "") : ""}${MODE === "sales" && comp.list.length ? "\n会話の中でお客様が他のジム・スタジオと比べた場面があれば、競合の悪口を言わずに、自社の価値をお客様の目的に結びつけて返せたかも評価し、cautionsかimprovementsに入れてください。\n" : ""}${meta.roleplay ? "\nこれはAIのお客様とのテキストのロールプレイです。テンポは発言の長さとキャッチボールで評価してください。\n" : ""}${meta.stage ? `\nこの人は今「${meta.stage.name}」（条件: ${meta.stage.how}）に挑戦中です。この観点も意識して講評してください。\n` : ""}
 ${mindPromptRules()}
+${EMO_PROMPT.replaceAll("お客様", M3("お客様", "相手", "ゲスト", "受講者", "会議の参加者"))}
 missed_pointsは最大4件、cautionsは3〜5件、improvementsは3〜5件。repeatsは無ければ空配列。
 
 # 会話
@@ -2793,6 +2841,7 @@ function annotHTML(r) {
       </div>
       ${(h.keys || []).length ? `<div class="hs-keys"><b>🔑 心を動かすアプローチ</b><ol>${li(h.keys)}</ol></div>` : ""}
     </div>` : ""}
+    ${emoHTML(ai.emo, other)}
     ${ann.length ? `<div class="aflow">
       <div class="aflow-top"><b>${esc(other)}の気持ちの温度</b><span class="pill ok">共鳴 ${nSync}</span><span class="pill ng">ズレ ${nGap}</span></div>
       ${annotTempSVG(rows)}
@@ -2804,13 +2853,32 @@ function annotHTML(r) {
         <div class="a-say"><span class="a-no num">${i + 1}</span><span class="a-sp">${esc(x.speaker || "")}</span>${a?.sync ? `<span class="a-sync">${a.sync === "共鳴" ? "🤝 共鳴" : "⚡ ズレ"}</span>` : ""}<p>${esc(x.text)}</p></div>
         ${a ? `<div class="a-notes">
           ${a.think ? `<div class="n think"><b>💭 ${mine ? "頭の中" : esc(x.speaker || other) + "の頭の中"}</b>${esc(a.think)}</div>` : ""}
-          ${a.heart ? `<div class="n heart"><b>💗 ${esc(other)}の心の声</b>「${esc(a.heart)}」</div>` : ""}
+          ${a.heart ? `<div class="n heart"><b>💗 ${esc(other)}の心の声</b>${emoName(a.emo) ? `<span class="emo-chip">第${Math.round(+a.emo)}段階 ${esc(emoName(a.emo))}</span>` : ""}「${esc(a.heart)}」</div>` : ""}
           ${a.why && a.sync ? `<div class="n why">${a.sync === "共鳴" ? "🤝" : "⚡"} ${esc(a.why)}</div>` : ""}
           ${a.fix || a.better ? `<div class="n red">${a.fix ? `<b>✎ 赤ペン</b>${esc(a.fix)}` : ""}${a.better ? `<span class="better">→「${esc(a.better)}」</span>` : ""}</div>` : ""}
           ${a.approach ? `<div class="n key"><b>🔑 アプローチ</b>${esc(a.approach)}</div>` : ""}
         </div>` : ""}
       </li>`; }).join("")}</ol>` : ""}
   </section>`;
+}
+/* v59 感情22段階：何段階 → 何段階まで上がったか＋あと1段階上げる一言 */
+function emoHTML(e, other) {
+  if (!e) return "";
+  const s = Math.round(+e.start), t = Math.round(+e.end), m = Math.round(+e.me);
+  if (!emoName(s) || !emoName(t)) return "";
+  const d = s - t, msg = d > 0 ? `<b class="up">${d}段階アップ！</b>` : d < 0 ? `<b class="dn">${-d}段階ダウン</b>` : `<b>そのまま</b>`;
+  const cells = EMO22.map(([n]) => `<i class="${n === s ? "s" : ""}${n === t ? " t" : ""}${n <= 7 ? " hi" : n <= 8 ? " mid" : ""}" title="第${n}段階 ${esc(emoName(n))}">${n === s || n === t ? n : ""}</i>`).join("");
+  return `<div class="emo22">
+    <div class="emo-h">🌈 ${esc(other)}の感情の段階 <small>エイブラハムの22段階（1がいちばん上）</small></div>
+    <div class="emo-move"><span class="emo-from">第${s}段階<br><small>${esc(emoName(s))}</small></span><span class="emo-ar">→</span><span class="emo-to">第${t}段階<br><small>${esc(emoName(t))}</small></span></div>
+    <p class="emo-res">${msg}${e.why ? `　${esc(e.why)}` : ""}</p>
+    <div class="emo-bar" aria-label="感情の段階 1から22">${cells}</div>
+    <div class="emo-lab"><span>1 喜び</span><span>8 退屈</span><span>22 恐れ</span></div>
+    ${e.start_feel || e.end_feel ? `<p class="emo-feel">最初「${esc(e.start_feel || "")}」→ 最後「${esc(e.end_feel || "")}」</p>` : ""}
+    ${e.up ? `<div class="emo-up"><b>🗣 あと1段階上げる一言</b>「${esc(e.up)}」</div>` : ""}
+    ${emoName(m) ? `<p class="emo-me">あなたの段階：第${m}段階 ${esc(emoName(m))}</p>` : ""}
+    <details class="emo-list"><summary>感情22段階のリストを見る</summary><ol>${EMO22.map(([n, nm, w, y]) => `<li class="${n === t ? "on" : ""}"><b>${esc(nm)}</b><small>${esc(w)}／${esc(y)}</small></li>`).join("")}</ol></details>
+  </div>`;
 }
 function categoriesHTML(ai) {
   const used = CATS.filter(([id]) => cat(ai, id).count > 0);
