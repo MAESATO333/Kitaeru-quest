@@ -3084,7 +3084,9 @@ async function loadGuest(force){const d=db();if(!d||!window.AUTH||!AUTH.user||AU
   try{const q=await d.collection('bookings').where('uid','==',AUTH.user.uid).get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));GB=a}catch(e){console.warn('bookings',e);GB=GB||[]}busy=0;lastLoad=Date.now();drawGuest()}
 setInterval(()=>{if(document.hidden||(ADMIN&&window._bkD))return;if(ADMIN)loadAdmin();else loadGuest()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(ADMIN)loadAdmin(1);else loadGuest(1)}});
-const upd=async(id,o)=>{await db().doc('bookings/'+id).update(o)};
+// 予約を変えた直後：司令塔が「333GYM予約 キタエル・クエスト」Googleカレンダーに書き直す（トレーナーの時だけ。2026-11-27 MITSUさん）
+const calSync=()=>{try{if(!ADMIN||!window.AUTH||!AUTH.user)return;AUTH.user.getIdToken().then(t=>fetch('https://line-shireitou.goal0531.workers.dev/api/kq/cal/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t})})).catch(e=>console.warn('cal sync',e))}catch(e){}};
+const upd=async(id,o)=>{await db().doc('bookings/'+id).update(o);calSync()};
 
 // ---------- 管理画面 ----------
 function panelA(){if(!ADMIN||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let s=document.getElementById('yoy');
@@ -3203,7 +3205,7 @@ function form(){const A=document.getElementById('yform');if(!A)return;const ed=w
       const o={uid:f.uid,gname:f.gname,studio:f.studio,date:f.date,time:f.time,min:f.min,prog:f.prog,tr:f.tr,memo:f.memo||'',st:'kari',by:tnm(),t:Date.now(),why:ed&&ed.why||'',req:''};
       try{if(ed){const old=BK.find(r=>r.id===ed.id)||{};o.hist=(old.hist||[]).concat([`${jp(old.date,old.time)} ${old.studio}→${jp(f.date,f.time)} ${f.studio}（${tnm()}）`]);await db().doc('bookings/'+ed.id).set(o);news('booking',`📅 予約の組みなおし：${f.gname}さん ${jp(f.date,f.time)} ${f.studio}（${f.prog}・担当 ${f.tr}）理由：${ed.why}`)}
         else{await db().collection('bookings').doc().set(o);news('booking',`📅 仮予約を送りました：${f.gname}さん ${jp(f.date,f.time)} ${f.studio}（${f.prog}・担当 ${f.tr}／${tnm()}）`)}
-        window._bkD=null;window._bkEdit=null;say('📩 ゲストに仮予約を送りました');}catch(e){alert('送れませんでした：'+(e.code||e));sb.disabled=false}loadAdmin(1)};return}
+        window._bkD=null;window._bkEdit=null;calSync();say('📩 ゲストに仮予約を送りました');}catch(e){alert('送れませんでした：'+(e.code||e));sb.disabled=false}loadAdmin(1)};return}
   const v=Object.assign({uid:'',date:nextOpen(),time:'10:00',min:60,studio:'3Bスタジオ',prog:'加圧トレ',tr:tnm(),memo:''},D),G=GU||[];
   A.innerHTML=`<div class="yform">${ed?`<div class="ywarn">✏ ${E(v.gname)}さんの予約を組みなおしています${ed.why?'（'+E(ed.why)+'）':''}</div>`:'<b class="yft">＋ 予約を組む</b>'}
    ${ed?'':`<label>ゲスト<input type="search" id="yq" placeholder="🔍 名前でさがす"><select id="yg" size="1"><option value="">ゲストを選んでください</option>${G.map(g=>`<option value="${E(g.uid)}" ${g.uid===v.uid?'selected':''}>${E(g.name)}さん${g.coach?'（担当 '+E(g.coach)+'）':''}</option>`).join('')}</select></label>${G.length?'':'<small class="muted">ログインできるゲスト（在籍）がまだいません。</small>'}`}
