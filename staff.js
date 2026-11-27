@@ -433,10 +433,10 @@ async function gNameMap(todo){const map=await gMapLoad();// まだカタカナ�
 //   取り込んだ予定（gid あり）の、もとの文（otext。無ければ今の文）から名前を集め、名前あわせのあと文を書きかえる。何回でもやり直せる。
 async function gFix(btn){if(!isOwn())return;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
   try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid)L.push({id:d.id,x})});
-    const names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].sort((a,b)=>a.localeCompare(b,'ja'));
+    const map0=await gMapLoad(),names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].filter(n=>!map0[n]).sort((a,b)=>a.localeCompare(b,'ja'));
     if(!L.length){alert('取り込める予定はありませんでした。');return}
     if(!names.length){alert(`✅ 取り込みずみの予定 ${L.length}件は、名前もそろっています。`);return}
-    const map=await gNameDialog(names,await gMapLoad(),'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
+    const map=await gNameDialog(names,map0,'🔤 ゲスト名をカタカナに直す','保存して予定を直す');if(!map)return;
     const ch=L.map(r=>{const o0=r.x.otext||r.x.text,t=gApply(o0,map);return t!==r.x.text||!r.x.otext?{id:r.id,text:t,otext:o0}:null}).filter(Boolean);
     let n=0;for(let i=0;i<ch.length;i+=100){const bt=db().batch();ch.slice(i,i+100).forEach(c=>bt.update(db().collection('shifts').doc(c.id),{text:c.text,otext:c.otext}));await bt.commit();n=Math.min(i+100,ch.length);btn.textContent=`⏳ 直しています… ${n}/${ch.length}`}
     await load(1);draw();alert(`🔤 ${ch.filter(c=>c.text!==c.otext).length}件の予定の名前をカタカナにしました`)}
