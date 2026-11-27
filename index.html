@@ -383,6 +383,13 @@ body.adminv .pvsw a.on{background:#9b2f5e}
 #tevlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}#tevlist li{background:#fafdf3;border-radius:10px;padding:6px 10px;font-size:12px}.tevd{font-weight:800;color:#4a5a3a}.tevv{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}.tevv b{color:#e8452c}.tevm{margin-top:2px;color:var(--muted)}
 .gtag{font-size:10px;background:#e8f0fe;color:#1a56c4;border-radius:6px;padding:1px 5px;margin-left:4px}
 body.adminv #myBtn{display:none}
+.kqrec{background:#f3f9e8;border:2px solid #cfe5a8;border-radius:14px;padding:10px 12px}.kqrh{font-weight:700;color:#2f6d2a;margin-bottom:6px}
+.kqdt{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;align-items:end}.kqdt label{font-size:13px}
+.kqkind{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.kqkind span{font-size:13px;color:var(--muted)}
+.kqkind button{border:2px solid #cfe5a8;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--chalk)}.kqkind button.on{background:#dff0c4;border-color:#3f9a3a;font-weight:700}
+.kqnote{display:block;font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}
+.kqlock{background:#fffbe6;border:2px solid #f0b400;border-radius:14px;padding:10px 12px;margin-bottom:8px}.kqlock b{display:block;color:#9b2f5e;font-size:15px}.kqlock small{font-size:12px;color:var(--muted);line-height:1.6}
+.kqpl{list-style:none;margin:0;padding:0}.kqpl li{position:relative;border-top:1px dashed #cfe5a8;padding:8px 30px 8px 0}.kqpl li small{color:var(--muted);font-size:12px}.kqpl li p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}.kqpl li button{position:absolute;right:0;top:8px;border:0;background:none;color:var(--muted);cursor:pointer}
 .mysum{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px}.mysum b{display:block;font-family:var(--display);font-size:20px;color:#2f6d2a}.mysum small{font-size:11px;color:var(--muted)}
 .mymood{display:flex;flex-wrap:wrap;gap:4px}.mymood button{font-size:20px;background:#fff;border:2px solid #e3ecd0;border-radius:12px;padding:2px 6px}.mymood button.on{border-color:#e8452c;background:#fff3ef}
 .mydia,.myrec{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.mydia li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;align-items:start;background:#fafdf3;border-radius:12px;padding:8px}.mydia .mdm{font-size:22px}.mydia small{font-size:11px;color:var(--muted)}.mydia p{margin:2px 0 0;font-size:14px;white-space:pre-wrap}.mydia button{background:none;border:0;color:#b0b8a0;font-size:14px}
@@ -1637,7 +1644,8 @@ function gain(m,stat,xp,text,extra={}){
   if(!extra.by&&m.boost>0&&(stat==='str'||stat==='end')){xp=Math.round(xp*1.5);m.boost--;boosted=true;text+='（気合ブースト×1.5）';}
   const before=levelOf(total(m)).lv, cb=classOf(m);
   m.stats[stat]+=xp;m.weekXp+=xp;
-  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?TN():undefined,to:extra.by?m.id:undefined,text,xp,stat,t:Date.now(),cheers:[],pb:extra.pb});
+  /* 2026-11-27 記録の日時を選べる（kiroku.js）：extra.at＝選んだ日時（先の時間は今に直す） */const _T=(extra&&extra.at>0)?Math.min(extra.at,Date.now()):Date.now();if(_T<Date.now()-6e4&&window.kqBackfill)kqBackfill(m,_T,xp);
+  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?TN():undefined,to:extra.by?m.id:undefined,text,xp,stat,t:_T,cheers:[],pb:extra.pb});
   const after=levelOf(total(m)).lv, ca=classOf(m);
   save();
   if(m.id===S.current&&after>before){
@@ -3308,6 +3316,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="meal.js"></script>
 <script src="rank.js"></script>
 <script src="okaeri.js"></script>
+<script src="kiroku.js"></script>
 <script src="body.js"></script>
 <script src="iwai.js"></script>
 <script src="report.js"></script>
