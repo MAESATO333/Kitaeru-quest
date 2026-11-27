@@ -64,6 +64,9 @@ const CALM={
 // トレーニングの翌日の「昨日はありがとう」の書き出し（MITSUさん 2026-11-27）
 const TY={v:['昨日はジムに来てくれて、ありがとう！','昨日のトレーニング、ほんとにおつかれさま！ ありがとう！','昨日の{n}、すっごくかっこよかったよ！ ありがとう！','昨日はがんばってくれて、ありがとう！ 筋肉痛は成長のしるしだよ！','昨日の汗、ちゃんと届いてるよ！ ありがとう！','昨日の努力に、十勇士みんなで感謝してるよ！'],
  s:['昨日はご来館いただき、ありがとうございました！','昨日のトレーニング、本当にお疲れさまでした。ありがとうございました！','昨日のがんばりに、心から感謝しています！','昨日はありがとうございました！ 筋肉痛は、からだが育っているサインです。','昨日も一緒にトレーニングできて、うれしかったです。ありがとうございました！','昨日の努力、しっかり見ていました。ありがとうございました！']};
+// 久しぶりに来た時の書き出し（退会防止：責めない・理由を聞かない・来てくれたことを喜ぶ）
+const WB={v:['おかえり！ ずっと待ってたよ〜！','わぁ、{n}だ！ 会いたかったよ！','おかえりなさい！ ミドリ村がぱっと明るくなった！','来てくれてうれしい！ おかえり！','おかえり！ また会えて、十勇士みんな大よろこびだよ！'],
+ s:['おかえりなさい！ お会いできて本当にうれしいです。','お待ちしていました！ 来てくださってありがとうございます。','おかえりなさい！ 今日はご自分のペースでいきましょう。','また一緒にトレーニングできて、うれしいです！','おかえりなさい！ 久しぶりでも大丈夫、からだはちゃんと覚えています。']};
 const HK='kq-cheer-hist';
 const hist=()=>{try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return []}};
 const remember=k=>{try{const h=hist();h.push(k);localStorage.setItem(HK,JSON.stringify(h.slice(-300)))}catch(e){}};
@@ -78,10 +81,10 @@ const shuf=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=rnd(k+1);[a[k],
 let ORD=null,ORDT=0;const ord=()=>{if(!ORD||Date.now()-ORDT>5000)ORD=[shuf(CARE),shuf(LIFT)];ORDT=Date.now();return ORD};
 function make(kind,who,i,v){const P=who==='v'?V:S,HP=who==='v'?HV:HS,H=new Set(hist());
  if(v.storm){const C=CALM[who];for(let tries=0;tries<12;tries++){const a=rnd(C.length),b=rnd(C.length);if(a===b)continue;const key=`calm${who}${a}.${b}`;if(H.has(key)&&tries<11)continue;remember(key);return fill(`${C[a]} ${C[b]}`,v)}return fill(C[0],v)}
- const core=kind==='lvup'||kind==='streak'||kind==='arrive'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':c0[i%c0.length];const h2=O[1][i%O[1].length];
+ const core=kind==='lvup'||kind==='streak'||kind==='arrive'||kind==='welcome'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':kind==='welcome'&&i<2?['stay','mot'][i]:c0[i%c0.length];const h2=O[1][i%O[1].length];
  for(let tries=0;tries<12;tries++){
   const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];const PC=kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}|宿題/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
-  const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):kind==='thanks'?TY[who]:P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
+  const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):kind==='thanks'?TY[who]:kind==='welcome'&&i<2?WB[who]:P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
   const key=`${kind}${who}${a===P.open?'o':'s'}${ia}.${core}${ib}.${h1}${ic}.${h2}${id}`;
   if(H.has(key)&&tries<11)continue;remember(key);
   return fill(`${a[ia]} ${PC[ib]} ${C1[ic]} ${HP[h2][id]}`,v)}}
