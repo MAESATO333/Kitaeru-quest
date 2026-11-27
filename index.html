@@ -2343,14 +2343,15 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
   else{box.innerHTML=`<div class="rqh">ようこそ333GYMへ！<br><b>${esc(u.email||'')}</b> で入会を申しこみます。<br>お名前と生年月日を入れて「入会を申しこむ」を押してください。</div>
     <label>お名前<input id="rqname" maxlength="20" autocomplete="name" value="${esc(u.displayName||'')}"></label>
     <label>生年月日<input id="rqbirth" type="date" min="1920-01-01" max="${new Date().toISOString().slice(0,10)}" value="1980-01-01"></label>
+    <label>担当トレーナー<small style="font-weight:400">（わからなければ、そのままでOK）</small><select id="rqcoach" style="font-size:16px;padding:10px;border-radius:10px;border:2px solid #d6e6b0"><option value="">わからない（あとで決める）</option>${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>
     <button type="button" class="gb" id="rqsend">入会を申しこむ</button>${out}`;
     $g('rqsend').onclick=async()=>{const name=$g('rqname').value.trim();if(!name){msg('お名前を入れてください');return}
       const birth=$g('rqbirth').value;if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}$g('rqsend').disabled=true;
       // 担当トレーナーは、承認するときにジムで決める（申しこみ画面では聞かない）
-      const base={email:(u.email||'').toLowerCase(),name,coach:'',t:Date.now()};
+      const coach=(($g('rqcoach')||{}).value)||'',base={email:(u.email||'').toLowerCase(),name,coach,t:Date.now()};
       if(name.replace(/\s/g,'')===SITE_ADMIN){msg('その名前は使えません');$g('rqsend').disabled=false;return}
       // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員として登録。ONでないとき・ルールが許さないときは、ふつうの申しこみ
-      try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){await db.doc('roles/'+u.uid).set({role:'member',email:base.email,name,birth,via:'test',t:Date.now()});return}}catch(e){console.warn('test join',e)}
+      try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){const r0={role:'member',email:base.email,name,birth,via:'test',t:Date.now()};try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}return}}catch(e){console.warn('test join',e)}
       try{try{await rq.set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await rq.set(Object.assign({msg:'生年月日：'+birth},base))}if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
@@ -2483,7 +2484,11 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
     try{const q=await db.collection('requests').get();q.forEach(()=>nReq++)}catch(e){}
     try{const q=await db.collection('profiles').get();q.forEach(x=>pf[x.id]=x.data())}catch(e){console.warn('profiles',e);pf=null}
     // テスト期間に自分で登録した人の生年月日（roles.birth）を、ゲスト名簿（profiles）へ写す
-    if(pf)a.forEach(x=>{const o=pf[x._id]||{};if(x.birth&&!o.birth){const w={name:o.name||x.name||'',birth:x.birth};if(!o.joinDate)w.joinDate=new Date(x.t||Date.now()).toISOString().slice(0,10);pf[x._id]=Object.assign({},o,w);db.doc('profiles/'+x._id).set(w,{merge:true}).catch(e=>console.warn('profiles',e))}});
+    // 本人が選んだ担当トレーナー（roles.coach）は、名簿と「担当ゲスト」一覧（guests）にも入れる（1回だけ：profiles.tsync）
+    if(pf){const ts=a.filter(x=>x.via==='test'&&!(pf[x._id]||{}).tsync);let gs=null;if(ts.some(x=>x.coach))try{gs={};(await db.collection('guests').get()).forEach(d=>gs[String(d.data().name||'').replace(/[\s　]/g,'')]=1)}catch(e){gs=null}
+      for(const x of ts){const o=pf[x._id]||{},w={tsync:1};if(!o.name)w.name=x.name||'';if(x.birth&&!o.birth)w.birth=x.birth;if(x.coach&&!o.coach)w.coach=x.coach;if(!o.joinDate)w.joinDate=new Date(x.t||Date.now()).toISOString().slice(0,10);
+        if(x.coach&&gs&&x.name&&!gs[x.name.replace(/[\s　]/g,'')])try{await db.collection('guests').add({name:x.name,coach:x.coach,by:TN(),t:Date.now()})}catch(e){console.warn('guests',e)}
+        pf[x._id]=Object.assign({},o,w);db.doc('profiles/'+x._id).set(w,{merge:true}).catch(e=>console.warn('profiles',e))}}
     const last=x=>x.lastSeen||x.t||0,act=a.filter(x=>x.role==='member').sort((x,y)=>last(x)-last(y)),left=a.filter(x=>x.role==='left').sort((x,y)=>(y.leftAt||0)-(x.leftAt||0)),lp=a.filter(x=>x.role!=='left'&&x.leavePlan).sort((x,y)=>(x.leavePlan.date||'').localeCompare(y.leavePlan.date||'')),old=act.filter(x=>now-last(x)>30*DAY),
       pz=a.filter(x=>x.role==='pause').sort((x,y)=>(x.pausedAt||0)-(y.pausedAt||0)),pd=x=>Math.floor((now-(x.pausedAt||now))/DAY),pSoon=pz.filter(x=>pd(x)>=335),
       pr=act.filter(x=>x.pauseReq),nw=act.filter(x=>now-(x.t||0)<=30*DAY).sort((x,y)=>(y.t||0)-(x.t||0)),
