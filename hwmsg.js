@@ -77,7 +77,7 @@ function make(kind,who,i,v){const P=who==='v'?V:S,HP=who==='v'?HV:HS,H=new Set(h
  if(v.storm){const C=CALM[who];for(let tries=0;tries<12;tries++){const a=rnd(C.length),b=rnd(C.length);if(a===b)continue;const key=`calm${who}${a}.${b}`;if(H.has(key)&&tries<11)continue;remember(key);return fill(`${C[a]} ${C[b]}`,v)}return fill(C[0],v)}
  const core=kind==='lvup'||kind==='streak'||kind==='arrive'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':c0[i%c0.length];const h2=O[1][i%O[1].length];
  for(let tries=0;tries<12;tries++){
-  const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];const PC=kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
+  const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];const PC=kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}|宿題/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
   const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
   const key=`${kind}${who}${a===P.open?'o':'s'}${ia}.${core}${ib}.${h1}${ic}.${h2}${id}`;
   if(H.has(key)&&tries<11)continue;remember(key);
