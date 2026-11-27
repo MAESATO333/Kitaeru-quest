@@ -76,14 +76,14 @@ function close(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`$
 function undo(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`${h.gname}さんの宿題を取り消しますか？\nゲストの画面からも消えます。`))return;
  fs().collection('hw').doc(id).delete().then(()=>{T.mine=T.mine.filter(x=>x.id!==id);say('宿題を取り消しました');tDraw()}).catch(e=>alert('取り消せませんでした：'+(e.code||e.message)))}
 const stampBtns=r=>`<div class="kqsk">${Object.keys(SK).map(k=>`<button type="button" class="kqskb ${k}" data-kqst="${E(r.id)}" data-sk="${k}"><span>${SK[k][0]}</span>${SK[k][1]}<small>+${SK[k][2]}EXP</small></button>`).join('')}</div>`;
-function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
+function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;pDraw();
  let d=document.getElementById('kqhw');const anchor=document.getElementById('hwnotice');
  if(!d){if(!anchor)return;d=document.createElement('section');d.id='kqhw';d.className='kqhw';v.insertBefore(d,anchor)}
  const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:''};
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
  const repCard=(r,btn)=>`<div class="card kqrc"><div class="hwn"><small>ゲスト</small>${E(r.gname)}<span>さん</span></div><div class="hwwhen">✅ 宿題を1回やりました：${md(r.t)} ${hm(r.t)}${r.tn&&r.tn!==TN()?`・出した人：${E(r.tn)}`:''}</div><div class="muted kqtx">${E(r.text)}</div>${btn?stampBtns(r):''}</div>`;
- d.innerHTML=`${pushCard()}<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2><button type="button" class="kqundo kqrel" id="kqrel">🔄 最新にする</button>
+ d.innerHTML=`<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2><button type="button" class="kqundo kqrel" id="kqrel">🔄 最新にする</button>
   <p class="muted kqhwn">ゲストが［✅ 1回やった！］を押すと、すぐここに届きます。スタンプを1つ押すと、ゲストにEXPが入ります。</p>
   ${T.err?`<div class="card kqhwerr">⚠ ${E(T.err)}</div>`:''}
   <div class="stack">${W.length?W.map(r=>repCard(r,1)).join(''):`<div class="card muted">${T.at?'新しい報告はありません。':'読みこみ中…'}</div>`}</div>
@@ -107,7 +107,6 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
  const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{sb.disabled=true;const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due);sb.disabled=false;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';tDraw()}};
  d.querySelectorAll('[data-kqst]').forEach(b=>b.onclick=()=>{d.querySelectorAll(`[data-kqst="${b.dataset.kqst}"]`).forEach(x=>x.disabled=true);stamp(b.dataset.kqst,b.dataset.sk)});
  {const rl=d.querySelector('#kqrel');if(rl)rl.onclick=()=>{rl.disabled=true;rl.textContent='読みこみ中…';tLoad(true)}}
- {const pb=d.querySelector('#kqpbtn');if(pb)pb.onclick=()=>{pb.disabled=true;P.st==='on'?pushOffNow():pushOn()}}
  d.querySelectorAll('[data-kqclose]').forEach(b=>b.onclick=()=>close(b.dataset.kqclose));
  d.querySelectorAll('[data-kqundo]').forEach(b=>b.onclick=()=>undo(b.dataset.kqundo));
  const dm=d.querySelector('.kqmine');dm.ontoggle=()=>{T.open=dm.open};
@@ -127,7 +126,7 @@ async function api(path,body){const r=await fetch(SHIREI+path,{method:'POST',hea
 const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),3000))]);
 async function pushState(){if(!pushOk())return P.st='no';try{const reg=await swReady();if(!reg){P.st='off';return P.st}const sub=await reg.pushManager.getSubscription();let ep='';try{ep=localStorage.getItem(PK)||''}catch(e){}P.st=sub&&Notification.permission==='granted'&&ep===sub.endpoint?'on':Notification.permission==='denied'?'denied':'off'}catch(e){P.st='off'}return P.st}
 async function pushOn(){if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・クエストを「ホーム画面に追加」して、そのアイコンから開くと通知をオンにできます。':inLine()?'LINEの中では通知を使えません。Chrome（またはSafari）でキタエル・クエストを開いてください。':'このブラウザでは通知を使えません。';tDraw();return}
- try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg='通知が「許可しない」になっています。スマホの設定で、このサイトの通知を許可してください。';P.st='denied';tDraw();return}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){P.msg=isIOS()?'通知が「許可しない」になっています。iPhoneの［設定］→［通知］→［キタエル管理］→［通知を許可］をオンにしてから、もう一度押してください。':'通知が「許可しない」になっています。スマホの設定で、このサイトの通知を許可してください。';P.st='denied';tDraw();return}
   const k=await api('/api/kq/push/key');if(!k.ok)throw new Error('key');const reg=await swReady();if(!reg)throw new Error('sw');
   let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fromB64u(k.key)});
   const r=await api('/api/kq/push/sub',{fb_token:await AUTH.user.getIdToken(),sub:sub.toJSON()});
@@ -135,7 +134,13 @@ async function pushOn(){if(!pushOk()){P.msg=isIOS()?'iPhoneは、キタエル・
   try{localStorage.setItem(PK,sub.endpoint)}catch(e){}P.st='on';P.msg='🔔 オンにしました。テストの通知が届きます。';say('🔔 このスマホに通知が届くようにしました')}
  catch(e){console.warn('push',e);P.msg='オンにできませんでした（'+(e.message||e)+'）'}tDraw()}
 async function pushOffNow(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await api('/api/kq/push/off',{fb_token:await AUTH.user.getIdToken(),endpoint:sub.endpoint});await sub.unsubscribe()}try{localStorage.removeItem(PK)}catch(e){}P.st='off';P.msg='通知をオフにしました。';say('通知をオフにしました')}catch(e){P.msg='オフにできませんでした'}tDraw()}
+// 通知のカードは、管理ページのいちばん上に大きく出す（下の方にあると見つからないため 2026-11-27）
+function pDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;
+ let c=document.getElementById('kqpushtop');if(!c){c=document.createElement('section');c.id='kqpushtop'}
+ if(v.firstChild!==c)v.insertBefore(c,v.firstChild);
+ c.innerHTML=pushCard();const pb=c.querySelector('#kqpbtn');if(pb)pb.onclick=()=>{pb.disabled=true;P.st==='on'?pushOffNow():pushOn()}}
 function pushCard(){if(!P.st){P.st='off';pushState().then(()=>tDraw())}
+ if(P.st==='on')return `<div class="card kqpush on kqpmini"><span>🔔 このスマホに通知：<b>オン</b></span><button type="button" class="kqundo" id="kqpbtn">オフにする</button>${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}</div>`;
  return `<div class="card kqpush ${P.st==='on'?'on':''}"><div class="kqpt">${P.st==='on'?'🔔 このスマホに通知：<b>オン</b>':'🔕 このスマホに通知：<b>オフ</b>'}</div>
   <small>${P.st==='on'?'ゲストからの連絡（宿題の報告・メッセージ・予約の希望）が来ると、このスマホの画面に通知が出ます。':'オンにすると、ゲストから宿題の報告やメッセージが来た時に、このスマホの画面に通知が出ます（無料）。'}${isIOS()&&!standalone()?'<br>※ iPhoneは、先に「共有」→「ホーム画面に追加」をして、そのアイコンから開いてください。':''}</small>
   ${P.msg?`<div class="kqpm">${E(P.msg)}</div>`:''}<button type="button" class="${P.st==='on'?'kqundo':'btn-main'}" id="kqpbtn">${P.st==='on'?'通知をオフにする':'🔔 このスマホに通知を受け取る'}</button></div>`}
@@ -302,7 +307,7 @@ const css=document.createElement('style');css.textContent=`
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}
-.kqpush{background:#fff;border:2px dashed #9ccf8f;margin-bottom:10px}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
+.kqpush{background:#fffbe0;border:3px solid #f0b400;margin:0 0 12px;box-shadow:0 3px 0 #d39b00}.kqpush .kqpt{font-size:19px;font-weight:800}.kqpush .btn-main{font-size:19px;padding:14px 10px}.kqpmini{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;box-shadow:none}.kqpmini .kqundo{margin:0}.kqpmini .kqpm{width:100%;margin:0}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
 .kqhwg{margin:4px 0 14px;padding:12px;border-radius:16px;background:#fffbea;border:3px solid #f2c230;box-shadow:0 2px 8px rgba(200,150,26,.15)}
 .kqhwgh{font-size:20px;font-weight:800;margin-bottom:8px;color:#7a5200}.kqhwgh b{display:inline-block;min-width:26px;text-align:center;background:#e8553c;color:#fff;border-radius:999px;font-size:15px;padding:1px 8px;vertical-align:middle}
 .kqgc{background:#fff;margin-bottom:8px}.kqgw{font-size:12px;color:#6a746a;margin-bottom:6px}
@@ -321,7 +326,7 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 
 const _r=render;render=function(){const r=_r.apply(this,arguments);
- try{if(isTr()&&tab==='guild'){tDraw();tLoad()}else if(isTr())tBadge();
+ try{if(isTr()&&tab==='guild'){tDraw();tLoad();setTimeout(pDraw,0);setTimeout(pDraw,400)}else if(isTr())tBadge();
   if(isG()){if(tab==='hero')gDraw();gLoad();streakCheer();gymCheer()}}catch(e){console.warn('hw',e)}return r};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{gymCheer()}catch(e){}try{if(isTr()&&tab==='guild')tLoad();if(isG())gLoad()}catch(e){}});
 })();
