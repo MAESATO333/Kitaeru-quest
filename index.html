@@ -2314,7 +2314,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.s
 <div class="gn">はじめての方は「Googleでログイン」か、メールとパスワードを入れて「新しく登録する」を押して、入会を申しこんでください。トレーナーが承認すると使えるようになります。<br>※トレーナーのアカウントは、ジムが登録したものだけです。</div>
 </form></div><script>
 (function(){
-const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);let QRIN=/^\/in\/?$/.test(location.pathname);try{QRIN=QRIN||!!sessionStorage.getItem('kq-qrin')}catch(e){}ON=ON||JOIN||QRIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
+const LOCK=false;let ON=/[?&]login=1/.test(location.search);try{if(ON)localStorage.setItem('kq-login','1');if(/[?&]login=0/.test(location.search))localStorage.removeItem('kq-login');ON=ON||localStorage.getItem('kq-login')==='1'}catch(e){}const JOIN=/^\/join\/?$/.test(location.pathname)||/[?&]join=1/.test(location.search);try{if(JOIN)localStorage.setItem('kq-login','1')}catch(e){}/* 入会画面から入った端末は、ゲスト画面でもログイン画面を出す（未ログインのお試し画面にならないように） */const GU=()=>{const u=window.KQ_GUEST_URL||'/';return u+(u.includes('?')?'&':'?')+'login=1'};let QRIN=/^\/in\/?$/.test(location.pathname);try{QRIN=QRIN||!!sessionStorage.getItem('kq-qrin')}catch(e){}ON=ON||JOIN||QRIN||(LOCK&&/\.web\.app$|\.firebaseapp\.com$/.test(location.hostname))||(ADMIN&&!/^(localhost|127\.)/.test(location.hostname));
 window.AUTH={on:ON,user:null,role:null};
 if(!ON)return;
 document.body.classList.add('locked','authwait');setTimeout(()=>document.body.classList.remove('authwait'),8000);if(ADMIN){const gs=document.querySelector('#gate .gs');if(gs)gs.textContent='トレーナー専用 管理ページ';const su=document.getElementById('gsignup');if(su)su.hidden=true;const gn=document.querySelector('#gate .gn');if(gn)gn.innerHTML='🔒 管理ページに入れるのは、ジムが<b>トレーナーとして登録したメールアドレス</b>だけです。<br>登録したGoogleアカウントで「Googleでログイン」を押してください。';}
@@ -2355,7 +2355,7 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
       try{try{await rq.set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await rq.set(Object.assign({msg:'生年月日：'+birth},base))}if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
-  if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(window.KQ_GUEST_URL||'/');return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
+  if(reqWatch)reqWatch();const ref=db.doc('roles/'+u.uid);if(ref.onSnapshot)reqWatch=ref.onSnapshot(d=>{if(d.exists){reqWatch&&reqWatch();reqWatch=null;const x=d.data();AUTH.role=x.role||'member';AUTH.name=x.name||'';box.hidden=true;box.innerHTML='';$g('gform').classList.remove('reqmode');if(JOIN){location.replace(GU());return}document.body.classList.remove('locked');applyRole()}},e=>console.warn(e))}
 boot().then(()=>{
   const auth=firebase.auth(),db=firebase.firestore();
   $g('gform').onsubmit=e=>{e&&e.preventDefault&&e.preventDefault();const em=$g('gemail').value.trim(),pw=$g('gpass').value;if(!em||!pw){msg('メールアドレスとパスワードを入れてください');return false}$g('glogin').disabled=true;msg('ログインしています…',1);auth.signInWithEmailAndPassword(em,pw).catch(err=>msg(JA(err))).finally(()=>$g('glogin').disabled=false);return false};
@@ -2393,7 +2393,7 @@ boot().then(()=>{
     if(!ok){console.warn('login: no role yet',u.email,why);showReq(u,db,auth);return}
     if(!ok){msg(`このアカウント（${u.email}）は、ジムに登録されていません。受付でお声がけください。`+`［${why||'no-role'}］`);console.warn('login denied',u.email,u.uid,why);await auth.signOut();return}
     {const r=$g('greq');if(r){r.hidden=true;r.innerHTML=''}$g('gform').classList.remove('reqmode')}
-    if(JOIN){location.replace(role==='trainer'?'/admin':(window.KQ_GUEST_URL||'/'));return}
+    if(JOIN){location.replace(role==='trainer'?'/admin':GU());return}
     /* サイト管理人（オーナー本人のGoogleアカウント）は「前里光秀」として入る。メールはコードに書かず、ハッシュで確認 */
     AUTH.ownMail=false;try{if(em){const h0=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(em));AUTH.ownMail=[...new Uint8Array(h0)].map(b=>b.toString(16).padStart(2,'0')).join('')==='74933ede2c82fa570047fbcc8a1dd24b985c979d4b98455984ae35a15bf16936'}}catch(e){}
     AUTH.owner=false;/* v218：パスワードでログインしても、Googleとつながった本人のアカウントなら代表者 */const gLinked=(u.providerData||[]).some(p=>p&&p.providerId==='google.com');if(role==='trainer'&&(u.emailVerified||gLinked)&&em){try{const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(em));const hx=[...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hx==='74933ede2c82fa570047fbcc8a1dd24b985c979d4b98455984ae35a15bf16936'){AUTH.owner=true;if(name!=='前里光秀'){name='前里光秀';try{await ref.update({name})}catch(e){}}}}catch(e){console.warn(e)}}
