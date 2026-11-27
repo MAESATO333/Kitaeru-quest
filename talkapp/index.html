@@ -5724,11 +5724,18 @@ async function prSync(force) {
   if (!db || !myId || !whoId || (!prDirty && !force)) return; const s = staffById(whoId); if (!s) return;
   prDirty = false; const p = prMine(whoId); const keep = Object.keys(p.days).sort().slice(-75); p.days = Object.fromEntries(keep.map(k => [k, p.days[k]]));
   const lv = qLevel(s.xp || 0).lv; const t = prDay(whoId); t.lv = lv;
-  /* v57 練習の記録は practice/{本人のid}（書けるのは本人と代表者だけ）。名前（nm）つき。端末・名前ごとに by に入れる */
+  /* v58 練習の記録は practice/{本人のid}（書けるのは本人のアプリだけ・代表者も書きかえない）。名前（nm）つき。端末・名前ごとに by に入れる */
   try {
     const ref = db.doc("practice/" + myId), cur = await ref.get(), by = (cur.exists ? cur.data()?.by : null) || {};
-    by[whoId + "|" + prDev()] = { sid: whoId, nm: s.name, dev: prDev(), days: p.days, lv, at: Date.now() };
-    for (const k of Object.keys(by)) if (Date.now() - (by[k]?.at || 0) > 90 * 864e5) delete by[k];
+    /* v58 MITSUさん「記録の書き換えは禁止」：記録は足すだけ。すでにある日の数字は小さくしない・消さない */
+    const key = whoId + "|" + prDev(), old = by[key] || {}, days = JSON.parse(JSON.stringify(old.days || {}));
+    for (const [k, d] of Object.entries(p.days)) {
+      const t = (days[k] ||= { s: {}, m: {}, e: {}, sc: [] }); t.s ||= {}; t.m ||= {}; t.e ||= {}; t.sc ||= [];
+      for (const f of ["s", "m", "e"]) for (const x in d[f] || {}) t[f][x] = Math.max(+t[f][x] || 0, +d[f][x] || 0);
+      if ((d.sc || []).length > t.sc.length) t.sc = d.sc.slice(-30);
+      if (d.lv) t.lv = Math.max(t.lv || 0, d.lv);
+    }
+    by[key] = { sid: whoId, nm: old.nm || s.name, dev: prDev(), days, lv: Math.max(lv, old.lv || 0), at: Date.now(), first: old.first || Date.now() };
     await ref.set(JSON.parse(JSON.stringify({ by, at: Date.now() })));
   } catch { prDirty = true; }
 }
