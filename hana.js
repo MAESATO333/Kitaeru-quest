@@ -123,7 +123,7 @@ function openCeremony(m,info,demo){const old=document.getElementById('kqcer');if
     <div class="cercenter">
      <div class="cerstand">💐<i></i></div>
      <div class="cerguest"><div class="cerstar">⭐</div><div class="cerwho">🙌</div><b>${E(m.name||'')}さん</b><small>きょうの主役</small></div>
-     <div class="cergive"><div class="cerbq">${bqArt(5,hsh(m.id||'g'))||`<span>${bouquet(4)}</span><i>🎀</i>`}</div><div class="certr">${img(mine)}<div class="cerpod">演台</div></div><small>担当 ${E(tr)}から<br>花束の贈呈</small></div>
+     <div class="cergive"><div class="cerbq">${bqArt(5,hsh((m.id||'g')+'|'+(info&&info.ym||'')))||`<span>${bouquet(4)}</span><i>🎀</i>`}</div><div class="certr">${img(mine)}<div class="cerpod">演台</div></div><small>担当 ${E(tr)}から<br>花束の贈呈</small></div>
      <div class="cerstand">💐<i></i></div>
     </div>
     <div class="cersteps"><i></i><i></i></div>
@@ -156,7 +156,7 @@ function css(){if(document.getElementById('hncss'))return;const s=document.creat
 .cerx{position:absolute;right:10px;top:8px;border:0;background:none;font-size:24px;color:#a77}
 .cerroof{margin:0 auto -3px;width:72%;height:26px;background:linear-gradient(#7fb069,#5a8f4a);clip-path:polygon(12% 100%,88% 100%,72% 0,28% 0);position:relative}
 .cerball{position:absolute;left:50%;top:-2px;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#e0b020)}
-.cerfly{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}.cerfly i{position:absolute;left:-30px;font-style:normal;font-size:20px;animation:cerfly 6s linear infinite}
+.cerfly{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}.cerhall>*:not(.cerfly){position:relative;z-index:1}.cerlab,.cerguest b,.cergive small{background:rgba(255,255,255,.85);border-radius:8px}.cerfly i{position:absolute;left:-30px;font-style:normal;font-size:20px;animation:cerfly 6s linear infinite}
 @keyframes cerfly{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(28vw,-18px) rotate(90deg)}50%{transform:translate(55vw,10px) rotate(180deg)}75%{transform:translate(80vw,-14px) rotate(270deg)}100%{transform:translate(110vw,6px) rotate(360deg)}}
 @keyframes cerhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}@keyframes cersway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 @keyframes cerpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}@keyframes certw{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
@@ -208,7 +208,7 @@ function place(){if(isAdm()||typeof tab==='undefined'||tab!=='hero')return;const
   parts.push(`<div class="hnb"><span class="hnfl">${f[0]}</span><div><small>${E(who(x))}より</small>${E(fillN(W[day.f.w%W.length],m,x))}<br><b>${E(f[1])}</b>　花言葉：「${E(f[2])}」</div></div>`)}
  else if(day.h&&tb)parts.push(`<div class="hnb"><span class="hnfl">🌱</span><div><small>トレーニングが終わったら、お花が一輪届きます（${E(String(new Date(endOf(tb)).getHours()))}:${p2(new Date(endOf(tb)).getMinutes())}ごろから）</small></div></div>`);
  if(wk){const nn=['小さな','すこし大きな','大きな','とっても大きな'][wk.n-1]||'小さな';
-  parts.push(`<div class="hnb"><span class="hnbq" style="width:${40+wk.n*12}px">${bqArt(wk.n,hsh(wk.tr+wk.n))||bouquet(wk.n)}</span><div><small>💐 担当 ${E(wk.tr||'トレーナー')}より・今月${wk.n}つ目の花束</small>今週もトレーニングと宿題、よくがんばりました！ ${nn}花束を贈ります。${wk.n<4?'来週もトレーニングと宿題で、花束がもっと大きくなりますよ。':'今月はこれがいちばん大きな花束です！'}</div></div>`)}
+  parts.push(`<div class="hnb"><span class="hnbq" style="width:${60+wk.n*14}px;flex:0 0 auto">${bqArt(wk.n,hsh(String(wk.t||0)+wk.tr))||bouquet(wk.n)}</span><div><small>💐 担当 ${E(wk.tr||'トレーナー')}より・今月${wk.n}つ目の花束</small>今週もトレーニングと宿題、よくがんばりました！ ${nn}花束を贈ります。${(()=>{try{const t=window.kqBouquetName&&kqBouquetName(wk.n,hsh(String(wk.t||0)+wk.tr));return t?`<small>（${E(t)}）</small>`:''}catch(e){return ''}})()}${wk.n<4?'来週もトレーニングと宿題で、花束がもっと大きくなりますよ。':'今月はこれがいちばん大きな花束です！'}</div></div>`)}
  const AW=awards(m).filter(a=>a.d),hasDay=parts.length>0;
  if(AW.length)parts.push(`<div class="hnb"><span class="hnfl">🏆</span><div><small>わたしの賞状（${AW.length}枚）・押すと見返せます</small><div class="hnaw">${AW.slice().reverse().map(a=>`<button type="button" data-aw="${E(a.ym)}">${E(jd(a.d))}</button>`).join('')}</div></div></div>`);
  if(!parts.length)return;
