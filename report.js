@@ -58,11 +58,15 @@ function expIn(daily,mon){if(!daily)return null;const a=ymd(monStart(mon)),b=ymd
 // ---------- データを集める（担当トレーナーの端末で）----------
 const T={G:null,R:{},RP:{},err:'',mon:'',open:'',busy:0,loadedAt:0,bulk:0,rm:{}};
 async function loadBase(force){if(!isTr())return;if(T.G&&!force&&Date.now()-T.loadedAt<5*60000)return;
-  try{const a=await FS().collection('guests').get();T.G=[];a.forEach(d=>T.G.push(Object.assign({id:d.id},d.data())));T.err=''}catch(e){T.G=T.G||[];T.err=e.code||'err'}
+  try{const a=await FS().collection('guests').get();T.G=[];a.forEach(d=>T.G.push(Object.assign({id:d.id},d.data())));
+    /* 同じ名前のゲストが2つあっても1人として出す（2026-11-28 MITSUさん「同じアカウントが2人分」）。通信簿がある方→担当が入っている方→古い方を残す */
+    T.base0=T.G;T.G=dedupG(T.G);T.err=''}catch(e){T.G=T.G||[];T.err=e.code||'err'}
   try{const r=await FS().collection('roles').get();T.R={};r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)T.R[norm(x.name)]=d.id})}catch(e){}
   T.loadedAt=Date.now()}
+function dedupG(L){const has=id=>Object.values(T.RP).some(o=>o&&o[id]);const seen=new Set();
+  return L.slice().sort((x,y)=>(has(y.id)-has(x.id))||(!!y.coach-!!x.coach)||((x.t||0)-(y.t||0))).filter(g=>{const k=norm(g.name);if(!k||seen.has(k))return false;seen.add(k);return true})}
 async function loadReports(mon,force){if(!isTr())return;if(T.RP[mon]&&!force)return;
-  try{const q=await FS().collection('reports').where('mon','==',mon).get();const o={};q.forEach(d=>o[d.data().gid]=Object.assign({id:d.id},d.data()));T.RP[mon]=o;T.rerr=''}catch(e){T.RP[mon]=T.RP[mon]||{};T.rerr=e.code||'err'}
+  try{const q=await FS().collection('reports').where('mon','==',mon).get();const o={};q.forEach(d=>o[d.data().gid]=Object.assign({id:d.id},d.data()));T.RP[mon]=o;T.rerr='';if(T.G&&T.base0)T.G=dedupG(T.base0)}catch(e){T.RP[mon]=T.RP[mon]||{};T.rerr=e.code||'err'}
   try{const d=await FS().doc('rmon/'+mon).get();T.rm[mon]=d.exists?d.data():{}}catch(e){T.rm[mon]=T.rm[mon]||{}}}
 
 async function gather(g,mon){
@@ -93,9 +97,13 @@ async function gather(g,mon){
    try{add(await FS().collection('body').where('gid','==',g.id).get())}catch(e){}
    if(L.length){L.sort((p,q)=>p.t-q.t);const up=[];BM.forEach(([k,l,u,dir])=>{const v=L.map(x=>x.v[k]).filter(v=>typeof v==='number');if(v.length<2)return;const df=(v[v.length-1]-v[0])*dir;if(df>=(u==='cm'?0.3:0.1))up.push({l,u,df:Math.round(df*10)/10,dir})});
      f.body={n:L.length,up:up.sort((p,q)=>q.df-p.df).slice(0,2)}}}
+  // 👥 ゲストの評価（gEval：管理ページの「ゲストの評価をつける」、2026-11-28〜）→ 70%以上の項目と、良いメモだけ
+  if(uid&&typeof TEV!=='undefined'){try{const q=await FS().collection('gEval').where('uid','==',uid).get(),ev=[];q.forEach(d=>{const x=d.data();if(inM(x.t))ev.push(x)});
+    if(ev.length){const av={};TEV.forEach(([k,l])=>{const v=ev.map(e=>(e.v||{})[k]).filter(v=>v!=null);if(v.length)av[l]=v.reduce((p,q)=>p+q,0)/v.length});
+      f.teval=Object.entries(av).filter(([,v])=>v>=70).sort((p,q)=>q[1]-p[1]).map(([l])=>l).slice(0,3);ev.forEach(e=>f.memo.push(...posOnly(e.memo)))}}catch(e){}}
   // この端末にある見本データ（評価・宿題）
   const lm=S.members.find(m=>!m.tr&&norm(m.name)===norm(g.name));
-  if(lm){const ev=(lm.tEval||[]).filter(e=>inM(e.t));if(ev.length&&typeof TEV!=='undefined'){const av={};TEV.forEach(([k,l])=>{const v=ev.map(e=>e.v[k]).filter(v=>v!=null);if(v.length)av[l]=v.reduce((p,q)=>p+q,0)/v.length});
+  if(lm){const ev=(lm.tEval||[]).filter(e=>inM(e.t));if(ev.length&&!f.teval&&typeof TEV!=='undefined'){const av={};TEV.forEach(([k,l])=>{const v=ev.map(e=>e.v[k]).filter(v=>v!=null);if(v.length)av[l]=v.reduce((p,q)=>p+q,0)/v.length});
       f.teval=Object.entries(av).filter(([,v])=>v>=70).sort((p,q)=>q[1]-p[1]).map(([l])=>l).slice(0,3);ev.forEach(e=>f.memo.push(...posOnly(e.memo)))}
     if(!st){const hw=(lm.homework||[]).filter(h=>h.status==='stamped'&&inM(h.stAt||0));if(hw.length&&!f.hana){f.hana=hw.length;f.hanaTxt=hw.map(h=>String(h.text||'').split(/\n/)[0].slice(0,40)).slice(0,3)}}}
   // ほかの機能（からだ美人など）から：window.KQ_REPORT_HOOKS に async (g,{uid,mon,a,b,st}) => ({good:[...] }) を足すと、良いことに加わる
