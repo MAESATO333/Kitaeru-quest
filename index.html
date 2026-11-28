@@ -3089,9 +3089,12 @@ const isTr=()=>window.AUTH&&AUTH.role==='trainer';
 const tnm=()=>{try{return TN()}catch(e){return ''}};
 const say=t=>{try{toast(t)}catch(e){}};
 const news=(k,t)=>{try{window.sNewsG&&sNewsG(k,t)}catch(e){}};
-let BK=null,GU=null,GB=null,busy=0,lastLoad=0;window._bkf=window._bkf||null;
+let BK=null,GU=null,GB=null,busy=0,lastLoad=0;
+// 予約は「90日前から先」だけ読む（2026-11-28 MITSUさん「過去の予約まで全部読まない」）。それより前は、見たい時だけ［📂］で読む。予約は消さない
+const BK_DAYS=90,bkFrom=()=>iso(new Date(Date.now()-BK_DAYS*864e5));let BKOLD=null;
+async function loadOld(){const d=db();if(!d||!isTr()||BKOLD)return;try{const q=await d.collection('bookings').where('date','<',bkFrom()).get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));BKOLD=a;const ids=new Set((BK||[]).map(r=>r.id));BK=(BK||[]).concat(a.filter(r=>!ids.has(r.id)))}catch(e){console.warn('bookings old',e);say('前の予約を読みこめませんでした：'+(e.code||e.message||e))}}window._bkf=window._bkf||null;
 async function loadAdmin(force){const d=db();if(!d||!isTr())return;if(!force&&(busy||BK&&(kqFresh('bk')||Date.now()-lastLoad<25000)))return;busy=1;await rmLoad();
-  try{const q=await d.collection('bookings').get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));BK=a;kqMark('bk');
+  try{const q=await d.collection('bookings').where('date','>=',bkFrom()).get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));const ids=new Set(a.map(r=>r.id));BK=a.concat((BKOLD||[]).filter(r=>!ids.has(r.id)));kqMark('bk');
     if(!GU||force){const r=await kqRoles(),g=[];r.forEach(x=>{const v=x.data();if(!x.id.startsWith('g_')&&v.role==='member')g.push({uid:x.id,name:v.name||v.email||'（名前なし）',coach:v.coach||''})});g.sort((a,b)=>a.name.localeCompare(b.name,'ja'));GU=g}
   }catch(e){console.warn('bookings',e);BK=BK||[];window._bkErr=String(e&&e.code||e)}busy=0;lastLoad=Date.now();drawAdmin()}
 async function loadGuest(force){const d=db();if(!d||!window.AUTH||!AUTH.user||AUTH.role!=='member')return;if(!force&&(busy||GB&&(kqFresh('bk')||Date.now()-lastLoad<25000)))return;busy=1;await rmLoad();
@@ -3142,8 +3145,9 @@ function nextBox(up){if(!RMC.next)return '';const L=nextList(up);const hot=L.fil
   return `<details class="ynx" ${hot?'open':''}><summary>📅 次回の予約がまだのゲスト <b>${L.length}人</b>${hot?` <i class="ytd">今日来た人 ${hot}</i>`:''}</summary>
    <p class="muted" style="font-size:12px;margin:4px 0">来館したら、帰る前に次回の予約を！ 予約のある人はすっぽかしも休会も少なくなります。${RMC.ask}日以上あいている人は🔴です。</p>
    <div class="kgtabs"><button type="button" data-nxm="1" class="${nxMine?'on':''}">⭐ わたしの担当</button><button type="button" data-nxm="0" class="${nxMine?'':'on'}">みんな</button></div>
-   <ul class="ylist">${L.map(x=>`<li class="ynxi ${x.todayIn?'td':''}"><span>${x.todayIn?'🟢 今日来館':x.ago>=RMC.ask?'🔴':'🟡'} <b>${E(x.g.name)}さん</b>${x.coach?`<small>（担当 ${E(x.coach)}）</small>`:''}<br><small>${x.last?`前回：${jp(x.last.date,x.last.time)} ${E(x.last.prog)}${x.todayIn?'':`（${x.ago}日前）`}`:''}</small></span><button type="button" class="yb" data-nxg="${E(x.g.uid)}">＋ 次回の予約を組む</button></li>`).join('')||'<li class="muted">いまはいません 🎉</li>'}</ul></details>`}
+   <ul class="ylist">${L.map(x=>`<li class="ynxi ${x.todayIn?'td':''}"><span>${x.todayIn?'🟢 今日来館':x.ago>=RMC.ask?'🔴':'🟡'} <b>${E(x.g.name)}さん</b>${x.coach?`<small>（担当 ${E(x.coach)}）</small>`:''}<br><small>${x.last?`前回：${jp(x.last.date,x.last.time)} ${E(x.last.prog)}${x.todayIn?'':`（${x.ago}日前）`}`:''}</small></span><button type="button" class="yb" data-nxg="${E(x.g.uid)}">＋ 次回の予約を組む</button></li>`).join('')||'<li class="muted">いまはいません 🎉</li>'}</ul>${BKOLD?'':`<button type="button" class="yb" data-nxold style="margin-top:6px">📂 ${BK_DAYS}日より前に来た人も見る</button><small class="muted" style="display:block;font-size:11px">ふだんは${BK_DAYS}日前から先の予約だけ読んで、軽くしています</small>`}</details>`}
 function bindNext(s){s.querySelectorAll('[data-nxm]').forEach(b=>b.onclick=()=>{nxMine=+b.dataset.nxm;drawAdmin();const d=document.querySelector('.ynx');if(d)d.open=true});
+  s.querySelectorAll('[data-nxold]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='読みこみ中…';await loadOld();drawAdmin();const d=document.querySelector('.ynx');if(d)d.open=true});
   s.querySelectorAll('[data-nxg]').forEach(b=>b.onclick=()=>{const g=(GU||[]).find(x=>x.uid===b.dataset.nxg);if(!g)return;const last=BK.filter(r=>r.uid===g.uid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))[0]||{};
     let d=new Date(Math.max(Date.now(),new Date((last.date||today())+'T00:00').getTime())+7*864e5);if(last.date&&new Date(last.date+'T00:00')<new Date(Date.now()-864e5))d=new Date(nextOpen()+'T00:00');while([2,3].includes(d.getDay()))d.setDate(d.getDate()+1);
     window._bkEdit=null;window._bkD={_back:1,uid:g.uid,gname:g.name,date:iso(d),time:last.time||'10:00',min:last.min||60,studio:last.studio||'3Bスタジオ',prog:last.prog||'加圧トレ',tr:g.coach&&TRAINERS.includes(g.coach)?g.coach:(last.tr||tnm())};drawAdmin();
