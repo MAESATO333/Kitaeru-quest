@@ -70,6 +70,12 @@ if(typeof gain==='function'){const _g=gain;gain=function(m,st,xp,text){try{if(ty
 if(typeof vLog==='function'){const _v=vLog;vLog=function(){const r=_v.apply(this,arguments);try{recPanel()}catch(e){console.warn('pgnow',e)}return r}}
 // ---- ⑤ メニューを押した時だけ、ページの中身の先頭へ ----
 let jump=0;// 1＝本人がメニューを押した直後
+// アプリの版（sw.js の CACHE の番号と同じにする）。見出しの右下に小さく出す＝新しい版が届いているか、だれでも見て分かる。
+const VER='286';window.KQ_VER=VER;
+// アプリに戻った時（30分に1回まで）に、新しい版があるかだけ確かめる（sw.js を1回見るだけ。Firestoreの読みこみは0）。
+// 新しい版があれば、前からある仕組み（index.html の controllerchange）で開き直して新しい版になる。
+let swChk=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!('serviceWorker' in navigator)||Date.now()-swChk<30*60e3)return;swChk=Date.now();
+ navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
 // ゲスト画面の冒険者（ホーム）は今まで通りいちばん上（ゲスト側は分かりやすいとMITSUさん確認ずみ）。
 // トレーナー画面（/admin）は上にトレーナー用のカードが多いので、冒険者でも見出しへ移る（2026-11-28 MITSUさん）。
 const noHead=()=>tab==='hero'&&!(typeof ADMIN!=='undefined'&&ADMIN);
@@ -78,19 +84,27 @@ function head(){const v=document.getElementById('view');if(!v)return null;let h=
  if(!h){h=document.createElement('div');h.id='pghead';h.setAttribute('role','heading');h.setAttribute('aria-level','1')}
  const [ic,n,sub,col]=info();if(!n||noHead()){h.remove();return null}
  h.style.setProperty('--pc',col);
- h.innerHTML=`<div class="pgh1"><b>${E(ic)} ${E(n)}</b>${sub?`<small>${E(sub)}</small>`:''}</div><button type="button" class="pgtop" id="pgtop">▲ 上のお知らせ・検索</button>`;
+ h.innerHTML=`<div class="pgh1"><b>${E(ic)} ${E(n)}</b>${sub?`<small>${E(sub)}</small>`:''}</div><button type="button" class="pgtop" id="pgtop">▲ 上のお知らせ・検索</button><i class="pgver">版 ${VER}</i>`;
  if(v.firstElementChild!==h)v.prepend(h);
  h.querySelector('#pgtop').onclick=()=>window.scrollTo(0,0);// 押した時だけ上へ
  return h}
-function go(){const t=jump;jump=0;if(!t||Date.now()-t>1500)return;const h=document.getElementById('pghead');if(!h||noHead())return;
- // 上のカード（通信簿・連絡・スタッフニュース・体験ページなど）が読みこみのあとから入っても、見出しが先頭に来るように、
- // 押してから2.5秒のあいだだけ合わせ直す。本人が自分でスクロール・タッチしたら、そこでやめる（ルール3）。
- let stop=false;const quit=()=>{stop=true};
- ['touchstart','wheel','keydown'].forEach(ev=>window.addEventListener(ev,quit,{once:true,passive:true}));
- const to=()=>{if(stop||!h.isConnected||noHead())return;
+let hold=null;// 見出しを先頭に合わせている間の情報
+function go(){const t=jump;jump=0;if(!t)return;if(!document.getElementById('pghead')||noHead())return;
+ // 2026-11-28 川満さん「トレーナー側から見たら変わっていない」→ 本物のトレーナー画面は、通信簿・連絡・スタッフニュース・
+ // 体験ページ・予定などのカードが、読みこみ（数秒〜十数秒）のあとから見出しの上に入る。
+ // → 押してから12秒のあいだ、上の高さが変わるたびに見出しを先頭に合わせ直す（見出しは毎回さがし直す＝描き直しにも強い）。
+ //   本人が画面にさわる・スクロールしたら、そこですぐやめる（ルール3）。読みこみは増えない。
+ if(hold)hold.end();let stop=false;const H={};hold=H;
+ const quit=()=>{stop=true;H.end()};
+ const evs=['touchstart','wheel','keydown','mousedown'];evs.forEach(ev=>window.addEventListener(ev,quit,{passive:true,capture:true}));
+ const to=()=>{if(stop||hold!==H||noHead())return;const h=document.getElementById('pghead');if(!h)return;
   const y=Math.max(0,Math.round(h.getBoundingClientRect().top+window.scrollY-6));if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)};
- to();requestAnimationFrame(to);[120,300,600,1000,1600,2500].forEach(ms=>setTimeout(to,ms));
- h.classList.remove('pgfl');void h.offsetWidth;h.classList.add('pgfl')}
+ let ro=null;try{ro=new ResizeObserver(()=>to());ro.observe(document.querySelector('.app')||document.body)}catch(e){}
+ const tm=[0,60,150,300,600,1000,1600,2500,4000,6000,9000].map(ms=>setTimeout(to,ms));
+ const fin=setTimeout(()=>H.end(),12000);
+ H.end=()=>{stop=true;evs.forEach(ev=>window.removeEventListener(ev,quit,{capture:true}));try{ro&&ro.disconnect()}catch(e){}tm.forEach(clearTimeout);clearTimeout(fin);if(hold===H)hold=null};
+ requestAnimationFrame(to);
+ const h=document.getElementById('pghead');h.classList.remove('pgfl');void h.offsetWidth;h.classList.add('pgfl')}
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{bar();recPanel();head()}catch(e){console.warn('pgnow',e)}if(jump)setTimeout(()=>{try{go()}catch(e){}},0);return r};
 const css=document.createElement('style');css.textContent=`
 #pgnow{--pc:#4f7d2a;margin:6px 10px 4px;border-radius:14px;background:#fff;border:3px solid var(--pc);box-shadow:0 2px 0 var(--pc);padding:6px 10px;color:#2f3a1e}
@@ -109,6 +123,7 @@ const css=document.createElement('style');css.textContent=`
 #pghead b{font-size:22px;font-weight:900;color:var(--pc)}#pghead small{font-size:12.5px;color:#5b6650;font-weight:700}
 #pghead .pgtop{flex:none;border:2px solid var(--pc);background:#fff;color:var(--pc);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
 #pghead.pgfl{animation:pgfl 1.4s ease-out}
+#pghead{position:relative}#pghead .pgver{position:absolute;right:8px;bottom:3px;font-size:10px;font-style:normal;color:#8a937f;font-weight:700}
 .pgrecs{margin:0 0 12px;border:2px solid #3f9a3a;border-radius:14px;background:#f6fbf3}
 .pgrecs summary{cursor:pointer;font-weight:800;font-size:16px;padding:10px 12px;color:#2f6b2f}.pgrecs summary small{font-weight:700;color:#5b6650}
 .pgrecs .pgrb{padding:0 10px 10px}.pgrecs .pgrn{font-size:12px;color:#5b6650;margin:0 2px 6px}
