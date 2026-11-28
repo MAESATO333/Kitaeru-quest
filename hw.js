@@ -40,7 +40,7 @@ const skOf=r=>SK[r.sk]||SK.hana;
 const T={gu:null,rep:[],mine:[],cnt:{},at:0,busy:0,err:'',due:'',open:false};
 async function tLoad(force){if(T.busy||(!force&&(kqFresh('hwT')||Date.now()-T.at<FRESH)))return;T.busy=1;
  try{const d=fs();
-  if(!T.gu||force){const r=await d.collection('roles').get(),g=[];r.forEach(x=>{const v=x.data();if(!x.id.startsWith('g_')&&v.role==='member')g.push({uid:x.id,name:v.name||v.email||'（名前なし）',coach:v.coach||''})});g.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=g}
+  if(!T.gu||force){const r=await kqRoles(),g=[];r.forEach(x=>{const v=x.data();if(!x.id.startsWith('g_')&&v.role==='member')g.push({uid:x.id,name:v.name||v.email||'（名前なし）',coach:v.coach||''})});g.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=g}
   const [a,b]=await Promise.all([d.collection('hwRep').where('st','==','wait').get(),d.collection('hw').where('fromUid','==',uid()).get()]);
   T.rep=[];a.forEach(x=>T.rep.push(Object.assign({id:x.id},x.data())));T.rep.sort((p,q)=>(q.t||0)-(p.t||0));
   T.mine=[];b.forEach(x=>T.mine.push(Object.assign({id:x.id},x.data())));T.mine.sort((p,q)=>(q.t||0)-(p.t||0));

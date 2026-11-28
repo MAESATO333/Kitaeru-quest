@@ -61,7 +61,7 @@ async function loadBase(force){if(!isTr())return;if(T.G&&!force&&Date.now()-T.lo
   try{const a=await FS().collection('guests').get();T.G=[];a.forEach(d=>T.G.push(Object.assign({id:d.id},d.data())));
     /* 同じ名前のゲストが2つあっても1人として出す（2026-11-28 MITSUさん「同じアカウントが2人分」）。通信簿がある方→担当が入っている方→古い方を残す */
     T.base0=T.G;T.G=dedupG(T.G);T.err=''}catch(e){T.G=T.G||[];T.err=e.code||'err'}
-  try{const r=await FS().collection('roles').get();T.R={};r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)T.R[norm(x.name)]=d.id})}catch(e){}
+  try{const r=await kqRoles();T.R={};r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)T.R[norm(x.name)]=d.id})}catch(e){}
   T.loadedAt=Date.now()}
 function dedupG(L){const has=id=>Object.values(T.RP).some(o=>o&&o[id]);const seen=new Set();
   return L.slice().sort((x,y)=>(has(y.id)-has(x.id))||(!!y.coach-!!x.coach)||((x.t||0)-(y.t||0))).filter(g=>{const k=norm(g.name);if(!k||seen.has(k))return false;seen.add(k);return true})}
