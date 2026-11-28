@@ -3,7 +3,8 @@
 //  ・当日（〜6日後まで）ゲストのアプリに、お野菜十勇士10人とトレーナー全員からメッセージが届く。ごほうび +333EXP（1回だけ）
 //  ・トレーナーは管理タブ「🎂 お祝いの準備」で、30日先までのお誕生日・入会記念日を見て、前もってメッセージを書ける
 //    （書いていないトレーナーは、当日は短い定型のお祝いになる）。ヘッダーの下に「🎂 もうすぐお祝い」のお知らせ
-//  ・誕生日＝名簿の生年月日、またはゲストがマイページで入れた月日（年は聞かない・年齢は出さない）
+//  ・誕生日＝トレーナーが名簿（profiles.birth）に入れた生年月日（2026-11-28〜 ゲストは入れない）。名簿を保存すると roles.bd（MM-DD）にも写り、ゲストのアプリはそれを見る
+//    （前にゲストが入れた iwaiMe の月日は、名簿が空の時だけ使う。年齢は出さない）
 //    入会日＝名簿の入会日、なければアカウントが会員になった日
 //  ・Firestore：iwaiMe/{uid} {name,bd:'MM-DD',t}（本人が書く・トレーナーが読む）
 //               iwai/{gid_kind_year_fromUid} {uid,gname,kind:'bd'|'ann',year,date,n,from,fromUid,text,t}（トレーナーが書く・本人とトレーナーが読む）
@@ -98,7 +99,9 @@ let MYIW=null,MYIWT=0,MYJOIN=null,loadingIw=false;
 async function loadMine(force){
   if(!isG()||loadingIw)return;if(!force&&MYIW&&(kqFresh('iwaiG')||Date.now()-MYIWT<120000))return;loadingIw=true;
   try{const q=await fs().collection('iwai').where('uid','==',AUTH.user.uid).get();const a=[];q.forEach(d=>a.push(d.data()));MYIW=a;MYIWT=Date.now();kqMark('iwaiG')}catch(e){console.warn('iwai',e);MYIW=MYIW||[]}
-  if(MYJOIN==null){try{const r=await fs().doc('roles/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const t=x.joinAt||x.t;MYJOIN=t?ymdOf(new Date(t)):''}catch(e){MYJOIN=''}}
+  if(MYJOIN==null){try{const r=await fs().doc('roles/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const t=x.joinAt||x.t;MYJOIN=t?ymdOf(new Date(t)):'';
+    // お誕生日はトレーナーが名簿に入れる（2026-11-28 MITSUさん）。名簿から写した roles.bd（MM-DD）を使う。同じ1回の読みこみなので、読みこみは増えない
+    const bd=/^\d{2}-\d{2}$/.test(x.bd||'')?x.bd:(/^\d{4}-\d{2}-\d{2}$/.test(x.birth||'')?x.birth.slice(5):'');const m=me();if(bd&&m&&!m.tr&&m.bday!==bd){m.bday=bd;try{save()}catch(e){}}}catch(e){MYJOIN=''}}
   loadingIw=false;
 }
 function myBday(m){return m.bday||''}
@@ -142,6 +145,7 @@ function iwCard(m){
     <button type="button" class="btn-main" data-iwopen="${e.key}">💌 メッセージをひらく${got?'':`（+${EXP_IWAI} EXP）`}</button></div>`}).join('');
 }
 function bdAsk(m){
+  return ''; // 2026-11-28 MITSUさん：お誕生日はトレーナーが名簿に入れる。ゲスト画面には「お誕生日を教えてね」を出さない
   if(myBday(m)||m.bdNo)return '';
   return `<div class="iwc" id="iwask"><div class="iwt">🎂 お誕生日を教えてね</div><div class="iwh">お誕生日に、お野菜十勇士とトレーナーのみんなからお祝いが届きます！</div>
    ${bdSel('')}<button type="button" class="btn-main" data-bdsave>登録する</button> <button type="button" data-bdno style="font-size:12px">あとで</button>
@@ -207,10 +211,9 @@ function placeGuest(){
   }else if(tab==='mypage'){
     const s=v.querySelector('.mysum');const w=document.createElement('div');w.id='iwmp';
     const c=VCFG||{};
-    w.innerHTML=`<div class="iwc"><div class="iwt">🎂 お誕生日</div>${myBday(m)?`<div class="iwh">${+m.bday.slice(0,2)}月${+m.bday.slice(3,5)}日</div><small>この日に、お野菜十勇士とトレーナーのみんなからお祝いが届きます。</small>`:`<small>登録すると、お誕生日にお祝いが届きます（月と日だけ）。</small>`}
-      <div>${bdSel(m.bday||'')}<button type="button" class="btn-main" data-bdsave>${myBday(m)?'変える':'登録する'}</button>${myBday(m)?' <button type="button" data-bdclr style="font-size:12px">消す</button>':''}</div></div>
-      ${c.google?`<div class="vocc"><div class="iwt">⭐ 333GYMの口コミ</div><small>よかったら、Googleに口コミを書いてください。書くかどうかは自由です。</small><div class="rvb"><a class="g" href="${E(c.google)}" target="_blank" rel="noopener">⭐ Googleで口コミを書く</a></div></div>`:''}`;
-    const card=s&&s.closest('.card');card?card.after(w):v.appendChild(w);bindBd(w,m);
+    // 2026-11-28 MITSUさん：お誕生日の入力はゲストのマイページにも出さない（トレーナーが名簿に入れる）
+    w.innerHTML=`${c.google?`<div class="vocc"><div class="iwt">⭐ 333GYMの口コミ</div><small>よかったら、Googleに口コミを書いてください。書くかどうかは自由です。</small><div class="rvb"><a class="g" href="${E(c.google)}" target="_blank" rel="noopener">⭐ Googleで口コミを書く</a></div></div>`:''}`;
+    if(!w.innerHTML.trim())return;const card=s&&s.closest('.card');card?card.after(w):v.appendChild(w);bindBd(w,m);
   }
 }
 function autoOpen(m){const ev=myEvents(m).filter(e=>!(m.iwaiGot||{})[e.key]);if(!ev.length||document.getElementById('iwov'))return;
@@ -252,7 +255,7 @@ function drawT(){
   if(!T.ev){inner.innerHTML='<p class="muted">読みこみ中…</p>';return}
   const L=T.ev;const sum=box.querySelector('summary small');const wait=L.filter(e=>!mine(e)).length;if(sum)sum.textContent=L.length?`30日以内 ${L.length}件・あなたのメッセージ待ち ${wait}件`:'30日以内のお祝いはありません';
   inner.innerHTML=(T.err?`<p class="muted" style="color:#c0392b">メッセージの読みこみができません（${E(T.err)}）。Firebaseのルールを新しいもの（iwai 入り）に貼りかえて「公開」してください。</p>`:'')
-   +(L.length?L.map(rowT).join(''):'<p class="muted">30日以内のお誕生日・入会記念日はありません。名簿に「生年月日」「入会日」を入れると、ここに出ます（ゲストがマイページで入れたお誕生日も出ます）。</p>')
+   +(L.length?L.map(rowT).join(''):'<p class="muted">30日以内のお誕生日・入会記念日はありません。お誕生日は、トレーナーが［📒 ゲスト名簿］の「生年月日」に入れてください（ゲストは入れません）。入会日も名簿に入れると、ここに出ます。</p>')
    +`<small class="muted" style="display:block;margin-top:6px">当日（から6日間）、ゲストのアプリに お野菜十勇士10人と トレーナー全員のお祝いが届き、+${EXP_IWAI}EXP のごほうびがつきます。書いていないトレーナーの分は、短い定型のお祝いになります。年齢は出しません。</small>`;
   inner.querySelectorAll('[data-iwr]').forEach(r=>{const e=L.find(x=>x.key===r.dataset.iwr);if(!e)return;
     const ed=r.querySelector('[data-iwedit]');if(ed)ed.onclick=()=>{OPEN[e.key]={};drawT();const t=box.querySelector(`[data-iwr="${e.key}"] textarea`);if(t)t.focus()};

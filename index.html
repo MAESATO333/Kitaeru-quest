@@ -2511,6 +2511,8 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
       for(const x of ts){const o=pf[x._id]||{},w={tsync:1};if(!o.name)w.name=x.name||'';if(x.birth&&!o.birth)w.birth=x.birth;if(x.coach&&!o.coach)w.coach=x.coach;if(!o.joinDate)w.joinDate=new Date(x.t||Date.now()).toISOString().slice(0,10);
         if(x.coach&&gs&&x.name&&!gs[x.name.replace(/[\s　]/g,'')])try{/* 同じ人を2回入れないよう、本人IDで1つの欄にする */await (kqDrop('guests'),db.collection('guests')).doc('u_'+x._id).set({name:x.name,coach:x.coach,by:TN(),t:Date.now()},{merge:true});gs[x.name.replace(/[\s　]/g,'')]=1}catch(e){console.warn('guests',e)}
         pf[x._id]=Object.assign({},o,w);(kqDrop('profiles'),db).doc('profiles/'+x._id).set(w,{merge:true}).catch(e=>console.warn('profiles',e))}}
+    // 🎂 名簿の生年月日 → roles.bd（月日だけ）。前に入れた名簿の分も、名簿を開いた時に1回だけ写す（ちがう時だけ書く）
+    if(pf)for(const x of a){const b=(pf[x._id]||{}).birth||'';const bd=/^\d{4}-\d{2}-\d{2}$/.test(b)?b.slice(5):'';if(bd&&x.bd!==bd){x.bd=bd;db.doc('roles/'+x._id).update({bd}).catch(e=>console.warn('roles.bd',e))}}
     const last=x=>x.lastSeen||x.t||0,act=a.filter(x=>x.role==='member').sort((x,y)=>last(x)-last(y)),left=a.filter(x=>x.role==='left').sort((x,y)=>(y.leftAt||0)-(x.leftAt||0)),lp=a.filter(x=>x.role!=='left'&&x.leavePlan).sort((x,y)=>(x.leavePlan.date||'').localeCompare(y.leavePlan.date||'')),old=act.filter(x=>now-last(x)>30*DAY),
       pz=a.filter(x=>x.role==='pause').sort((x,y)=>(x.pausedAt||0)-(y.pausedAt||0)),pd=x=>Math.floor((now-(x.pausedAt||now))/DAY),pSoon=pz.filter(x=>pd(x)>=335),
       pr=act.filter(x=>x.pauseReq),nw=act.filter(x=>now-(x.t||0)<=30*DAY).sort((x,y)=>(y.t||0)-(x.t||0)),
@@ -2538,7 +2540,10 @@ const lpInfo=x=>{const q=x.leavePlan;if(!q)return '';const at=new Date(q.at||0);
     p.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{window._rtab=b.dataset.rt;rp()});
     const ok=document.getElementById('zskok');if(ok)ok.onclick=()=>{S.zaiseki=ym;save();rp()};
     p.querySelectorAll('[data-pfs]').forEach(b=>b.onclick=async()=>{const id=b.dataset.pfs,box=p.querySelector(`[data-pf="${id}"]`),o={t:Date.now(),by:me0};box.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());b.disabled=true;
-      try{await (kqDrop('profiles'),db).doc('profiles/'+id).set(o,{merge:true});if(o.coach){try{await db.doc('roles/'+id).update({coach:o.coach})}catch(e){}}toast('名簿を保存しました');window._rOpen=id;rp()}catch(e){toast(JA(e));b.disabled=false}});
+      try{await (kqDrop('profiles'),db).doc('profiles/'+id).set(o,{merge:true});if(o.coach){try{await db.doc('roles/'+id).update({coach:o.coach})}catch(e){}}
+      /* 🎂 お誕生日はトレーナーが名簿に入れる（2026-11-28 MITSUさん）。ゲストのアプリが読めるよう、月日だけ（年なし）を roles.bd に写す */
+      {const bd=/^\d{4}-\d{2}-\d{2}$/.test(o.birth||'')?o.birth.slice(5):'';const r0=a.find(y=>y._id===id)||{};if((r0.bd||'')!==bd){try{await db.doc('roles/'+id).update({bd});r0.bd=bd}catch(e){console.warn('roles.bd',e)}}}
+      toast('名簿を保存しました');window._rOpen=id;rp()}catch(e){toast(JA(e));b.disabled=false}});
     if(window._rOpen){const o=p.querySelector(`[data-pf="${window._rOpen}"]`);window._rOpen=0}
     p.querySelectorAll('[data-pause]').forEach(b=>b.onclick=async()=>{const x=act.find(y=>y._id===b.dataset.pause);const c=x.coach||(pf&&pf[x._id]&&pf[x._id].coach)||'';
       if(!confirm(`${nm(x)}の休会を申請しますか？\n担当トレーナー（${c||'未設定'}）と健康管理室（${HKN0}）の2人が承認すると休会になります。`))return;
@@ -3025,7 +3030,8 @@ function qNav(){if(tab!=='hero'||document.getElementById('qnav'))return;const v=
 function entRow(){let d=document.getElementById('entrow');if(!d){d=document.createElement('div');d.id='entrow';d.className='entrow'}
   const nb=BOARD().length,ng=BLOG().length;
   d.innerHTML=`<button type="button" data-ent="photo" class="${tab==='photo'?'on':''}">📷<b>キタエル<br>写真館</b><small>写真・動画</small></button><button type="button" data-ent="board" class="${tab==='board'?'on':''}">📌<b>キタエル<br>掲示板</b><small>${nb?nb+'件':'情報交換'}</small></button><button type="button" data-ent="blog" class="${tab==='blog'?'on':''}">📝<b>キタエル・<br>blog</b><small>${ng?ng+'本の記事':'ジムの記事'}</small></button><button type="button" data-ent="cinema" class="${tab==='cinema'?'on':''}">🎬<b>絵本映画館<br>ミドリ座</b><small>絵本の映画館</small></button>`;d.classList.add('e4');
-  const at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');if(at.nextElementSibling!==d)at.after(d);
+  const at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');/* 🔍 機能をさがす は、4つのカードのすぐ上（2026-11-28 MITSUさん）。並びが合っている時は動かさない（入力中の文字が消えないように） */
+  const f=document.getElementById('kqfind');if(f){if(!(at.nextElementSibling===f&&f.nextElementSibling===d)){at.after(f);f.after(d)}}else if(at.nextElementSibling!==d)at.after(d);
   d.querySelectorAll('[data-ent]').forEach(b=>b.onclick=()=>{tab=b.dataset.ent;render();window.scrollTo(0,0)})}
 const _r5=render;render=function(){if(tab==='cinema'){renderTabs();if(window.vCinema)vCinema();else{const v=document.getElementById('view');if(v)v.innerHTML='<p style="padding:20px">ミドリ座を準備中…</p>'}try{newsLine();entRow();sw()}catch(e){}return}if(tab==='blog'){renderTabs();vBlog();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='board'){renderTabs();vBoard();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='photo'){renderTabs();vPhoto();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='news'&&!ADMIN){renderTabs();vNews();try{newsLine();entRow();sw()}catch(e){}return}const r=_r5.apply(this,arguments);try{newsCard();newsNav();newsAdmin();entRow()}catch(e){console.warn(e)}return r};
 // ===== サブページの「もどる」ボタン =====
