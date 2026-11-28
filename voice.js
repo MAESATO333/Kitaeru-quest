@@ -413,14 +413,14 @@ const annOn=()=>ls.get(ANN)!=='off';
 function annSay(t){annQ.push(t);annFlush()}
 function annFlush(){if(rec||!annQ.length||!root||root.hidden)return;const t=annQ.splice(0).join('');beep(660,120);setTimeout(()=>beep(990,160),160);buzz([60,60,60]);speak('お知らせです。'+t,true)}
 async function annTick(){if(annBusy||!started||hidden||!annOn()||document.hidden||!(window.AUTH&&AUTH.user))return;annBusy=1;
-  try{const R=isTr()?await boardRows(1):null;if(R){const tn=TN(),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  try{const R=isTr()?await boardRows(0):null;if(R){const tn=TN(),now=new Date(),nm=now.getHours()*60+now.getMinutes();
       R.forEach(r=>{if(r.ci&&!annSeen.has(r.key)){annSeen.add(r.key);if(annInit){const b=r.b,by=r.ci.via==='qr'?(r.ci.studio?r.ci.studio+'の':'')+'QRで':r.ci.via==='online'?'オンラインで':r.ci.by&&r.ci.by!==tn?r.ci.by+'さんが受付して':'';
           annSay(`${r.name}さんが${r.ci.via==='online'?'参加':'入室'}しました。${by?by+'。':''}${b?jpT(b.time)+'からの'+b.prog+'の'+KIND(b.prog)+'。':''}担当は${r.coach===tn?'あなた':r.coach||'未設定'}です。`)}}
         const b=r.b;if(b&&b.tr===tn&&['kaku','gok'].includes(b.st)&&!r.ci){const [h,mi]=String(b.time).split(':').map(Number),d=h*60+mi-nm;
           if(d>0&&d<=10&&!remSeen.has(b.id)){remSeen.add(b.id);annSay(`${d}分後、${jpT(b.time)}から${r.name}さんの${b.prog}の${KIND(b.prog)}です。${/オンライン|Zoom/i.test(b.studio||'')?'オンライン、ズームです':b.studio+'です'}。`)}}});
       annInit=true}
     // 新しいメッセージ（1分ごと）
-    if(Date.now()-msgT>55000){msgT=Date.now();const M=await loadMsgs();if(M){M.filter(x=>x.un).forEach(x=>{if(msgSeen.has(x.id))return;msgSeen.add(x.id);if(msgInit)annSay(`${x._c==='gMsgs'?'ゲストの'+x.gname+'さん':x.from+'さん'}から、新しいメッセージです。「${String(x.text||'').slice(0,40)}」。メッセージのメニューで、全部聞けます。`)});msgInit=true}}
+    if(Date.now()-msgT>55000&&!kqFresh('vmsg')){msgT=Date.now();const M=await loadMsgs();if(M)kqMark('vmsg');if(M){M.filter(x=>x.un).forEach(x=>{if(msgSeen.has(x.id))return;msgSeen.add(x.id);if(msgInit)annSay(`${x._c==='gMsgs'?'ゲストの'+x.gname+'さん':x.from+'さん'}から、新しいメッセージです。「${String(x.text||'').slice(0,40)}」。メッセージのメニューで、全部聞けます。`)});msgInit=true}}
   }catch(e){console.warn(e)}annBusy=0}
 let msgT=0,msgInit=false;const msgSeen=new Set();
 setInterval(annTick,30000);setInterval(annFlush,3000);

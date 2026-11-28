@@ -23,8 +23,8 @@ function myWeek(m){
 // ---- みんなの今週EXP（自分以外）----
 let BOARD=null,BWK=null,BAT=0,loading=false;
 async function loadBoard(force){
-  if(!live()||loading)return;const wk=weekNo();if(!force&&BWK===wk&&Date.now()-BAT<180000)return;
-  loading=true;try{const q=await db().collection('rankWk').where('wk','==',wk).get();const b={};q.forEach(d=>{const x=d.data();if(typeof x.xp==='number')b[d.id]=x.xp});BOARD=b;BWK=wk;BAT=Date.now()}
+  if(!live()||loading)return;const wk=weekNo();if(!force&&BWK===wk&&kqFresh('rank'))return;
+  loading=true;try{const q=await db().collection('rankWk').where('wk','==',wk).get();const b={};q.forEach(d=>{const x=d.data();if(typeof x.xp==='number')b[d.id]=x.xp});BOARD=b;BWK=wk;BAT=Date.now();kqMark('rank')}
   catch(e){console.warn('rankWk',e);BOARD=null}loading=false;
 }
 let pushT=0,lastXp=-1;
@@ -120,8 +120,7 @@ const _r=render;render=function(){const r=_r.apply(this,arguments);try{place()}c
 // ログイン後にみんなのEXPを読みこんで、表示しなおす
 async function refresh(force){if(!live()||!isG())return;await loadBoard(force);pushMine();try{place()}catch(e){}}
 let tries=0;const boot=setInterval(()=>{tries++;if(live()){clearInterval(boot);refresh(1)}else if(tries>40)clearInterval(boot)},1500);
-setInterval(()=>{if(!document.hidden)refresh(0)},180000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(0)});
+kqAuto('rank',()=>refresh(0));
 window.kqRankInfo=()=>{const m=me();return m?info(m):null};
 try{place()}catch(e){}
 })();

@@ -96,8 +96,8 @@ const css=document.createElement('style');css.textContent=`
 // =====================================================================
 let MYIW=null,MYIWT=0,MYJOIN=null,loadingIw=false;
 async function loadMine(force){
-  if(!isG()||loadingIw)return;if(!force&&MYIW&&Date.now()-MYIWT<120000)return;loadingIw=true;
-  try{const q=await fs().collection('iwai').where('uid','==',AUTH.user.uid).get();const a=[];q.forEach(d=>a.push(d.data()));MYIW=a;MYIWT=Date.now()}catch(e){console.warn('iwai',e);MYIW=MYIW||[]}
+  if(!isG()||loadingIw)return;if(!force&&MYIW&&(kqFresh('iwaiG')||Date.now()-MYIWT<120000))return;loadingIw=true;
+  try{const q=await fs().collection('iwai').where('uid','==',AUTH.user.uid).get();const a=[];q.forEach(d=>a.push(d.data()));MYIW=a;MYIWT=Date.now();kqMark('iwaiG')}catch(e){console.warn('iwai',e);MYIW=MYIW||[]}
   if(MYJOIN==null){try{const r=await fs().doc('roles/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const t=x.joinAt||x.t;MYJOIN=t?ymdOf(new Date(t)):''}catch(e){MYJOIN=''}}
   loadingIw=false;
 }
@@ -221,7 +221,7 @@ function autoOpen(m){const ev=myEvents(m).filter(e=>!(m.iwaiGot||{})[e.key]);if(
 // =====================================================================
 let T={ev:null,at:0,busy:0,err:''},OPEN={};
 async function loadT(force){
-  if(!isTr()||T.busy)return;if(!force&&T.ev&&Date.now()-T.at<180000)return;T.busy=1;T.err='';
+  if(!isTr()||T.busy)return;if(!force&&T.ev&&(kqFresh('iwaiT')||Date.now()-T.at<180000))return;T.busy=1;T.err='';
   try{const db=fs();const from=ymdOf(new Date(Date.now()-10*DAY));
     const [r,p,b,w]=await Promise.all([db.collection('roles').get(),db.collection('profiles').get().catch(()=>null),db.collection('iwaiMe').get().catch(()=>null),db.collection('iwai').where('date','>=',from).get().catch(e=>{T.err=e.code||'err';return null})]);
     const P={},B={},W=[];if(p)p.forEach(d=>P[d.id]=d.data());if(b)b.forEach(d=>B[d.id]=d.data());if(w)w.forEach(d=>W.push(Object.assign({_id:d.id},d.data())));
@@ -232,7 +232,7 @@ async function loadT(force){
       const jd=(pf.joinDate&&/^\d{4}-\d{2}-\d{2}$/.test(pf.joinDate))?pf.joinDate:(x.joinAt||x.t?ymdOf(new Date(x.joinAt||x.t)):'');
       if(jd){const a=occ(jd.slice(5),KEEP,AHEAD,+jd.slice(0,4));if(a)ev.push({uid:d.id,name,coach,kind:'ann',year:a.year,date:a.date,k:a.k,n:a.year-+jd.slice(0,4)})}});
     ev.forEach(e=>{e.key=`${e.uid}_${e.kind}_${e.year}`;e.msgs=W.filter(x=>x.uid===e.uid&&x.kind===e.kind&&x.year===e.year)});
-    ev.sort((a,b)=>a.k-b.k||a.name.localeCompare(b.name,'ja'));T.ev=ev;T.at=Date.now();
+    ev.sort((a,b)=>a.k-b.k||a.name.localeCompare(b.name,'ja'));T.ev=ev;T.at=Date.now();kqMark('iwaiT');
   }catch(e){console.warn('iwai',e);T.err=e.code||'err';T.ev=T.ev||[]}
   T.busy=0;try{drawT();line()}catch(e){console.warn(e)}
 }
@@ -330,7 +330,7 @@ async function boot(){
   if(isTr()){await loadT(0)}
 }
 let tries=0;const bt=setInterval(()=>{tries++;if(isG()||isTr()){clearInterval(bt);boot()}else if(tries>40)clearInterval(bt)},1500);
-setInterval(()=>{if(!document.hidden){if(isG())loadMine(1).then(()=>{if(tab==='hero')try{placeGuest()}catch(e){}});if(isTr())loadT(1)}},300000);
+kqAuto('iwaiG',()=>{if(isG())loadMine(1).then(()=>{if(tab==='hero')try{placeGuest()}catch(e){}})});kqAuto('iwaiT',()=>{if(isTr())loadT(1)});
 
 // お試し：?iwai=bd / ?iwai=ann で、いまの会員のお祝い画面を見る（EXPはつかない）
 try{const q=new URLSearchParams(location.search).get('iwai');if(q==='bd'||q==='ann'){setTimeout(()=>{const m=me();if(!m)return;const d=today0();openIw(m,{kind:q,year:d.getFullYear(),date:ymdOf(d),k:0,n:3,key:'preview'},'preview')},1500)}}catch(e){}

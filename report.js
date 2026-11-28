@@ -413,8 +413,7 @@ async function gOpen(id){const r=(GV.L||[]).find(x=>x.id===id);if(!r)return;let 
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{panel();ownPanel();gPlace();line()}catch(e){console.warn('report',e)}return r};
 async function boot(){if(isTr()){await cfgLoad();await loadBase();await loadReports(curMon());line();postNews(curMon())}else if(isG()){await gLoad(1)}}
 let tries=0;const bt=setInterval(()=>{tries++;if(isTr()||isG()){clearInterval(bt);boot()}else if(tries>40)clearInterval(bt)},1500);
-setInterval(()=>{if(document.hidden)return;if(isTr()){loadReports(curMon(),1).then(line)}else if(isG())gLoad(0)},10*60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isG())gLoad(0)});
+kqAuto('report',()=>{if(isTr()){loadReports(curMon(),1).then(()=>{kqMark('report');line()})}else if(isG())gLoad(0).then(()=>kqMark('report'))});
 window.KQ_REPORT_HOOKS=window.KQ_REPORT_HOOKS||[];
 window.kqReport={deadline,curMon,trStat,allStats,tplDraft,posOnly,T,postNews};
 })();

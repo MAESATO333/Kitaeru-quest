@@ -16,8 +16,8 @@ const clean=n=>({title:String(n.title||'').slice(0,40),body:String(n.body||'').s
 window.kqNewsPush=n=>{if(!isTr())return;fs().collection('news').add(clean(n)).then(r=>{n.fid=r.id;try{save()}catch(e){}}).catch(e=>{console.warn('news',e);alert('ゲストに届けられませんでした：'+(e.code||e.message)+'\nFirebaseのルールの貼りかえが必要かもしれません')})};
 window.kqNewsPin=n=>{if(!isTr()||!n.fid)return;fs().collection('news').doc(n.fid).update({pin:!!n.pin}).catch(e=>console.warn('news pin',e))};
 window.kqNewsDel=n=>{if(!isTr()||!n.fid)return;fs().collection('news').doc(n.fid).delete().catch(e=>{console.warn('news del',e);alert('ゲストの画面から消せませんでした：'+(e.code||e.message))})};
-async function load(force){if(!on()||busy||(!force&&Date.now()-at<FRESH))return;busy=1;
- try{const r=await fs().collection('news').orderBy('t','desc').limit(50).get(),R={};r.forEach(x=>{R[x.id]=x.data()});at=Date.now();
+async function load(force){if(!on()||busy||(!force&&(kqFresh('news')||Date.now()-at<FRESH)))return;busy=1;
+ try{const r=await fs().collection('news').orderBy('t','desc').limit(50).get(),R={};r.forEach(x=>{R[x.id]=x.data()});at=Date.now();kqMark('news');
   const L=NEWS();let ch=false;
   // 消されたもの
   const keep=L.filter(n=>!n.fid||R[n.fid]);if(keep.length!==L.length){S.news=keep;ch=true}

@@ -56,7 +56,7 @@ const LATE=5;// シフトの開始から5分すぎたら遅刻
 const GCAL_API='https://line-shireitou.goal0531.workers.dev/api/kq/cal/events';
 const D={tasks:[],meets:[],at:0,busy:0,err:'',gThanks:[],bkMine:[],gs:[],body:[],skills:[],quest:[],cat:null,redeem:[],ideas:[],prof:[],cards:[],work:[],moti:[],goals:[],thanks:[],now:[],shifts:[],bk:[],gev:[],gevErr:'',one:[],allWork:[],allMoti:[],allGoals:[],rng:''};
 const X={sub:'clock',view:'all',date:null,mon:null,who:null,ow:null,thF:'all'};
-async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<45000)return;D.busy=1;D.err='';
+async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff')||Date.now()-D.at<45000))return;D.busy=1;D.err='';
   const td=today(),mon=X.mon||monOf(td),from=[addD(td,-45),mon+'-01',addMon(monOf(td),-1)+'-01',X.date?addD(X.date,-7):td].sort()[0],to=[monDays(mon).slice(-1)[0],addD(td,40),X.date?addD(X.date,7):td].sort().slice(-1)[0];
   const safe=async(f,l)=>{try{return await f()}catch(e){console.warn(l,e);D.err=D.err||`${l}：${e.code||e.message||e}`;return null}};
   const all=(q)=>q.get().then(s=>{const a=[];s.forEach(d=>a.push(Object.assign({id:d.id},d.data())));return a});
@@ -90,7 +90,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&Date.now()-D.at<
    isOwn()?safe(async()=>{D.one=await all(db().collection('s1on1'))},'1on1メモ'):null
   ]);
   await xbaseEnsure();
-  D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0}
+  D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0;kqMark('staff')}
 
 // ---------- 計算 ----------
 const wid=(k,u)=>`${k}_${u||uid()}`;
@@ -969,9 +969,9 @@ window.KQ_STAFF={open,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){re
 
 // ---------- つなぐ ----------
 const _rs=render;render=function(){if(tab==='kqstaff'){const y0=window.scrollY;tab='photo';try{_rs.apply(this,arguments)}catch(e){console.warn(e)}tab='kqstaff';
-   try{draw()}catch(e){console.warn(e)}if(Math.abs(window.scrollY-y0)>2)window.scrollTo(0,y0);if(isTr()&&!D.busy&&Date.now()-D.at>45000)load().then(()=>{if(tab==='kqstaff')draw()});return}
+   try{draw()}catch(e){console.warn(e)}if(Math.abs(window.scrollY-y0)>2)window.scrollTo(0,y0);if(isTr()&&!D.busy&&!kqFresh('staff'))load().then(()=>{if(tab==='kqstaff')draw()});return}
   const r=_rs.apply(this,arguments);try{placeGo()}catch(e){console.warn(e)}return r};
-setInterval(()=>{if(tab==='kqstaff'&&isTr()&&!document.hidden&&!window.kqBusy&&!document.querySelector('.kqov'))load(1).then(()=>{if(tab==='kqstaff'&&!document.querySelector('.kqov'))draw()})},90000);
+kqAuto('staff',()=>{if(tab==='kqstaff'&&isTr()&&!window.kqBusy&&!document.querySelector('.kqov'))load(1).then(()=>{if(tab==='kqstaff'&&!document.querySelector('.kqov'))draw()})});
 // 入口に「出勤中」などを出すため、ログイン後に1回読みこむ。運営代表責任者には⚠を1日1回お知らせ
 setTimeout(()=>{if(isTr())load().then(()=>{const g=document.getElementById('ksgo');if(g){g.remove();placeGo()}
   if(isOwn()){const n=STAFF().filter(n=>radar(n,D.allWork.filter(x=>same(x.name,n)),D.allMoti.filter(m=>same(m.name,n))).f.some(f=>f[0]==='red')).length;let shown='';try{shown=localStorage.getItem('kq-radar')||''}catch(e){}
