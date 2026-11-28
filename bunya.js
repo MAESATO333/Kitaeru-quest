@@ -22,7 +22,7 @@ const CAT=[
 // id のある項目 → 分野
 const ID={
  kdgo:'today',yoy:'today',mytr:'today',nyu:'today',kqdaiko:'today',bbadm:'today',
- gros:'mimamori',karte:'mimamori',kkadm:'mimamori',kenko:'mimamori',mnadm:'mimamori',okadm:'mimamori',iwcal:'mimamori',snin:'mimamori',
+ gros:'mimamori',karte:'mimamori',kkadm:'mimamori',kenko:'mimamori',mnadm:'mimamori',okadm:'mimamori',iwcal:'mimamori',gchara:'mimamori',snin:'mimamori',
  kqhw:'hw',hwnotice:'hw',q10adm:'hw',cpan:'hw',tev:'hw',fmentadm:'hw',admintro:'hw',
  rqlist:'nyukai',memp:'nyukai',taiken:'nyukai',acct:'nyukai',
  nwadm:'hasshin',phent:'hasshin',rcpn:'hasshin',staffnews:'hasshin','kqcl-hasshin':'hasshin',
