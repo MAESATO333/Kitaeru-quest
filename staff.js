@@ -519,7 +519,7 @@ async function bkMark(i,mk,o){const b=(D.bkAll||[]).find(x=>x.id===i.id);if(!b)r
   else if(mk==='cxl'){const w=prompt('キャンセルの理由（ゲストにも届きます）','');if(w===null)return;if(!w.trim()){alert('理由を書いてください');return}ch={st:'tori',late:false,cwhy:w.trim(),cBy:TNm(),cAt:Date.now()}}
   else if(mk==='back'){ch={st:'kaku',late:false}}else return;
   try{await db().doc('bookings/'+b.id).update(ch);Object.assign(b,ch);D.bk=D.bkAll.filter(x=>!['tori','cxl'].includes(x.st));if(o)o.remove();say(`${b.gname}さん：${mk==='back'?'本予約にもどしました':SM[mk][1]}`);draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}
-// ゲストのコース（トレーナーだけが見られる guests の plan）
+// ゲストのコース（トレーナーだけが見られる guests の plan）。⚠ ゲストに見える所（ゲスト画面・メッセージ・通知・LINE・印刷・予定表の一覧）には絶対に出さない（2026-11-28 MITSUさん）
 const planOf=g=>{const x=(D.gs||[]).find(z=>nz(z.name)===nz(g));return x&&x.plan||null};
 const planTx=p=>p?[p.c,p.m?p.m+'か月':'',p.n?(+p.n===1?'初回':p.n+'回目の継続'):''].filter(Boolean).join('・'):'';
 function taskView(key){const i=VIT[key];if(!i)return;
