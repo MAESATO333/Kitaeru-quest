@@ -48,7 +48,7 @@ const A=[
  ['🏋 本番トレーニング・レッスンを記録','記録 本番 代わり かわり 一緒 誘導 加圧 ヨガ カパラバティ','guild','本番トレーニング・レッスンを記録'],
  ['🎂 ゲストのお誕生日を記入・お祝いの準備','誕生日 お誕生日 たんじょうび 記念日 お祝い','guild','お祝いの準備'],
  ['👥 担当ゲスト・ゲストの個別ページ（コース・継続）','担当ゲスト 個別ページ コース 継続 加圧高額 2か月 4か月','guild','担当ゲスト・ゲストの個別ページ'],
- ['📝 宿題を出す','宿題 しゅくだい 出す','guild','宿題を出す'],
+ ['📝 宿題を出す','宿題 しゅくだい 出す おくる','guild','ゲストに宿題をおくる|宿題を出す'],
  ['✅ 届いた宿題の報告（スタンプ）','宿題 報告 スタンプ 花マル','guild','宿題'],
  ['🌈 こころの天気（ゲストの気持ち）','こころ 気持ち 天気 感情 22段階','guild','こころの天気'],
  ['📘 感情22段階マニュアル','感情 22段階 マニュアル','guild','感情22段階マニュアル'],
@@ -95,7 +95,7 @@ function flash(el){try{const o=el.style.outline,b=el.style.background;el.style.o
 function go(r){if(r.x==='rec'){window.kqRecOpen=1;const d=document.getElementById('pgrecs');if(d&&tab==='log')d.open=true}/* 2026-11-28 pgnow.js の［📒 これまでの記録］を開く */if(r.t){const LOG=['lift','machine','yoga','meal','kapala','cardio'];if(r.t==='log'&&r.x&&LOG.includes(r.x))logType=r.x;if(r.t!==tab){tab=r.t;if(ADMIN&&typeof S!=='undefined')S.trainerMode=ADMIN;render();window.scrollTo(0,0)}}
  if(!r.h)return;
  // 見出しは、画面を描いたあと少しおくれて出るもの（予約・宿題など）があるので、少し待ってさがす
- let n=0;const look=()=>{const el=[...document.querySelectorAll(HSEL)].find(e=>nz(headTxt(e)).includes(nz(r.h)));if(el){el.scrollIntoView({behavior:'smooth',block:'start'});flash(el);return}if(++n<12)setTimeout(look,150);else{try{toast('この画面の中にありません。下のメニューから開いてください')}catch(e){}}};
+ let n=0;const look=()=>{const el=String(r.h||'').split('|').map(h=>[...document.querySelectorAll(HSEL)].find(e=>!e.classList.contains('kqoldh')&&nz(headTxt(e)).includes(nz(h)))).find(Boolean);/* 2026-11-28「A|B」はAが無ければB（宿題の欄を1つにした時の新しい見出し） */if(el){el.scrollIntoView({behavior:'smooth',block:'start'});flash(el);return}if(++n<12)setTimeout(look,150);else{try{toast('この画面の中にありません。下のメニューから開いてください')}catch(e){}}};
  setTimeout(look,60)}
 function css(){if(document.getElementById('kqfcss'))return;const s=document.createElement('style');s.id='kqfcss';
  s.textContent='#kqfind{margin:8px 12px 0;position:relative}#kqfind input{width:100%;box-sizing:border-box;font-size:16px;padding:9px 12px;border:2px solid #9ccc3c;border-radius:999px;background:#fff;color:#24331a}#kqfind ul{list-style:none;margin:6px 0 0;padding:4px;background:#fff;border:2px solid #cfe3a8;border-radius:14px}#kqfind li button{width:100%;text-align:left;border:0;background:none;padding:9px 10px;font:inherit;font-size:15px;color:#24331a;border-radius:10px;cursor:pointer}#kqfind li button:active,#kqfind li button:hover{background:#f3ffe0}#kqfind .kqfn{font-size:13px;color:#7a8460;padding:8px 10px}';

@@ -1809,15 +1809,21 @@ function snapCompose(m){const W=640,H=400,c=document.createElement('canvas');c.w
   return c.toDataURL('image/jpeg',0.85)}
 function snapSheet(m,a){let d=document.getElementById('snsheet');if(d)d.remove();d=document.createElement('div');d.id='snsheet';d.className='fsheet';
   d.innerHTML=`<div class="fsc"><button type="button" class="fsx" aria-label="閉じる">×</button><h3>📸 記念写真</h3><img class="snimg" src="${a.src}" alt="記念写真"><div class="muted" style="font-size:12px">マイページの「相棒アルバム」に保存されています。</div>
-   <div class="fsgift"><div class="fsh">📮 トレーナーに送る</div><label>だれに？<select id="snto"><option value="all">トレーナー全員</option>${TRAINERS.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></label>
+   <div class="fsgift"><div class="fsh">📮 トレーナーに送る</div><label>だれに？<select id="snto"><option value="all">トレーナー全員</option>${TRAINERS.filter(t=>!(window.kqSnapSend&&window.AUTH&&AUTH.on&&t===SITE_ADMIN)).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></label>
    <input id="snmsg" maxlength="40" placeholder="ひとこと（例：相棒といっしょにがんばってます！）"><button type="button" class="btn-main fsgo" id="snsend">📮 送る</button></div>
    <div class="snrow"><a class="snbtn" download="kitaeru-${a.id}.jpg" href="${a.src}">📥 スマホに保存</a><button type="button" class="snbtn del" id="sndel">🗑 アルバムから消す</button></div></div>`;
   document.body.appendChild(d);const close=()=>d.remove();d.onclick=e=>{if(e.target===d)close()};d.querySelector('.fsx').onclick=close;
-  document.getElementById('snsend').onclick=()=>{const to=document.getElementById('snto').value,msg=document.getElementById('snmsg').value.trim();S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(to==='all'?'トレーナー全員に送りました':`${to}に送りました`);close();render()};
+  document.getElementById('snsend').onclick=async()=>{const to=document.getElementById('snto').value,msg=document.getElementById('snmsg').value.trim();
+    /* 2026-11-28 ログインしたゲストは、トレーナーのスマホに本当に届ける（snap.js。前はこのスマホの中だけで、トレーナーに届いていなかった） */
+    if(window.kqSnapSend&&window.AUTH&&AUTH.on){const b=document.getElementById('snsend');b.disabled=true;b.textContent='⏳ 送っています…';
+      try{const id=await kqSnapSend({to,msg,src:a.src});if(id){a.sent=1;save();toast(to==='all'?'📮 トレーナー全員に届けました（メッセージにもお知らせ）':`📮 ${to}トレーナーに届けました（メッセージにもお知らせ）`);close();render();return}}
+      catch(err){alert('送れませんでした：'+(err&&err.code==='permission-denied'?'Firebaseのルールの貼りかえが必要かもしれません（トレーナーにお知らせください）':err&&err.code==='too-big'?'写真が大きすぎました':'電波のよい所でもう一度押してください'));b.disabled=false;b.textContent='📮 送る';return}
+      b.disabled=false;b.textContent='📮 送る'}
+    S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(to==='all'?'トレーナー全員に送りました':`${to}に送りました`);close();render()};
   document.getElementById('sndel').onclick=()=>{if(!confirm('この写真をアルバムから消しますか？'))return;m.album=(m.album||[]).filter(x=>x.id!==a.id);save();close();render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('#snapgo');if(b){const m=me();let src;try{src=snapCompose(m)}catch(err){toast('撮影できませんでした');return}m.album=m.album||[];const a={id:Date.now(),t:Date.now(),src};m.album.push(a);if(m.album.length>20)m.album=m.album.slice(-20);save();toast('📸 パシャ！ マイページに保存しました');snapSheet(m,a);return}
   const al=e.target.closest('[data-alb]');if(al){const m=me(),a=(m.album||[]).find(x=>x.id==al.dataset.alb);if(a)snapSheet(m,a)}});
-function snapInbox(){if(!ADMIN||tab!=='guild'||document.getElementById('snin'))return;const v=document.getElementById('view');const h=document.getElementById('kenko')||document.getElementById('cpan')||[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('宿題を出す'));if(!h)return;
+function snapInbox(){if(!ADMIN||tab!=='guild'||document.getElementById('snin')||(window.kqSnapTr&&kqSnapTr()))return;/* ログインしたトレーナーは snap.js（Firestore）で出す */const v=document.getElementById('view');const h=document.getElementById('kenko')||document.getElementById('cpan')||[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('宿題を出す'));if(!h)return;
   const L=(S.snapIn||[]).filter(x=>x.to==='all'||x.to===TN()).slice().reverse();const d=document.createElement('section');d.id='snin';
   d.innerHTML=`<h2>📸 ゲストからの記念写真${L.length?` <small style="font-size:13px">${L.length}枚</small>`:''}</h2>${L.length?`<div class="albm">${L.map(x=>`<div class="snit"><img src="${x.src}" alt=""><small><b>${esc(x.name)}さん</b> → ${x.to==='all'?'トレーナー全員':esc(x.to)}<br>${new Date(x.t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})}${x.msg?'「'+esc(x.msg)+'」':''}</small></div>`).join('')}</div>`:'<div class="card muted" style="font-size:13px">まだ届いていません（「担当トレーナー」あて・全員あての写真がここに出ます）。</div>'}`;
   v.insertBefore(d,h)}
@@ -2165,10 +2171,12 @@ function vGuild(){
     else toast(`${m.name}さんに花マル🌸スタンプ！ パワーアップしました`);
     vGuild()});
   let HQ=[];const hdraw=()=>{$('#hcnt').textContent=HQ.length;$('#hlist').innerHTML=HQ.length?HQ.map((t,i)=>`<li><span>${esc(t)}</span><button type="button" data-hu="${i}" aria-label="上へ" ${i?'':'disabled'}>▲</button><button type="button" data-hd="${i}" aria-label="下へ" ${i<HQ.length-1?'':'disabled'}>▼</button><button type="button" data-hx="${i}" aria-label="消す" class="x">✕</button></li>`).join(''):'<li class="emp">まだ項目がありません。上でえらんで「追加」を押してください。</li>'};
-  $('#hadd').onclick=()=>{HQ.push($('#ht').value);hdraw();toast('宿題に追加しました')};
+  /* 2026-11-28 宿題の欄を1つに：トレーナーでログインしている時は、えらんだ項目を「📝 ゲストに宿題をおくる」の②の文に足す（hw.js kqHwAdd） */
+  const hq=t=>{if(window.kqHwAdd&&kqHwAdd(t))return;HQ.push(t)};
+  $('#hadd').onclick=()=>{hq($('#ht').value);hdraw();toast('宿題に追加しました')};
   $('#hfadd').onclick=()=>{const c=$('#hfc').value,n=$('#hfn').value.trim(),x=$('#hfm').value.trim();if(!n&&!x){toast('種目名か内容を書いてください');return}
     const L={ex:'加圧トレ',yoga:'YOGA',kapala:'呼吸法',cardio:'有酸素',mealt:'食事セラピー',other:''};
-    HQ.push((L[c]?L[c]+'：':'')+(n||'')+(n&&x?`（${x}）`:x));
+    hq((L[c]?L[c]+'：':'')+(n||'')+(n&&x?`（${x}）`:x));
     let reg=false;if(n&&$('#hfr').checked){const all=c==='ex'?EXGALL().flatMap(g=>g[1]):c==='mealt'?[...MEALT,...CX('mealt')]:c==='kapala'?[...KAPALA,...CX('kapala')]:c==='cardio'?[...CARDIO,...CX('cardio')]:CX(c);if(!all.includes(n)){CX(c).push(n);save();reg=true}}
     $('#hfn').value='';$('#hfm').value='';hdraw();toast(reg?`宿題に追加し、「${n}」を一覧に登録しました`:'宿題に追加しました')};
   document.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>{const a=CX(b.dataset.rk),i=a.indexOf(b.dataset.rv);if(i>=0)a.splice(i,1);save();render();toast('登録を消しました')});
@@ -3413,6 +3421,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="report.js"></script>
 <script src="board.js"></script>
 <script src="keiji.js"></script>
+<script src="snap.js"></script>
 <script src="staff.js"></script>
 <script src="kaigi.js"></script>
 <script src="voice.js"></script>
