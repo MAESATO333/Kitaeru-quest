@@ -9,7 +9,7 @@
 // ・ゲストの冒険者画面のいちばん上に「📝 トレーナーからの宿題」。［✏ 宿題の記録をつける］［✅ 1回やった！］。
 //   1回やった！→ すぐ担当トレーナーにメッセージ（gMsgs g2t：管理画面の💌・LINEメニューの「💌 ゲストから新着」）
 //   ＋お野菜十勇士がお祝い（画面のお祝い＋📬十勇士からのお便り。アプリの中だけなのでLINEの通数は使わない）。
-//   → 管理画面の「宿題をやりました」でスタンプ評価（💮よくできました+30／🌸花マル+60／👑すばらしい+100）→ ゲストの端末でEXP。
+//   → 管理画面の「宿題をやりました」でスタンプ評価（🌸花マル+30／💮たいへんよくできました+60／👑すばらしい+100）→ ゲストの端末でEXP。
 // ・読み込みは画面を開いた時と、60秒以上たってから開き直した時だけ（軽さ）。AIは使わない（費用0）。
 (function(){
 if(typeof S==='undefined'||typeof render!=='function')return;
@@ -32,7 +32,8 @@ function dueTag(h){if(!h.due)return '<span class="kqdue n">期限なし</span>';
  return n<0?`<span class="kqdue over">⏰ 期限 ${md(dueT(h.due))}（すぎています）</span>`:n===0?`<span class="kqdue today">⏰ 今日まで</span>`:`<span class="kqdue">期限 ${md(dueT(h.due))}（あと${n}日）</span>`}
 const sync=u=>{try{if(window.kqLineSync)kqLineSync(u)}catch(e){}};
 // 評価のスタンプ（EXPはゲスト本人の端末で、もらった時に1回だけ）
-const SK={good:['💮','よくできました',30],hana:['🌸','花マル',60],king:['👑','すばらしい！',100]};
+// スタンプの順位（2026-11-27 MITSUさん指定）：🌸花マル+30 ＜ 💮たいへんよくできました+60 ＜ 👑すばらしい！+100。キーは前のまま（記録は xp を持つので、前に押したスタンプのEXPは変わらない）。
+const SK={hana:['🌸','花マル',30],good:['💮','たいへんよくできました',60],king:['👑','すばらしい！',100]};
 const skOf=r=>SK[r.sk]||SK.hana;
 
 // ================= トレーナー =================
@@ -75,7 +76,7 @@ function close(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`$
  fs().collection('hw').doc(id).update({st:'closed'}).then(()=>{h.st='closed';say('宿題を終わりにしました');tDraw()}).catch(e=>alert('できませんでした：'+(e.code||e.message)))}
 function undo(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`${h.gname}さんの宿題を取り消しますか？\nゲストの画面からも消えます。`))return;
  fs().collection('hw').doc(id).delete().then(()=>{T.mine=T.mine.filter(x=>x.id!==id);say('宿題を取り消しました');tDraw()}).catch(e=>alert('取り消せませんでした：'+(e.code||e.message)))}
-const stampBtns=r=>`<div class="kqsk">${Object.keys(SK).map(k=>`<button type="button" class="kqskb ${k}" data-kqst="${E(r.id)}" data-sk="${k}"><span>${SK[k][0]}</span>${SK[k][1]}<small>+${SK[k][2]}EXP</small></button>`).join('')}</div>`;
+const stampBtns=r=>`<div class="kqsk">${Object.keys(SK).map(k=>`<button type="button" class="kqskb ${k}" data-kqst="${E(r.id)}" data-sk="${k}"><span>${SK[k][0]}</span><b>${SK[k][1].replace('たいへん','たいへん<wbr>')}</b><small>+${SK[k][2]}EXP</small></button>`).join('')}</div>`;
 function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;pDraw();
  let d=document.getElementById('kqhw');const anchor=document.getElementById('hwnotice');
  if(!d){if(!anchor)return;d=document.createElement('section');d.id='kqhw';d.className='kqhw';v.insertBefore(d,anchor)}
@@ -318,7 +319,7 @@ const css=document.createElement('style');css.textContent=`
 .kqsend{font-size:18px;padding:12px;display:flex;align-items:center;justify-content:center}.kqsend .kqno{background:#fff;color:#3d8b3d}
 .kqtx{white-space:pre-wrap;max-height:7.5em;overflow:auto;font-size:13px}
 .kqrc{margin-bottom:2px}.kqsk{display:flex;gap:6px;margin-top:8px}.kqskb{flex:1;border:2px solid #f2c230;background:#fffbea;border-radius:12px;padding:6px 2px;font-size:13px;font-weight:700;color:#5a4200;display:flex;flex-direction:column;align-items:center;line-height:1.3}
-.kqskb span{font-size:26px}.kqskb small{font-size:11px;color:#8a6a00;font-weight:600}.kqskb.hana{border-color:#f2a0b8;background:#fff0f5}.kqskb.king{border-color:#e8a33c;background:#fff6e4}.kqskb:disabled{opacity:.5}
+.kqskb span{font-size:26px}.kqskb b{font-weight:700;word-break:keep-all}.kqskb small{font-size:11px;color:#8a6a00;font-weight:600}.kqskb.hana{border-color:#f2a0b8;background:#fff0f5}.kqskb.king{border-color:#e8a33c;background:#fff6e4}.kqskb:disabled{opacity:.5}
 .kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
