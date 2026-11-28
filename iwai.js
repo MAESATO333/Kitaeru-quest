@@ -5,7 +5,7 @@
 //    （書いていないトレーナーは、当日は短い定型のお祝いになる）。ヘッダーの下に「🎂 もうすぐお祝い」のお知らせ
 //  ・誕生日＝名簿の生年月日、またはゲストがマイページで入れた月日（年は聞かない・年齢は出さない）
 //    入会日＝名簿の入会日、なければアカウントが会員になった日
-//  ・Firestore：iwaiMe/{uid} {name,bd:'MM-DD',t}（本人が書く・トレーナーが読む）
+//  ・Firestore：iwaiMe/{uid} {name,bd:'MM-DD',t,by, ch,chT,chBy}（トレーナーが書く・本人とトレーナーが読む。ch＝🎨 ゲストのキャラ guestchara.js）
 //               iwai/{gid_kind_year_fromUid} {uid,gname,kind:'bd'|'ann',year,date,n,from,fromUid,text,t}（トレーナーが書く・本人とトレーナーが読む）
 // ■ゲストの声
 //  ・冒険者ページに月1回「🗣 今月の333GYM、どうですか？」（顔5つ＋よかったところ＋ひとこと）→ +30EXP
@@ -99,7 +99,8 @@ async function loadMine(force){
   if(!isG()||loadingIw)return;if(!force&&MYIW&&(kqFresh('iwaiG')||Date.now()-MYIWT<120000))return;loadingIw=true;
   try{const q=await fs().collection('iwai').where('uid','==',AUTH.user.uid).get();const a=[];q.forEach(d=>a.push(d.data()));MYIW=a;MYIWT=Date.now();kqMark('iwaiG')}catch(e){console.warn('iwai',e);MYIW=MYIW||[]}
   // 2026-11-28 MITSUさん：お誕生日はトレーナーが記入する（iwaiMe/{本人ID}.bd）。ゲストの画面では聞かない・出さない
-  if(MYBD==null){try{const r=await fs().doc('iwaiMe/'+AUTH.user.uid).get();const b=r.exists?String(r.data().bd||''):'';MYBD=/^\d{2}-\d{2}$/.test(b)?b:''}catch(e){MYBD=''}}
+  // 2026-11-28 同じ iwaiMe に「🎨 ゲストのキャラ」(ch) も入っている（guestchara.js。読みこみは増やさない）
+  if(MYBD==null){try{const r=await fs().doc('iwaiMe/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const b=String(x.bd||'');MYBD=/^\d{2}-\d{2}$/.test(b)?b:'';window.KQ_MYCH_RAW=x.ch||null;if(window.kqCharaMe)window.kqCharaMe(x.ch||null)}catch(e){MYBD=''}}
   if(MYJOIN==null){try{const r=await fs().doc('roles/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const t=x.joinAt||x.t;MYJOIN=t?ymdOf(new Date(t)):''}catch(e){MYJOIN=''}}
   loadingIw=false;
 }
@@ -159,7 +160,7 @@ function bindBd(root,m){
   root.querySelectorAll('[data-bdclr]').forEach(b=>b.onclick=()=>{if(!confirm('お誕生日の登録を消しますか？'))return;m.bday='';try{save()}catch(e){}pushBd(m);render()});
   root.querySelectorAll('[data-iwopen]').forEach(b=>b.onclick=()=>{const e=myEvents(m).find(x=>x.key===b.dataset.iwopen);if(e)openIw(m,e)});
 }
-function pushBd(m){if(!isG())return;fs().doc('iwaiMe/'+AUTH.user.uid).set({name:m.name||'',bd:m.bday||'',t:Date.now()}).catch(e=>console.warn('iwaiMe',e))}
+function pushBd(m){if(!isG())return;fs().doc('iwaiMe/'+AUTH.user.uid).set({name:m.name||'',bd:m.bday||'',t:Date.now()},{merge:true}).catch(e=>console.warn('iwaiMe',e))}
 
 // ---------- ゲストの声 ----------
 const FACES=[[1,'😢','いまいち'],[2,'😐','ふつう以下'],[3,'🙂','ふつう'],[4,'😊','よかった'],[5,'😍','とてもよい']];
@@ -241,7 +242,8 @@ async function loadT(force){
   T.busy=0;try{drawT();line()}catch(e){console.warn(e)}
 }
 // トレーナーがゲストのお誕生日（月日だけ）を記入する（2026-11-28 MITSUさん）。ゲストのアプリは iwaiMe/{本人ID} を読んでお祝いする
-function putBd(uid,name,bd){return fs().doc('iwaiMe/'+uid).set({name:name||'',bd:bd||'',t:Date.now(),by:TN()})}
+// merge：同じ箱の「🎨 ゲストのキャラ」(ch) を消さない（2026-11-28）
+function putBd(uid,name,bd){return fs().doc('iwaiMe/'+uid).set({name:name||'',bd:bd||'',t:Date.now(),by:TN()},{merge:true})}
 window.kqPutBd=(uid,name,birth)=>{if(!isTr()||!uid||!/^\d{4}-\d{2}-\d{2}$/.test(birth||''))return;putBd(uid,name,birth.slice(5)).catch(e=>console.warn('iwaiMe',e))};
 const BDF={uid:''};
 function bdForm(){const L=T.mem||[];if(!L.length)return '';const sel=L.find(x=>x.uid===BDF.uid);
