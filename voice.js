@@ -227,7 +227,7 @@ async function sendTr(to0){const d=fs(),tn=TN();let to=to0;
   const kind=to0?'msg':await pickKind();if(!kind)return;const text=await dictate(`${to==='all'?'トレーナー全員':to+'さん'}へのメッセージ`,'送る内容を声で入れます。');if(!text)return;
   if(!await yes(`${to==='all'?'トレーナー全員':to+'さん'}に、「${text}」と送りますか？`))return;
   try{await d.collection('trMsgs').add({from:tn,fromUid:uid(),owner:!!AUTH.owner,to,kind,text,t:Date.now(),read:{}});speak('送りました。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}
-async function guestsList(){const d=fs();const L=[];try{const r=await d.collection('roles').get();r.forEach(x=>{const v=x.data();if(v.role==='member'&&!x.id.startsWith('g_'))L.push({uid:x.id,name:v.name||'名前なし',coach:v.coach||''})})}catch(e){}
+async function guestsList(){const d=fs();const L=[];try{const r=await kqRoles();r.forEach(x=>{const v=x.data();if(v.role==='member'&&!x.id.startsWith('g_'))L.push({uid:x.id,name:v.name||'名前なし',coach:v.coach||''})})}catch(e){}
   const tn=TN();return L.sort((a,b)=>((b.coach===tn)-(a.coach===tn))||a.name.localeCompare(b.name,'ja'))}
 async function sendG(gid,gname){const d=fs(),tn=TN();let g=gid?{uid:gid,name:gname}:null;
   if(!g){speak('読みこんでいます');const L=await guestsList();if(!L.length){speak('ゲストが見つかりませんでした。');await afterSpeak();return}g=await choose6('どのゲストに送りますか？',L,x=>({l:x.name+'さん',sub:x.coach===tn?'担当ゲスト':''}),{intro:'担当ゲストが先です。名前を声で言ってもえらべます。',voiceAll:x=>x.name});if(!g)return}
@@ -374,7 +374,7 @@ async function practice(uid,name){speak('指導の練習です。同席しなが
 // ---------- 👥 ほかのトレーナーの担当ゲスト（カルテを声で）----------
 let GS=null,STS=null;
 async function loadGS(force){if(GS&&STS&&!force)return;const d=fs();GS=[];STS={};try{const q=await d.collection('guests').get();q.forEach(x=>GS.push(Object.assign({id:x.id},x.data())))}catch(e){console.warn(e)}
-  try{const r=await d.collection('roles').get();r.forEach(x=>{const v=x.data();if(v.role==='member'&&!x.id.startsWith('g_')&&!GS.some(g=>norm(g.name)===norm(v.name)))GS.push({id:'u:'+x.id,uid:x.id,name:v.name||'',coach:v.coach||''})})}catch(e){}
+  try{const r=await kqRoles();r.forEach(x=>{const v=x.data();if(v.role==='member'&&!x.id.startsWith('g_')&&!GS.some(g=>norm(g.name)===norm(v.name)))GS.push({id:'u:'+x.id,uid:x.id,name:v.name||'',coach:v.coach||''})})}catch(e){}
   try{const q=await d.collection('stats').get();q.forEach(x=>STS[x.id]=Object.assign({uid:x.id},x.data()))}catch(e){console.warn(e)}}
 const statOf=g=>{if(g.uid&&STS[g.uid])return STS[g.uid];const k=norm(g.name);return Object.values(STS).find(x=>norm(x.name)===k)||null};
 function karteSay(g){const s=statOf(g),lm=localM(g.name);let t=`${g.name}さん。担当は${g.coach||'未設定'}トレーナー。`;
@@ -523,7 +523,7 @@ window.kqVoice={start:()=>start(1),hide,speak};
 
 // ---------- 管理タブ：🔊 音声だけモードの ON/OFF ----------
 let VA=null,vaOpen=false,vaQ='';
-async function vaLoad(){const d=fs();if(!d)return;try{const r=await d.collection('roles').get();const a=[];r.forEach(x=>{const v=x.data();if(['trainer','member'].includes(v.role))a.push(Object.assign({_id:x.id},v))});
+async function vaLoad(){const d=fs();if(!d)return;try{const r=await kqRoles();const a=[];r.forEach(x=>{const v=x.data();if(['trainer','member'].includes(v.role))a.push(Object.assign({_id:x.id},v))});
   // 同じメールの事前登録（g_）と本人の分は、まとめて1人に
   const by={};a.forEach(x=>{const k=(x.email||'').toLowerCase()||x._id;(by[k]=by[k]||[]).push(x)});
   VA=Object.values(by).map(g=>{const main=g.find(x=>!x._id.startsWith('g_'))||g[0];return {ids:g.map(x=>x._id),name:g.map(x=>x.name).find(Boolean)||'（名前なし）',role:main.role,voice:g.some(x=>x.voice)}}).sort((x,y)=>(y.voice-x.voice)||((x.role==='trainer'?0:1)-(y.role==='trainer'?0:1))||x.name.localeCompare(y.name,'ja'))}catch(e){console.warn('voice admin',e);VA=[]}vaDraw()}
