@@ -36,13 +36,14 @@ function paint(cv,p,st=0){
  if(p.pack){const pk=p.pack,pd=shade(pk,-.3);const big=p.packBig?1:0;R(3-big,15,3+big,7+big,pk);R(18,15,3+big,7+big,pk);P([[4-big,17],[19+big,17]],pd);}
  // 髪（うしろ）
  const sty=p.style||'shoulder',MEN={short:1,thin:1,spike:1,curlys:1,buzz:1};
- const sideTo={braid:11,bob:13,mbob:15,wbob:13,shoulder:17,wave:17,long:22,curl:21,scurl:17,xlong:25,wolf:14,tied:12,lowtie:11}[sty]||17;
+ const sideTo={braid:11,bob:13,mbob:15,wbob:13,shoulder:17,wave:17,long:22,curl:21,scurl:17,xlong:25,wolf:14,kinoko:9,tied:12,lowtie:11}[sty]||17;
  if(MEN[sty]){R(6,2,12,3,hc);R(5,3,14,3,hc);R(5,6,1,3,hc);R(18,6,1,3,hc);if(sty==='thin'){R(6,2,12,1,null);c.clearRect(OX+6,oy+2,12,1);P([[7,3],[10,3],[13,3],[16,3]],SKIN);}if(sty==='buzz'){R(5,6,1,3,null);c.clearRect(OX+5,oy+6,1,3);c.clearRect(OX+18,oy+6,1,3);R(5,6,1,3,SKIN);R(18,6,1,3,SKIN);}if(sty==='spike'){P([[9,1],[11,0],[13,1],[11,1]],hc);}if(sty==='curlys'){P([[4,4],[4,7],[19,4],[19,7],[6,1],[9,1],[12,1],[15,1]],hc);R(4,5,1,5,hc);R(19,5,1,5,hc);P([[4,9],[19,9],[3,6],[20,6]],hc);}}
  else{R(5,2,14,4,hc);R(4,4,16,2,hc);R(4,6,2,sideTo-5,hc);R(18,6,2,sideTo-5,hc);}
  if(sty==='wbob'){P([[3,7],[3,8],[2,10],[3,11],[3,12],[20,7],[20,9],[21,10],[20,12],[4,13],[19,13],[4,14],[19,14],[5,14],[18,14]],hc);P([[3,9],[20,11],[2,10],[21,10]],hd);}
  if(sty==='braid'){for(let y=12;y<22;y++){R(18+(y%2),y,2,1,y%2?hc:shade(hc,.25));}R(18,22,2,1,p.accent||hc);}
  if(p.tieLow){R(19,13,2,4,shade(hc,-.15));R(20,17,2,3,hc);P([[19,13],[20,13]],p.tieLow);}
  if(sty==='lowtie'){R(9,13,6,3,hc);R(10,16,4,2,hc);P([[11,13],[12,13]],shade(hc,-.3));}
+ if(sty==='kinoko'){R(4,3,16,4,hc);R(3,5,18,3,hc);R(5,1,14,2,hc);R(7,0,10,1,hc);P([[3,8],[20,8]],hc);P([[4,8],[19,8],[8,2],[9,2]],hl);}
  if(sty==='wolf'){P([[3,9],[3,11],[3,13],[4,14],[4,15],[20,9],[20,11],[20,13],[19,14],[19,15]],hc);P([[3,12],[20,12],[4,15],[19,15]],hd);}
  if(p.style==='scurl'){P([[3,15],[3,16],[4,17],[5,17],[20,15],[20,16],[19,17],[18,17]],hc);P([[4,16],[19,16]],hd);}
  if(p.style==='curl'){P([[3,19],[3,20],[4,21],[5,21],[20,19],[20,20],[19,21],[18,21]],hc);P([[4,20],[19,20]],hd);}
