@@ -364,7 +364,9 @@ async function karteMood(box,g){if(!box||!g)return;css();let x=null;
 
 // ---------- 描画のたびに ----------
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{card();placeLogBar();panel(0)}catch(e){console.warn('kokoro',e)}return r};
-setInterval(()=>{if(!document.hidden&&ADMIN&&ready()&&AUTH.role==='trainer')loadT(1).then(()=>{if(tab==='guild')panel(1);else line((TD||[]).filter(g=>analyze(g).warn).length)})},300000);
+// こころの天気だけは30分おき（6〜21時）。「あらし」のゲストに早く気づくため（ルール15・2026-11-28 MITSUさん）
+const jh=()=>new Date(Date.now()+9*36e5).getUTCHours();
+setInterval(()=>{if(!document.hidden&&ADMIN&&ready()&&AUTH.role==='trainer'&&jh()>=6&&jh()<21&&Date.now()-TDat>=30*60000)loadT(1).then(()=>{if(tab==='guild')panel(1);else line((TD||[]).filter(g=>analyze(g).warn).length)})},300000);
 setTimeout(()=>{if(ADMIN)loadT(0).then(()=>line((TD||[]).filter(g=>analyze(g).warn).length))},6000);
 try{render()}catch(e){}
 })();

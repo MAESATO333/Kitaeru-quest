@@ -27,14 +27,14 @@ const errT=e=>e&&e.code==='permission-denied'?RULE:'通信できませんでし�
 // ================= トレーナー =================
 // GU：アプリに登録したゲスト（roles の会員）。同じ人（同じ本人ID）は1回だけ。担当は roles.coach か、担当ゲスト一覧（guests）の担当
 const T={gu:null,at:0,busy:0,err:'',ci:{},last:{},ciAt:0,sel:'',ev:{},cs:{}};
-async function load(force){if(T.busy||(!force&&T.gu&&Date.now()-T.at<FRESH))return;T.busy=1;
+async function load(force){if(T.busy||(!force&&T.gu&&(kqFresh('gsel')||Date.now()-T.at<FRESH)))return;T.busy=1;
  try{const d=fs(),[r,g]=await Promise.all([d.collection('roles').get(),d.collection('guests').get().catch(()=>null)]);
   const co={};if(g)g.forEach(x=>{const v=x.data();if(v.name&&v.coach&&!co[nz(v.name)])co[nz(v.name)]=v.coach});
   const L=[];r.forEach(x=>{const v=x.data();if(x.id.startsWith('g_')||v.role!=='member')return;const name=v.name||'（名前なし）';L.push({uid:x.id,name,coach:v.coach||co[nz(name)]||''})});
-  L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=L;T.err='';T.at=Date.now()}
+  L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=L;T.err='';T.at=Date.now();kqMark('gsel')}
  catch(e){console.warn('gsel',e);T.err=errT(e);T.gu=T.gu||[]}
  T.busy=0;patch()}
-async function loadCi(force){if(!force&&Date.now()-T.ciAt<FRESH)return;T.ciAt=Date.now();
+async function loadCi(force){if(!force&&(kqFresh('gselCi')||Date.now()-T.ciAt<FRESH))return;T.ciAt=Date.now();kqMark('gselCi');
  try{const from=ymd(Date.now()-60*D),q=await fs().collection('checkins').where('date','>=',from).get(),td=ymd(Date.now()),ci={},last={};
   q.forEach(x=>{const v=x.data();if(!v.uid)return;if(v.date===td)ci[v.uid]=Object.assign({id:x.id},v);if(!last[v.uid]||v.date>last[v.uid])last[v.uid]=v.date});T.ci=ci;T.last=last}
  catch(e){console.warn('gsel ci',e)}nyu()}
@@ -125,7 +125,7 @@ const G={at:0,busy:0};
 const seenKey=()=>'kq-gift-'+uid();
 const seen=()=>{try{return JSON.parse(localStorage.getItem(seenKey())||'[]')}catch(e){return []}};
 const setSeen=a=>{try{localStorage.setItem(seenKey(),JSON.stringify(a.slice(-500)))}catch(e){}};
-async function gLoad(){if(!isG()||(typeof tab!=='undefined'&&tab==='log')||G.busy||Date.now()-G.at<FRESH)return;G.busy=1;G.at=Date.now();const m=typeof me==='function'?me():null;
+async function gLoad(){if(!isG()||(typeof tab!=='undefined'&&tab==='log')||G.busy||kqFresh('gselG')||Date.now()-G.at<FRESH)return;G.busy=1;G.at=Date.now();kqMark('gselG');const m=typeof me==='function'?me():null;
  try{if(m&&!m.tr){const d=fs(),[q,c]=await Promise.all([d.collection('tgift').where('uid','==',uid()).get(),d.doc('gcourse/'+uid()).get()]);
   // 会員区別：トレーナーが変えたら、こちらにも入れる。まだ無い時は、本人がえらんだ会員区別をトレーナーに見えるようにする
   if(c.exists){const x=c.data();if((x.t||0)>(m.courseT||0)){const ch=x.course!==(m.course||'')||JSON.stringify(x.allow||[])!==JSON.stringify(m.allow||[]);m.course=x.course||m.course;m.allow=(x.allow||[]).slice();m.courseT=x.t||Date.now();save();if(ch&&x.tn!=='本人'){say(`📋 ${x.tn}トレーナーが記録の許可を変えました`);try{render()}catch(e){}}}}

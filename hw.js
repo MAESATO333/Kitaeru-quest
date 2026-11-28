@@ -38,18 +38,19 @@ const skOf=r=>SK[r.sk]||SK.hana;
 
 // ================= トレーナー =================
 const T={gu:null,rep:[],mine:[],cnt:{},at:0,busy:0,err:'',due:'',open:false};
-async function tLoad(force){if(T.busy||(!force&&Date.now()-T.at<FRESH))return;T.busy=1;
+async function tLoad(force){if(T.busy||(!force&&(kqFresh('hwT')||Date.now()-T.at<FRESH)))return;T.busy=1;
  try{const d=fs();
   if(!T.gu||force){const r=await d.collection('roles').get(),g=[];r.forEach(x=>{const v=x.data();if(!x.id.startsWith('g_')&&v.role==='member')g.push({uid:x.id,name:v.name||v.email||'（名前なし）',coach:v.coach||''})});g.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=g}
   const [a,b]=await Promise.all([d.collection('hwRep').where('st','==','wait').get(),d.collection('hw').where('fromUid','==',uid()).get()]);
   T.rep=[];a.forEach(x=>T.rep.push(Object.assign({id:x.id},x.data())));T.rep.sort((p,q)=>(q.t||0)-(p.t||0));
   T.mine=[];b.forEach(x=>T.mine.push(Object.assign({id:x.id},x.data())));T.mine.sort((p,q)=>(q.t||0)-(p.t||0));
-  T.err='';T.at=Date.now();live()}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
+  T.err='';T.at=Date.now();kqMark('hwT');live()}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
  T.busy=0;tDraw()}
 // ゲストが［1回やった！］を押したら、開いたままの管理画面にもすぐ出す（Firestoreの変化の知らせ。読むのは「スタンプ待ち」の報告だけ）
 function live(){if(T.unsub||!isTr())return;try{T.unsub=fs().collection('hwRep').where('st','==','wait').onSnapshot(sn=>{const L=[];sn.forEach(x=>L.push(Object.assign({id:x.id},x.data())));L.sort((p,q)=>(q.t||0)-(p.t||0));
  const nw=L.filter(r=>!T.rep.some(y=>y.id===r.id)&&myRep(r));T.rep=L;T.at=Date.now();if(typeof tab!=='undefined'&&tab==='guild')tDraw();tBadge();if(nw.length&&T.seen)say(`📝 ${nw[0].gname}さんが宿題を1回やりました！`);T.seen=1},e=>{console.warn('hw live',e);T.unsub=null})}catch(e){console.warn(e)}}
-window.addEventListener('focus',()=>{try{if(isTr()&&tab==='guild')tLoad(true)}catch(e){}});
+// 画面に戻った時は、時間割どおり（名簿を毎回読み直さない。報告は onSnapshot ですぐ届く）
+window.addEventListener('focus',()=>{try{if(isTr()&&tab==='guild')tLoad()}catch(e){}});
 const coachOfG=g=>g.coach||'';
 const myRep=r=>AUTH.owner||r.tn===TN()||(T.gu||[]).some(g=>g.uid===r.uid&&coachOfG(g)===TN());
 function guOpts(sel){const G=T.gu||[],a=G.filter(g=>coachOfG(g)===TN()),b=G.filter(g=>coachOfG(g)!==TN());const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&g.coach!==TN()?`（担当：${E(g.coach)}）`:''}</option>`;
@@ -269,10 +270,10 @@ const G={L:null,R:[],at:0,busy:0,err:''};
 const awKey=()=>'kq-hwaw-'+uid();
 function awarded(){try{return JSON.parse(localStorage.getItem(awKey())||'[]')}catch(e){return []}}
 function setAw(a){try{localStorage.setItem(awKey(),JSON.stringify(a.slice(-500)))}catch(e){}}
-async function gLoad(force){if(G.busy||(!force&&Date.now()-G.at<FRESH))return;G.busy=1;
+async function gLoad(force){if(G.busy||(!force&&(kqFresh('hwG')||Date.now()-G.at<FRESH)))return;G.busy=1;
  try{const d=fs(),[a,b]=await Promise.all([d.collection('hw').where('uid','==',uid()).get(),d.collection('hwRep').where('uid','==',uid()).get()]),L=[],R=[];
   a.forEach(x=>L.push(Object.assign({id:x.id},x.data())));b.forEach(x=>R.push(Object.assign({id:x.id},x.data())));
-  L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();award()}
+  L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();kqMark('hwG');award()}
  catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw()}
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
 function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;const A=awarded();const nw=G.R.filter(r=>r.st==='stamped'&&!A.includes(r.id));if(!nw.length)return;let xp=0;

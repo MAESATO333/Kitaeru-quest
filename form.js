@@ -312,8 +312,8 @@ async function sendFb(f,kind,val,text){const o={fid:f.id,ex:f.ex,ft:f.t,kind,val
   else{const m=me();o.lid='l'+Date.now().toString(36);f.fb=f.fb||[];f.fb.push(o);applyGift(m,o);o.got=true;save()}
   say(kind==='gift'?'🎁 プレゼントを送りました':kind==='stamp'?'スタンプを送りました':'💬 コメントを送りました');return true}
 let pulling=false;
-async function pullFb(){if(pulling||!fsOK()||isTr()||ADMIN)return;let m;try{m=me()}catch(e){return}if(!m||m.tr)return;pulling=true;
-  try{const q=await firebase.firestore().collection('formFb').where('uid','==',AUTH.user.uid).get();const L=[];q.forEach(d=>L.push(Object.assign({},d.data(),{_id:d.id})));FB=L;
+async function pullFb(){if(pulling||kqFresh('formfb')||!fsOK()||isTr()||ADMIN)return;let m;try{m=me()}catch(e){return}if(!m||m.tr)return;pulling=true;
+  try{const q=await firebase.firestore().collection('formFb').where('uid','==',AUTH.user.uid).get();const L=[];q.forEach(d=>L.push(Object.assign({},d.data(),{_id:d.id})));FB=L;kqMark('formfb');
     let got=0;for(const o of FB){if(o.kind!=='cmt'&&!(m.fbGot||{})[o._id]){applyGift(m,o);got++;firebase.firestore().doc('formFb/'+o._id).update({got:true}).catch(()=>{})}}
     if(got){save();say('📹 フォーム美人に、トレーナーから届きものがあります！')}}catch(e){console.warn('formFb',e)}
   pulling=false;try{badge()}catch(e){}}
@@ -448,6 +448,6 @@ try{inject()}catch(e){}
 // 🩺 健康管理室のパネルにも入口
 let kkT=0;if(vw)new MutationObserver(()=>{if(kkT)return;kkT=requestAnimationFrame(()=>{kkT=0;try{const tb=document.querySelector('#kenko .kktabs');if(tb&&!document.getElementById('fmkkbtn')){tb.insertAdjacentHTML('afterend','<button type="button" class="fment" id="fmkkbtn">📹<span><b>ゲストのフォーム美人を見る</b><small>体の角度・左右バランスの変化（写真なし・骨組みと数値）</small></span><i>›</i></button>');document.getElementById('fmkkbtn').onclick=()=>{ST.kk=true;ST.step='list';ST.remote=null;go('form')}}}catch(e){}})}).observe(vw,{childList:true,subtree:true});
 // ゲスト：トレーナーからの届きものを受けとる（2分ごと）
-setTimeout(pullFb,6000);setTimeout(pullFb,20000);setInterval(pullFb,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullFb()});
+setTimeout(pullFb,6000);setTimeout(pullFb,20000);kqAuto('formfb',pullFb);
 window.KQform={angs,bal,sim,alignKp,ST,drawPage,go,expand};
 })();

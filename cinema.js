@@ -918,7 +918,8 @@ const fdb=()=>{try{return window.firebase&&firebase.apps&&firebase.apps.length&&
 const LKEY='kq-screenings';
 const lget=()=>{try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return[]}};
 const lset=a=>{try{localStorage.setItem(LKEY,JSON.stringify(a))}catch(e){}};
-async function loadScr(force){if(!force&&Date.now()-scrAt<25000)return;scrAt=Date.now();const d=fdb();let a=null;
+async function loadScr(force){if(NO_SHOWS){SCR=[];return}// 上映会はやめたので読まない（2026-11-28）
+  if(!force&&Date.now()-scrAt<25000)return;scrAt=Date.now();const d=fdb();let a=null;
   if(d&&window.AUTH&&AUTH.user){try{const q=await d.collection('screenings').get();a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));scrErr=null}catch(e){scrErr=String(e&&e.code||e);a=null}}
   SCR=(a||lget()).filter(x=>x&&x.ep&&x.at).sort((x,y)=>x.at-y.at);if(tab==='cinema'&&C.scene==='lobby')drawShows();try{entMark()}catch(e){}}
 const dur=s=>(EP(s.ep)?EP(s.ep).pages.length+2:10)*PAGE_MS;
@@ -1043,7 +1044,6 @@ function entMark(){const b=document.querySelector('#entrow [data-ent="cinema"] s
 new MutationObserver(()=>{const hs=document.getElementById('hsheet');if(hs&&!hs.querySelector('.hbook')){const c=hs.querySelector('canvas[data-hero]'),st=hs.querySelector('.hsst');if(!c||!st)return;const k=c.dataset.hero,e=EPISODES.find(x=>x.hero===k);if(!e)return;
   const b=document.createElement('button');b.type='button';b.className='hbook';b.textContent=`📚 ${HN[k]}の絵本を読む（第${e.no}話）`;b.onclick=()=>{hs.remove();openFree(e.no)};st.after(b)}
   try{entMark()}catch(e){}}).observe(document.body,{childList:true,subtree:true});
-setInterval(()=>{if(document.visibilityState==='visible')loadScr(false)},30000);
 const boot=()=>{loadScr(true);if(tab==='cinema')render()};
 if(window.AUTH&&AUTH.on)setTimeout(boot,1500);boot();
 })();

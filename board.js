@@ -120,7 +120,7 @@ async function showOnline(){if(!isTr()){alert('オンライン参加の合言葉
 // 📋 今日の予定ボード（トレーナー）
 // =====================================================================
 const BD={bk:[],ci:[],gs:[],stats:{},meals:{},body:{},kk:[],lg:{},at:0,err:'',busy:0,f:'all'};
-async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&Date.now()-BD.at<60000)return;BD.busy=1;BD.err='';const td=today();
+async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&(kqFresh('board')||Date.now()-BD.at<60000))return;BD.busy=1;BD.err='';const td=today();
   const safe=async(f,label)=>{try{return await f()}catch(e){console.warn(label,e);BD.err=BD.err||`${label}：${e.code||e.message||e}`;return null}};
   await Promise.all([
    safe(async()=>{const q=await db().collection('bookings').where('date','==',td).get();const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.bk=a.filter(r=>r.st!=='tori')},'予約'),
@@ -131,7 +131,7 @@ async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&Date.now()
    safe(async()=>{const from=dkey(Date.now()-120*864e5);const q=await db().collection('body').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();const k=x.uid||(x.gid?'r:'+x.gid:'n:'+nz(x.gname));(o[k]=o[k]||[]).push(x)});BD.body=o},'からだ美人'),
    (window.kgMe&&kgMe())?safe(async()=>{const q=await db().collection('kango').get();const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
   ]);
-  BD.at=Date.now();BD.busy=0;
+  BD.at=Date.now();BD.busy=0;kqMark('board');
   // 🔐 記録簿：自分が担当のゲストだけ（ルールで担当だけ読める）
   const mine=rows().filter(r=>r.coach===TNm()&&r.g);BD.lg={};
   await Promise.all(mine.map(r=>safe(async()=>{const q=await db().collection('ledger').where('gid','==',r.g.id).get();let L=null;q.forEach(d=>{const x=d.data();if(!L||x.t>L.t)L=x});if(L)BD.lg[r.g.id]=L},'記録簿')));
@@ -292,9 +292,10 @@ setInterval(syncIn,5*60000);document.addEventListener('visibilitychange',()=>{if
 
 // ---------- つなぐ ----------
 const _rk=render;render=function(){if(tab==='kqday'){if(!ADMIN){tab='hero';return _rk.apply(this,arguments)}tab='photo';try{_rk.apply(this,arguments)}catch(e){console.warn(e)}tab='kqday';
-   try{drawBoard()}catch(e){console.warn(e)}if(isTr()&&!BD.busy&&Date.now()-BD.at>60000)loadBoard().then(()=>{if(tab==='kqday')drawBoard()});return}
+   try{drawBoard()}catch(e){console.warn(e)}if(isTr()&&!BD.busy&&!kqFresh('board'))loadBoard().then(()=>{if(tab==='kqday')drawBoard()});return}
   const r=_rk.apply(this,arguments);try{placeGo();placeScan()}catch(e){console.warn(e)}return r};
-setInterval(()=>{if(tab==='kqday'&&isTr()&&!document.hidden&&!window.kqBusy)loadBoard(1).then(()=>{if(tab==='kqday')drawBoard()})},60000);
+// 自動の読み直しは時間割（autoup.js）。［🔄 更新］・［🔄 最新にする］はいつでも
+kqAuto('board',()=>{if(tab==='kqday'&&isTr()&&!window.kqBusy)loadBoard(1).then(()=>{if(tab==='kqday')drawBoard()})});
 // 管理タブの入口に人数を出すため、ログイン後に1回読みこむ
 setTimeout(()=>{if(ADMIN&&isTr())loadBoard().then(()=>{const g=document.getElementById('kdgo');if(g){g.remove();placeGo()}})},6000);
 try{if(ADMIN&&/[?&]day=1/.test(location.search))tab='kqday'}catch(e){}
