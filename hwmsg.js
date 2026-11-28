@@ -72,7 +72,7 @@ const hist=()=>{try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){r
 const remember=k=>{try{const h=hist();h.push(k);localStorage.setItem(HK,JSON.stringify(h.slice(-300)))}catch(e){}};
 const rnd=n=>Math.floor(Math.random()*n);
 // 宿題の文から「やったこと」を短く取り出す（見出しや記号は外す）
-function taskName(text){const L=String(text||'').split('\n').map(x=>x.replace(/^[\s　]*(?:[0-9０-９]+[.．)）]\s*|(?:[■◉●○・◆◇▶►\-－*＊]|\uFE0F|\p{Extended_Pictographic})+\s*)*/u,'').trim()).filter(x=>x&&!/^宿題[:：]?$/.test(x)&&x.length>=2);
+function taskName(text){const L=String(text||'').split('\n').map(x=>x.replace(/^[\s　]*(?:[0-9０-９]+[.．)）]\s*|(?:[■◉●○・◆◇▶►\-－*＊]|\uFE0F|\p{Extended_Pictographic})+\s*)*/u,'').trim()).filter(x=>x&&!/^宿題[:：]?$/.test(x)&&!/^やる回数のめやす/.test(x)&&x.length>=2);
  const t=(L[0]||'宿題').replace(/\s+/g,' ');return t.length>18?t.slice(0,18)+'…':t}
 function fill(s,v){return s.replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m)}
 // kind: 'did'（1回やった）| 'stamp'（スタンプをもらった）。who: 'v'（十勇士）| 's'（スタッフ勇者）。i: 何人目か（話す中身をずらす）
