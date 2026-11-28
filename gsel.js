@@ -80,7 +80,7 @@ function patch(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;
   s.onchange=()=>{T.sel=s.value;const m=document.getElementById('gm');if(m)m.value=s.value};
   const b=document.getElementById('give');if(b){b.textContent='このゲストに授ける';b.onclick=async()=>{const g=pickG(s);if(!g)return;const t=(document.getElementById('gt')||{}).value;if(!t){say('称号をえらんでください');return}
    b.disabled=true;try{await gift(g,'title',t);say(`🏅 ${g.name}さんに称号「${t}」を授けました`)}catch(e){alert('授けられませんでした：'+errT(e))}b.disabled=false}}}}
- nyu()}
+ nyu();dk()}
 
 // 会員区別（gcourse/{uid}）
 async function cpDraw(){const b=document.getElementById('cpb'),s=document.getElementById('cpm');if(!b||!s)return;const g=gOf(s.value);
@@ -118,6 +118,46 @@ function nyu(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const 
  d.querySelectorAll('[data-kqnyx]').forEach(b=>b.onclick=async()=>{const g=gOf(b.dataset.kqnyx);if(!g)return;if(!confirm(`${g.name}さんの今日の入室を取り消しますか？（押しまちがい用）`))return;
   try{await fs().doc(`checkins/${td}_${g.uid}`).delete();delete T.ci[g.uid];say('入室を取り消しました');nyu()}catch(e){alert('取り消せませんでした：'+errT(e))}});
  const al=document.getElementById('nyall');if(al)al.onclick=()=>{T.all=!T.all;nyu()}}
+// ---- 🏋 一緒にやったトレーニングを、ゲストの記録に入れる（2026-11-28 MITSUさん「トレーナーが誘導・一緒にやっても記録にできない」）----
+// tgift kind:'train'。ゲストの端末で1回だけ、ゲスト本人の記録（わたしの記録・表とグラフ・連続日数）に入り、EXPがつく。
+// 記録の文には「👔 ○○トレーナーと一緒に」が入る（名前つきで記録＝ルール6）。EXPの計算は、ゲストが自分で記録する時と同じ。
+const DKT=[['lift','加圧トレ','str'],['machine','マシントレ','str'],['yoga','YOGA','end'],['cardio','有酸素','end'],['kapala','カパラバティ・呼吸法','end'],['other','その他','grit']];
+const dkList=t=>{try{return t==='lift'?EXGALL().flatMap(g=>g[1]):t==='machine'?MACHALL().flatMap(g=>g[1]):t==='yoga'?Object.keys(FOODS).filter(k=>FOODS[k].cat==='yoga').map(k=>FOODS[k].name):t==='cardio'?CARDIO.slice():t==='kapala'?KAPALA.slice():[]}catch(e){return []}};
+const DK={t:'lift'};
+function dkCalc(d){const n=id=>Math.max(0,+((d.querySelector('#'+id)||{}).value)||0),t=DK.t,ex=(d.querySelector('#dkx')||{}).value||'';
+ if(t==='lift'||t==='machine'){const bw=typeof BW!=='undefined'&&BW.has(ex),v=(n('dkkg')+(bw?30:0))*n('dkr')*n('dks');return {xp:Math.min(150,Math.max(5,Math.round(v/30))),msg:`${n('dkkg')}kg × ${n('dkr')}回 × ${n('dks')}セット`}}
+ if(t==='kapala'){const c=n('dkr')*Math.max(1,n('dks'));return {xp:Math.min(120,Math.max(5,Math.round(c/3))),msg:`${n('dkr')}回×${Math.max(1,n('dks'))}ラウンド`}}
+ const m=n('dkm');if(t==='yoga')return {xp:Math.min(120,Math.max(5,m*2)),msg:`${m}分`};if(t==='cardio')return {xp:Math.min(240,Math.max(5,m*2)),msg:`${m}分`};return {xp:Math.min(60,Math.max(5,m)),msg:`${m}分`}}
+function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const ny=document.getElementById('nyu');if(!ny)return;let d=document.getElementById('kqdaiko');
+ if(d){fill('dkg');return}
+ d=document.createElement('section');d.id='kqdaiko';d.className='nyu';ny.after(d);
+ const nowL=()=>{const x=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return x.toISOString().slice(0,16)};
+ const draw=()=>{const L=dkList(DK.t),lf=DK.t==='lift'||DK.t==='machine',kp=DK.t==='kapala';
+  d.innerHTML=`<h3>🏋 一緒にやったトレーニングを記録 <small>ゲストのかわりに、ゲストの記録に入れます</small></h3>
+  <p class="muted" style="font-size:12px;margin:4px 0;color:#2f6d2a">トレーナーが誘導した・一緒にやったトレーニングを、ゲストの「わたしの記録」にEXPつきで入れます。記録には「👔 ${E(TN())}トレーナーと一緒に」と入ります。ゲストがアプリを開くと届きます。</p>
+  <div class="dkf">
+   <label>ゲスト<select id="dkg"></select></label>
+   <label>種類<select id="dkt">${DKT.map(([k,l])=>`<option value="${k}" ${k===DK.t?'selected':''}>${l}</option>`).join('')}</select></label>
+   <label>種目<input id="dkx" list="dkxl" maxlength="40" placeholder="例：スクワット（リストから えらぶか、手で入力）" autocomplete="off"><datalist id="dkxl">${L.map(x=>`<option value="${E(x)}">`).join('')}</datalist></label>
+   ${lf?`<div class="dkr3"><label>重さ kg<input id="dkkg" type="number" inputmode="decimal" min="0" value="0"></label><label>回数<input id="dkr" type="number" inputmode="numeric" min="0" value="10"></label><label>セット<input id="dks" type="number" inputmode="numeric" min="0" value="3"></label></div>`
+    :kp?`<div class="dkr3"><label>回数<input id="dkr" type="number" inputmode="numeric" min="0" value="60"></label><label>ラウンド<input id="dks" type="number" inputmode="numeric" min="1" value="3"></label></div>`
+    :`<label>時間（分）<input id="dkm" type="number" inputmode="numeric" min="0" value="20"></label>`}
+   <label>メモ（セットごとに重さ・回数がちがう時など。なくてもOK）<input id="dkmemo" maxlength="80" placeholder="例：40kg10回 → 35kg12回 → 30kg15回"></label>
+   <label>やった日時<input id="dkat" type="datetime-local" value="${nowL()}" max="${nowL()}"></label>
+   <div class="dkpv" id="dkpv"></div>
+   <button type="button" class="nygo" id="dkgo" style="width:100%">📩 ゲストの記録に入れる</button></div>`;
+  fill('dkg');const g=d.querySelector('#dkg');g.onchange=()=>{T.sel=g.value};
+  const pv=()=>{const c=dkCalc(d);d.querySelector('#dkpv').innerHTML=`→ ゲストに <b>+${c.xp} EXP</b>（${E(c.msg)}）`};d.querySelectorAll('input').forEach(i=>i.addEventListener('input',pv));
+  d.querySelector('#dkx').addEventListener('change',()=>{const x=d.querySelector('#dkx').value,k=d.querySelector('#dkkg');if(k&&typeof BW!=='undefined'&&BW.has(x))k.value=0;pv()});pv();
+  d.querySelector('#dkt').onchange=e=>{DK.t=e.target.value;const keep=g.value;draw();const g2=d.querySelector('#dkg');if(keep)g2.value=keep};
+  d.querySelector('#dkgo').onclick=async()=>{const gg=pickG(d.querySelector('#dkg'));if(!gg)return;const ex=d.querySelector('#dkx').value.trim();if(!ex){say('種目を入れてください');d.querySelector('#dkx').focus();return}
+   const c=dkCalc(d),memo=d.querySelector('#dkmemo').value.trim(),av=d.querySelector('#dkat').value,at=av?Math.min(Date.now(),new Date(av).getTime()||Date.now()):Date.now();
+   if(at<Date.now()-14*D){alert('2週間より前の日時は入れられません');return}
+   const st=(DKT.find(x=>x[0]===DK.t)||DKT[0])[2],b=d.querySelector('#dkgo');
+   if(!confirm(`${gg.name}さんの記録に入れますか？\n\n${ex} ${c.msg}${memo?'／'+memo:''}\n+${c.xp} EXP`))return;
+   b.disabled=true;try{await fs().collection('tgift').add({uid:gg.uid,gname:gg.name.slice(0,20),kind:'train',k:ex.slice(0,40),msg:(c.msg+(memo?'／'+memo:'')).slice(0,200),lt:DK.t,stat:st,xp:c.xp,at,tn:TN(),fromUid:uid(),t:Date.now()});
+    d.querySelector('#dkx').value='';d.querySelector('#dkmemo').value='';say(`🏋 ${gg.name}さんの記録に入れました（+${c.xp} EXP）`)}catch(e){alert('記録できませんでした：'+errT(e))}b.disabled=false}};
+ draw()}
 window.kqGsel={T,load};
 
 // ================= ゲスト（届いたものを自分のアプリに入れる）=================
@@ -138,6 +178,8 @@ function fixTn(tn){try{if(S.feed&&S.feed[0])S.feed[0].tn=tn}catch(e){}}
 function apply(m,x,lines){const tn=x.tn||'トレーナー';
  if(x.kind==='veg'){const f=FOODS[x.k];if(!f)return;m.osusume=m.osusume||[];m.osusume.push({k:x.k,msg:x.msg||'',tn,t:x.t});giveFood(m,x.k);gain(m,f.stat,30,`${tn}トレーナーからおすすめ野菜「${f.name}」${x.msg?'：'+x.msg:''}`,{by:'trainer'});fixTn(tn);lines.push(`${tn}さんから おすすめ野菜「${f.name}」 +30 EXP`)}
  else if(x.kind==='stamp'){const s=STAMPS.find(y=>y.id===x.k);if(!s)return;gain(m,s.stat,s.xp,`${tn}トレーナーから「${s.label}」スタンプ`,{by:'trainer'});fixTn(tn);lines.push(`${tn}さんから「${s.label}」スタンプ +${s.xp} EXP`)}
+ else if(x.kind==='train'){const xp=Math.max(1,Math.min(240,Math.round(+x.xp||0))),st=['str','end','tec','grit'].includes(x.stat)?x.stat:'str',pre={machine:'🏋️ マシントレ：',yoga:'YOGA ',cardio:'🏃 ',kapala:'カパラバティ・呼吸法：'}[x.lt]||'';
+  gain(m,st,xp,`${pre}${x.k} ${x.msg||''}（👔 ${tn}トレーナーと一緒に）`,{at:+x.at||x.t,nb:1});lines.push(`${tn}さんと一緒にやった「${x.k}」を記録しました +${xp} EXP`)}
  else if(x.kind==='title'){m.titles=m.titles||[];if(m.titles.includes(x.k))return;m.titles.push(x.k);S.feed.unshift({id:S.nextId++,who:'trainer',tn,to:m.id,text:`${m.name}さんに称号「${x.k}」を授与`,xp:0,stat:'tec',t:x.t||Date.now(),cheers:[]});lines.push(`${tn}さんから 称号「${x.k}」`)}}
 
 // 画面を描いたあと：トレーナーはゲスト欄を入れかえ、ゲストは届いたものを見る（画面は勝手に動かさない）

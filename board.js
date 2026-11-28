@@ -112,7 +112,7 @@ async function showOnline(){if(!isTr()){alert('オンライン参加の合言葉
      <p><b>スマホのカメラでQRを読むか、<br>アプリの「💻 オンラインで参加」に合言葉を入れてね！</b><br><small>参加が記録されます（根性＋20）</small></p>
      <p style="font-size:12px;color:#7a8460">⏰ ${hmOf(until.getTime())} まで使えます（${ONLINE_H}時間）</p>
      <div class="row"><button type="button" data-new>🔄 新しい合言葉にする</button></div>
-     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">Zoomの<b>画面共有</b>でこの画面をゲストに見せてください。<br>トレーニング・レッスンが終わったら閉じてOK。合言葉は${ONLINE_H}時間で使えなくなります。</p>`;
+     <p style="font-size:11.5px;color:#7a8460;margin-top:10px">Zoom・LINEのビデオ通話の<b>画面共有</b>で見せるか、LINE電話なら合言葉を読み上げてください。<br>トレーニング・レッスンが終わったら閉じてOK。合言葉は${ONLINE_H}時間で使えなくなります。</p>`;
     ov.querySelector('.x').onclick=close;ov.querySelector('[data-new]').onclick=async()=>{if(!confirm('新しい合言葉にしますか？\n今の合言葉は使えなくなります。'))return;try{draw(await onDoc(true))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}}
   try{await draw(await onDoc(false))}catch(e){ov.firstChild.innerHTML=`<button type="button" class="x">✕</button><p>合言葉を出せませんでした。<br><small>［${E(e.code||e.message||e)}］${e.code==='permission-denied'?'Firestoreのルールの貼りかえが必要です。':'通信を確認して、もう一度ためしてください。'}</small></p>`;ov.querySelector('.x').onclick=close}}
 
@@ -241,32 +241,32 @@ async function doQrIn(code,on,sk){const sn=on?'':stName(sk);const m=me();if(!m)r
   try{try{await ref.set(sn?Object.assign({studio:sn},rec):rec)}
     catch(e1){if(!(sn&&e1.code==='permission-denied'))throw e1;console.warn('checkin studio（ルール未対応？）',e1);await ref.set(rec)}/* ルールが studio を許していない時は、今まで通りスタジオなしで記録 */
     applyLocal(m,1,on);celebrate(m.name,false,on,sn);return true}
-  catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?(on?'この合言葉は使えません。\nトレーナーがZoomで見せている合言葉を、もう一度たしかめてください。':'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）'):'入室を記録できませんでした：'+(e.code||e.message||e))}}
+  catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?(on?'この合言葉は使えません。\nトレーナーが見せた・伝えた合言葉を、もう一度たしかめてください。':'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）'):'入室を記録できませんでした：'+(e.code||e.message||e))}}
 function applyLocal(m,toastIt,on){if(localIn(m))return;if(typeof doCheckin!=='function')return;doCheckin(m);try{save();render()}catch(e){}if(toastIt)sayT(on?'💻 オンラインで参加しました　根性+20':'🚪 入室しました　根性+20')}
 // トレーナーが入室を押した時も、ゲストのアプリに反映
 let syncedDay='';async function syncIn(){if(!isGuest())return;const m=me();if(!m||m.tr)return;const td=today();if(syncedDay===td)return;
   try{const d=await db().doc(`checkins/${td}_${AUTH.user.uid}`).get();if(d.exists){syncedDay=td;if(!localIn(m)){applyLocal(m);sayT(d.data().via==='online'?'💻 オンライン参加を記録しました　根性+20':'🚪 トレーナーが入室を記録しました　根性+20')}}}catch(e){}}
 // 📷 アプリの中でQRを読む
 async function scan(){const ov=document.createElement('div');ov.className='kqov';
-  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><h3>📷 QRを読む</h3><p>受付の「入室QRコード」か、Zoomに出ているQRをカメラに写してね</p><video playsinline muted></video><p class="msg" style="font-size:12px;color:#7a8460">カメラを起動しています…</p></div>`;
+  ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><h3>📷 QRを読む</h3><p>受付の「入室QRコード」か、オンラインの画面に出ているQRをカメラに写してね</p><video playsinline muted></video><p class="msg" style="font-size:12px;color:#7a8460">カメラを起動しています…</p></div>`;
   document.body.appendChild(ov);const vd=ov.querySelector('video'),msg=ov.querySelector('.msg');let stream=null,run=true;
   const stop=()=>{run=false;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove()};ov.querySelector('.x').onclick=stop;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});vd.srcObject=stream;await vd.play()}catch(e){msg.innerHTML='カメラが使えませんでした。<br>スマホのカメラアプリで受付のQRを読みとっても入室できます。';return}
   let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
   if(!det){try{await loadLib('/lib/jsQR.js',()=>typeof window.jsQR==='function')}catch(e){msg.textContent='読みとりの準備ができませんでした。スマホのカメラアプリで読みとってください。';return}}
   msg.textContent='QRコードをさがしています…';const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  const found=txt=>{let c=null,o=false,sk='';try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname)){c=u.searchParams.get('c');o=!!u.searchParams.get('o');sk=u.searchParams.get('s')||''}}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付かZoomのQRを写してね。';return false}stop();doQrIn(c,o,sk);return true};
+  const found=txt=>{let c=null,o=false,sk='';try{const u=new URL(txt);if(/\/in\/?$/.test(u.pathname)){c=u.searchParams.get('c');o=!!u.searchParams.get('o');sk=u.searchParams.get('s')||''}}catch(e){}if(!c){msg.textContent='入室用のQRコードではないようです。受付かオンラインの画面のQRを写してね。';return false}stop();doQrIn(c,o,sk);return true};
   const tick=async()=>{if(!run)return;if(vd.readyState>=2){try{if(det){const r=await det.detect(vd);if(r&&r[0]&&found(r[0].rawValue))return}else{const w=vd.videoWidth,h=vd.videoHeight;if(w){const sc=Math.min(1,640/Math.max(w,h));cv.width=w*sc;cv.height=h*sc;cx.drawImage(vd,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);if(r&&r.data&&found(r.data))return}}}catch(e){}}setTimeout(tick,250)};tick()}
 function placeScan(){if(ADMIN||tab!=='hero'||!isGuest())return;const v=document.getElementById('view');if(!v||document.getElementById('kqin'))return;const m=me();if(!m||m.tr)return;
   const done=localIn(m),b=document.createElement('button');b.type='button';b.id='kqin';b.className='kqin'+(done?' done':'');
   b.innerHTML=done?'✅<span><b>今日は入室ずみ</b><small>今日も来てくれてありがとう！</small></span>':'📷<span><b>QRで入室（スタジオ）</b><small>受付のQRコードを読みとると入室できます（根性＋20）</small></span><i style="font-style:normal">›</i>';
   if(!done)b.onclick=scan;const at=document.getElementById('gyoy');if(at)at.before(b);else v.insertBefore(b,v.firstChild);
   if(!done){const o=document.createElement('button');o.type='button';o.id='kqon';o.className='kqin';o.style.cssText='border-color:#2f8fb0;background:#eef8fc;box-shadow:0 3px 0 #1f6a86;margin-top:-4px';
-    o.innerHTML='💻<span><b>オンラインで参加（Zoom）</b><small>トレーナーがZoomで見せる合言葉を入れます（根性＋20）</small></span><i style="font-style:normal">›</i>';o.onclick=codeIn;b.after(o)}}
+    o.innerHTML='💻<span><b>オンラインで参加（LINE電話・Zoom）</b><small>トレーナーが見せる・伝える合言葉を入れます（根性＋20）</small></span><i style="font-style:normal">›</i>';o.onclick=codeIn;b.after(o)}}
 // 💻 合言葉を入れてオンライン参加
 function codeIn(){const ov=document.createElement('div');ov.className='kqov';
   ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><div class="kqbig">💻</div><h3>オンラインで参加</h3>
-   <p>Zoomの画面に出ている<b>合言葉</b>（6文字）を入れてね</p>
+   <p>トレーナーが画面で見せた・伝えた<b>合言葉</b>（6文字）を入れてね</p>
    <input id="kqcode" inputmode="latin" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="ABC-123" style="font:inherit;font-size:30px;font-weight:900;letter-spacing:5px;text-align:center;width:100%;max-width:260px;border:3px solid #2f8fb0;border-radius:14px;padding:8px;text-transform:uppercase">
    <div class="row"><button type="button" class="on" id="kqgo">参加する</button><button type="button" id="kqsc">📷 QRを読む</button></div>
    <p style="font-size:12px;color:#7a8460">スタジオに来た時は「📷 QRで入室」を使ってね。</p></div>`;

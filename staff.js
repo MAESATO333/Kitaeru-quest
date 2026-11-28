@@ -278,8 +278,8 @@ function vClock(){const k=today(),w=myWork(k),s=stOf(w),L=ST_L[s],me0=TNm();cons
   ${vClockTop()}
   <div class="ksc"><h3>📅 わたしの今日の予定</h3>
    ${sh.length?sh.map(x=>`<div>${shiftLabel(x)}</div>`).join(''):'<div class="ksnote" style="margin:0">今日のシフトは入っていません（📅 スケジュールで入れられます）</div>'}
-   ${nextB?`<div class="ksmsg" style="background:#fffbe6;border-color:#f6c445">⏭ 次は <b>${E(nextB.time)}</b> ${E(nextB.gname||'')}さん（${E(PK(nextB.prog))}${ONL(nextB.studio)?'・💻Zoom':''}）　あと${Math.max(0,Math.round((at(k,nextB.time)-now())/6e4))}分</div>`:''}
-   ${bks.length?`<ul class="ksl">${bks.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）<br><small>${ONL(b.studio)?'💻 オンライン（Zoom）':'🏠 '+E(b.studio||'')}　${b.st==='rai'?'✅ 来館':b.st==='fu'?'✕ 不在':b.st==='kaku'?'本予約':'仮予約・承認まち'}</small></span></li>`).join('')}</ul>`:'<div class="ksnote">今日のトレーニング予約（担当）はありません</div>'}
+   ${nextB?`<div class="ksmsg" style="background:#fffbe6;border-color:#f6c445">⏭ 次は <b>${E(nextB.time)}</b> ${E(nextB.gname||'')}さん（${E(PK(nextB.prog))}${ONL(nextB.studio)?'・💻オンライン':''}）　あと${Math.max(0,Math.round((at(k,nextB.time)-now())/6e4))}分</div>`:''}
+   ${bks.length?`<ul class="ksl">${bks.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）<br><small>${ONL(b.studio)?'💻 オンライン':'🏠 '+E(b.studio||'')}　${b.st==='rai'?'✅ 来館':b.st==='fu'?'✕ 不在':b.st==='kaku'?'本予約':'仮予約・承認まち'}</small></span></li>`).join('')}</ul>`:'<div class="ksnote">今日のトレーニング予約（担当）はありません</div>'}
   </div>
   <div class="ksc"><h3>👥 いま出勤しているスタッフ（${nowL.length}人）</h3>
    ${nowL.length?`<ul class="ksl">${nowL.map(n=>`<li><b style="color:${n.st==='brk'?'#f39a1e':'#3f7d20'}">${n.st==='brk'?'☕休憩':'出勤中'}</b><span>${E(n.name)}さん${n.place==='online'?'　💻':''}　<small>${hm(n.t)}〜</small></span></li>`).join('')}</ul>`:'<div class="ksnote" style="margin:0">まだだれも出勤していません</div>'}
@@ -306,7 +306,7 @@ function vSched(){const td=today();X.date=X.date||td;const v=X.view;
        <div>${sh.length?sh.map(x=>`${shiftLabel(x)}${canEditName(n)?` <button type="button" class="ksbtn w sm" data-shdel="${x.id}" aria-label="このシフトを消す">✕</button>`:''}${same(n,TNm())&&!/off/.test(x.kind||'')&&x.kind!=='woff'&&!x.swapOpen&&k>=today()?` <button type="button" class="ksbtn w sm" data-swopen="${x.id}">🔁 交代を募集</button>`:''}${x.swapOpen?' <small style="color:#2f8fb0">🔁募集中</small>':''}${x.swapFrom?` <small style="color:#2f8fb0">🔁${E(x.swapFrom)}さんと交代</small>`:''}`).join('<br>'):'<small style="color:#9a9a8a">シフトなし</small>'}
        ${w&&w.in?`<br><span class="kschip" style="background:#3f7d20">実績</span><b>${hm(w.in)}〜${w.out?hm(w.out):'出勤中'}</b> <small>勤務 ${fmtM(workMin(w))}</small>`:''}</div>
        ${tlBar(n,k,w)}${hrRow}
-       ${se.length?`<ul class="ksl">${se.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）${ONL(b.studio)?'　💻Zoom':'　'+E(b.studio||'')}</span></li>`).join('')}</ul>`:''}</div>`}).join('')}
+       ${se.length?`<ul class="ksl">${se.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）${ONL(b.studio)?'　💻オンライン':'　'+E(b.studio||'')}</span></li>`).join('')}</ul>`:''}</div>`}).join('')}
     <div class="ksnote">紫の点線＝シフト／赤＝トレーニング・レッスン（青＝💻オンライン）／下の緑の線＝実際の勤務（本人と運営代表責任者だけ）</div>`}
   if(v==='week'){const k0=addD(X.date,-((wdOf(X.date)+6)%7)),ds=Array.from({length:7},(_,i)=>addD(k0,i));
     return bar+`<div class="ksbar"><button type="button" class="nav" data-mv="-7" aria-label="前の週">‹</button><b>${jpDay(ds[0])}〜${jpDay(ds[6])}</b><button type="button" class="nav" data-mv="7" aria-label="次の週">›</button><button type="button" data-mv="0">今週</button></div>
@@ -351,7 +351,7 @@ function shiftForm(k){const me0=TNm(),o=ov(`<h3>＋ シフトを入れる</h3><d
 const TASKS=['ミーティング','研究所ミーティング','お客様連絡・返信','休憩','チラシ営業','営業訓練','営業フロー','クロージング練習','クロージング研修','身体仕組み・漢字','トレーニング（自分）','掃除','blog記事','イベント準備','移動・外出','その他'];
 const PLACES=['','3B','第1','4F','オンライン','本社','外出'];
 const taskOf=(name,k)=>D.shifts.filter(s=>s.kind==='task'&&s.date===k&&same(s.name,name));
-const stShort=n=>{n=String(n||'');if(ONL(n))return 'Zoom';if(/3B/.test(n))return '3B';if(/第一|第1/.test(n))return '第1';if(/4F/.test(n))return '4F';return n.replace(/スタジオ/,'')};
+const stShort=n=>{n=String(n||'');if(ONL(n))return 'オンライン';if(/3B/.test(n))return '3B';if(/第一|第1/.test(n))return '第1';if(/4F/.test(n))return '4F';return n.replace(/スタジオ/,'')};
 const endOf=(t,min)=>{const m=toMin(t)+(+min||60);return `${Math.floor(m/60)}:${P2(m%60)}`};
 function allItems(n,k){const it=[];
   taskOf(n,k).forEach(t=>it.push({s:t.s||'',e:t.e||'',text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n),allDay:!t.s}));
@@ -370,7 +370,7 @@ function vAll(){const td=today(),k=X.date||td;
    <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button>':''}</div>
    <div class="ksall">${STAFF().map(n=>allCol(n,k)).join('')}</div>
    ${D.gevErr?`<div class="ksnote" style="color:#a8321c">📅 ${E(D.gevErr)}さんのGoogleカレンダーが読めませんでした（係への共有を確かめてください）</div>`:''}
-   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、Zoom＝オンライン。</div>`}
+   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」で。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、オンライン＝LINE電話・Zoom。</div>`}
 // 📥 社員それぞれのGoogleカレンダーの予定を、キタエルの「予定」（shifts kind:'task'）として、その人の列に移す（代表者だけ。2026-11-27 MITSUさん「全てキタエル・クエストに移動し、担当トレーナーに振り分けて」）
 //   だれの予定かは、どのカレンダーか（司令塔 /gcal ④の「名前,カレンダーID」）で決める。何回押しても同じ予定は2回入らない（gid＝Googleの予定ID:日付）。
 //   キタエルの予約・予定と同じ日・同じ開始時刻のものは入れない（二重にしない）。範囲は30日前〜120日先。
