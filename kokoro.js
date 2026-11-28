@@ -116,17 +116,18 @@ ${list}
     const o=JSON.parse(r.response.text().replace(/^```(json)?|```$/g,'').trim());const s=Math.round(+o.s);if(s>=1&&s<=22)return {s,r:String(o.r||'').slice(0,40)};throw new Error('bad')}catch(e){last=e;if(!/not.?found|404|unsupported|is not supported/i.test(String(e&&e.message)))break}}
   throw last||new Error('ai')}
 // ことばの辞書（MITSUさん 2026-11-27「AIは仕組みを作るときだけ。動くときは決めたルールで」→ 作るときに用意した言葉で、アプリの中だけでさがす・費用0）
+// 2026-11-28 MITSUさん「近い気持ちをさがすが動かない」：よく使う言葉（つかれた・元気・ストレス・やる気がない など）を足した
 const KW=[null,
  'うれしい,嬉しい,しあわせ,幸せ,ありがとう,感謝,感動,最高,大好き,愛してる,満たされ,幸福,ハッピー,至福,感無量,ほっこり,心があたたか,誇らしい,生きててよかった',
  'やる気,燃え,熱い,気合,勇気,挑戦したい,頑張れる,がんばれる,集中,没頭,夢中,闘志,本気,やってやる,絶対やる,テンション高,みなぎ',
- 'ワクワク,わくわく,楽しい,たのしい,ウキウキ,うきうき,元気いっぱい,できる気,調子いい,絶好調,ノリノリ,はりきって,いい感じ,気分いい,気分がいい,ルンルン',
+ 'ワクワク,わくわく,楽しい,たのしい,ウキウキ,うきうき,元気いっぱい,できる気,調子いい,絶好調,ノリノリ,はりきって,いい感じ,気分いい,気分がいい,ルンルン,楽し,元気,げんき,いい気分,すっきり,スッキリ,爽快,気持ちいい,きもちいい,達成感,頑張った,がんばった,やりきった,できた',
  '信頼,安心して任せ,任せられ,ゆったり,ゆだね,委ね,見守,信じてる,頼れる,心強い,落ち着いて',
  'きっと大丈夫,なんとかなる,前向き,ポジティブ,うまくいく,大丈夫そう,晴れやか,明るい気持ち,希望,楽観',
  '楽しみ,待ち遠しい,心待ち,期待,ほっと,安心,ホッと,週末が,明日が',
  'まあまあ,ふつう,普通,ほどほど,おだやか,穏やか,落ち着,満足,のんびり,平和,リラックス,悪くない,居心地',
- '退屈,ひま,暇,つまらない,飽きた,あきた,だるい,ダルい,ぼんやり,ぼーっと,なんとなく,やる気が出ない日,面倒,めんどう,めんどくさい,マンネリ,眠い,ねむい',
- 'イライラ,いらいら,あせ,焦,もどかしい,落ち着かない,ムカッ,せかせか,急いで,時間がない,余裕がない,空回り,歯がゆい,ピリピリ,カリカリ',
- 'がっかり,ガッカリ,しょんぼり,落胆,残念,期待外れ,失望,へこ,凹,気落ち,せつない,切ない,ショック,うまくいかな,ダメだった,失敗',
+ '退屈,ひま,暇,つまらない,飽きた,あきた,だるい,ダルい,ぼんやり,ぼーっと,なんとなく,やる気が出ない日,面倒,めんどう,めんどくさい,マンネリ,眠い,ねむい,つかれ,疲れ,ねむ,体が重い,からだが重い,やる気がない,やる気ない,痛い,いたい,頭痛,肩こり,腰痛,体調が悪い,具合が悪い,元気がない,元気ない,楽しくない,できない',
+ 'イライラ,いらいら,あせ,焦,もどかしい,落ち着かない,ムカッ,せかせか,急いで,時間がない,余裕がない,空回り,歯がゆい,ピリピリ,カリカリ,忙しい,いそがしい,バタバタ,ストレス',
+ 'がっかり,ガッカリ,しょんぼり,落胆,残念,期待外れ,失望,へこ,凹,気落ち,せつない,切ない,ショック,うまくいかな,ダメだった,失敗,最悪,さいあく',
  '物足りない,満たされない,むなしい,虚しい,心残り,欠けて,足りない,フラストレーション,モヤッ,不完全燃焼,なんか違う',
  '疑,信じられない,信じきれ,モヤモヤ,もやもや,引っかか,誤解,わかってもらえ,本当かな,怪しい,納得いかない,腑に落ちない',
  '心配,不安,緊張,こわばっ,ドキドキ,どきどき,ビクビク,ソワソワ,そわそわ,胸騒ぎ,気になって眠れ,大丈夫かな,怖いかも,ハラハラ,検査',
@@ -247,7 +248,7 @@ function draw(){const d=document.getElementById('kksh'),m=me();if(!d||!m)return;
   bindHelp(d,m);
   const ta=d.querySelector('#kkta');ta.oninput=()=>{SH.note=ta.value};
   d.querySelector('#kkno').onclick=()=>{if(SH.ctx==='post'){m.moodSkip=m.moodSkip||{};m.moodSkip[dk(now0())+SH.prog]=1;save()}close()};
-  d.querySelector('#kkaibt').onclick=async e=>{const t=ta.value.trim(),out=d.querySelector('#kkaim');if(t.length<2){ta.focus();return}e.target.disabled=true;out.textContent='🔍 さがしています…';
+  d.querySelector('#kkaibt').onclick=async e=>{const t=ta.value.trim(),out=d.querySelector('#kkaim');if(t.length<2){/* 2026-11-28 MITSUさん「動かない」：空のまま押した時も、何をすればいいかを出す */out.textContent='✍ 上の「ことばで書いてもOK」の欄に、いまの気持ちを2文字以上書いてから押してね（例：つかれた・うれしい・モヤモヤ）';ta.focus();try{ta.scrollIntoView({block:'nearest'})}catch(er){}ta.style.outline='3px solid #f39a1e';setTimeout(()=>{ta.style.outline=''},1800);return}e.target.disabled=true;out.textContent='🔍 さがしています…';
     let g=null;try{if(!KK_AI)throw 0;g=await aiGuess(t)}catch(er){const s=kwGuess(t);if(s)g={s,r:'ことばから見つけました',kw:1}}
     if(!g){out.textContent='見つけられませんでした。上の天気からえらんでね';e.target.disabled=false;return}
     SH.s=g.s;SH.band=bandOf(g.s).k;SH.ai=g.kw?0:1;keep();draw();const o2=document.getElementById('kkaim');if(o2)o2.textContent=`${SH.ai?'🤖':'🔍'}「${ST[g.s].e} ${ST[g.s].w}」かな？（${g.r}）ちがったら、ほかのをえらんでね`};
