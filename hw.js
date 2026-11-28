@@ -305,6 +305,13 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
  const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=op.length?`宿題 <i class="nbadge in">${op.length}</i>`:'宿題'}
+// その月の宿題の提出（hana.js の「今月がんばりました式典」で使う。読みこみずみの分だけ・読みこみは増やさない）
+// 宿題の数＝その月に出ていた宿題（その月より前に出て、まだ終わっていない宿題も入れる）。提出＝その宿題に、その月に1回以上「やった！」の報告があること。
+// まだ読みこめていない時は null（決めない）。
+window.kqHwMonth=ym=>{if(!isG()||!G.L)return null;const a=new Date(ym+'-01T00:00').getTime(),b=new Date(a);b.setMonth(b.getMonth()+1);const be=b.getTime();
+ const H=G.L.filter(h=>(h.t||0)<be&&((h.t||0)>=a||h.st==='open'));
+ const done=H.filter(h=>(G.R||[]).some(r=>r.hid===h.id&&(r.t||0)>=Math.max(a,h.t||0)&&(r.t||0)<be));
+ return {n:H.length,done:done.length,ok:done.length===H.length}};
 window.kqHwG={on:()=>isG()&&!!G.L,list:()=>(G.L||[]).filter(h=>h.st==='open').map(h=>({id:h.id,tn:h.tn,text:line1(h.text),n:(G.R||[]).filter(r=>r.hid===h.id).length})),did:id=>did(id)};
 // 宿題ボタン：ゲストは上の「📝 トレーナーからの宿題」へ（押した時だけ。古い見本の欄には行かない）
 const hwb=document.getElementById('hwBtn');if(hwb)hwb.addEventListener('click',e=>{if(!isG())return;e.stopImmediatePropagation();e.preventDefault();
