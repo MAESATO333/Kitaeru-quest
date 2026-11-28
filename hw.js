@@ -87,6 +87,11 @@ function oldHw(v,d){const h=[...v.children].find(x=>x.tagName==='H2'&&!x.classLi
  if(h){h.classList.add('kqoldh');const c=h.nextElementSibling;if(c&&c.classList.contains('card')){
    ['#hm','.hwfree','.hbox','#hgive'].forEach(q=>{const x=c.querySelector(q);if(!x)return;const y=q==='#hm'?x.closest('label')||x:x;y.hidden=true;y.style.display='none'});c.remove();return c}}
  return d.querySelector('.kqdeepc')}
+// 2026-11-28 MITSUさん「宿題完了のお知らせも同じ内容で2か所あり、こちらは反応していないので消して」：
+//   前からある「🔔 宿題完了のお知らせ」（index.html、端末の中だけの見本データ）は、トレーナーでログインしている時は出さない。
+//   ゲストの報告とスタンプ（花マル・たいへんよくできました・すばらしい！）は、上の「✅ ゲストが宿題をやりました」（Firestore hwRep）でできる
+function oldNotice(v){const h=document.getElementById('hwnotice');if(!h||h.parentElement!==v||h.classList.contains('kqoldh'))return;h.classList.add('kqoldh');
+ let x=h.nextElementSibling;for(let i=0;x&&i<3;i++){const n=x.nextElementSibling;if(x.matches('p.hmnote,div.stack,details.hwoth')){x.hidden=true;x.style.display='none'}else break;x=n}}
 window.kqHwAdd=t=>{if(!isTr())return false;const ta=document.getElementById('kqht');if(!ta)return false;const cur=ta.value.replace(/\s+$/,'');ta.value=cur?cur+'\n'+t:t;setTimeout(()=>say('②の宿題の文に足しました。送る時は④［宿題を送る］'),0);return true};
 function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;pDraw();
  let d=document.getElementById('kqhw');const anchor=document.getElementById('hwnotice');
@@ -94,7 +99,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
  const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:''};
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
  const tcats=typeof TPLCATS!=='undefined'?TPLCATS:[['all','すべて']],tcat=t=>typeof tplCat==='function'?tplCat(t):'all';if(!T.tc)T.tc='all';
- const deep=oldHw(v,d);
+ const deep=oldHw(v,d);oldNotice(v);
  const fqBtns=[['','えらばない'],...FQ.map(x=>[x,x])].map(([v,l])=>`<button type="button" data-kqfq="${E(v)}" class="${T.fq===v?'on':''}">${E(l)}</button>`).join('');
  const sent=T.sent&&Date.now()-T.sent.at<30*60e3?T.sent:null;
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
