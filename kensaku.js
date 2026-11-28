@@ -18,6 +18,7 @@ const G=[
  ['👔 スタッフ勇者','スタッフ トレーナー 勇者','hero','スタッフ勇者'],
  ['📗 ごはん＆パワー図鑑','図鑑 ごはん パワー','hero','ごはん＆パワー図鑑'],
  ['🎯 トレーナーからのクエスト','クエスト','hero','トレーナーからのクエスト'],
+ ['📒 自分の記録を見る（これまでの記録）','記録 見る 履歴 これまで 自分 わたし どこ','log','今日のトレーニングを記録','rec'],
  ['🏋 加圧トレを記録','記録 加圧 筋トレ スクワット 重さ 回数','log','','lift'],
  ['🏋️ マシントレを記録','記録 マシン 筋トレ','log','','machine'],
  ['🧘 YOGAを記録','記録 ヨガ yoga アーサナ','log','','yoga'],
@@ -72,6 +73,7 @@ const A=[
  ['📜 今月の通信簿','通信簿 まとめ','guild','今月の通信簿'],
  ['💌 メッセージ・連絡','メッセージ 連絡 れんらく','guild','メッセージ・連絡'],
  ['📒 ゲスト名簿・入会の申しこみ','名簿 入会 申しこみ 承認','guild','ゲスト名簿'],
+ ['📒 自分の記録を見る（これまでの記録）','記録 見る 履歴 これまで 自分 わたし どこ','log','今日のトレーニングを記録','rec'],
  ['🏋 記録の画面','記録','log',''],
  ['🥕 ゲスト画面（冒険者）','冒険者 ゲスト画面','hero',''],
  ['🍺 キタ酒場','酒場','feed','キタ酒場'],
@@ -89,7 +91,7 @@ function find(q){const n=nz(q);if(!n)return [];const out=[],seen=new Set();
  document.querySelectorAll(HSEL).forEach(e=>{const t=headTxt(e).slice(0,40);if(!t||!nz(t).includes(n))return;const k=nz(t);if([...seen].some(s=>s&&k.includes(s)))return;seen.add(k);out.push({l:'📍 '+t+'（この画面）',t:null,h:t})});
  return out.slice(0,12)}
 function flash(el){try{const o=el.style.outline,b=el.style.background;el.style.outline='3px solid #f39a1e';el.style.background='#fff4dc';setTimeout(()=>{el.style.outline=o;el.style.background=b},1800)}catch(e){}}
-function go(r){if(r.t){const LOG=['lift','machine','yoga','meal','kapala','cardio'];if(r.t==='log'&&r.x&&LOG.includes(r.x))logType=r.x;if(r.t!==tab){tab=r.t;if(ADMIN&&typeof S!=='undefined')S.trainerMode=ADMIN;render();window.scrollTo(0,0)}}
+function go(r){if(r.x==='rec'){window.kqRecOpen=1;const d=document.getElementById('pgrecs');if(d&&tab==='log')d.open=true}/* 2026-11-28 pgnow.js の［📒 これまでの記録］を開く */if(r.t){const LOG=['lift','machine','yoga','meal','kapala','cardio'];if(r.t==='log'&&r.x&&LOG.includes(r.x))logType=r.x;if(r.t!==tab){tab=r.t;if(ADMIN&&typeof S!=='undefined')S.trainerMode=ADMIN;render();window.scrollTo(0,0)}}
  if(!r.h)return;
  // 見出しは、画面を描いたあと少しおくれて出るもの（予約・宿題など）があるので、少し待ってさがす
  let n=0;const look=()=>{const el=[...document.querySelectorAll(HSEL)].find(e=>nz(headTxt(e)).includes(nz(r.h)));if(el){el.scrollIntoView({behavior:'smooth',block:'start'});flash(el);return}if(++n<12)setTimeout(look,150);else{try{toast('この画面の中にありません。下のメニューから開いてください')}catch(e){}}};

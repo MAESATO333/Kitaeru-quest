@@ -25,11 +25,14 @@ const p2=n=>String(n).padStart(2,'0');
 const ymd=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
 const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`};
 const hm=t=>{const d=new Date(t);return `${d.getHours()}:${p2(d.getMinutes())}`};
-const line1=t=>String(t||'').split('\n').find(x=>x.trim())||'';
+const line1=t=>String(t||'').split('\n').find(x=>x.trim()&&!/^🔁 やる回数のめやす/.test(x))||'';// めやすの1行（2026-11-28）は宿題の名前にしない
 const dueT=s=>{const q=String(s||'').split('-').map(Number);return q.length===3?new Date(q[0],q[1]-1,q[2]).getTime():0};
-function dueTag(h){if(!h.due)return '<span class="kqdue n">期限なし</span>';const d0=new Date();d0.setHours(0,0,0,0);const n=Math.round((dueT(h.due)-d0.getTime())/D);
- if(h.st!=='open')return `<span class="kqdue n">期限 ${md(dueT(h.due))}</span>`;
- return n<0?`<span class="kqdue over">⏰ 期限 ${md(dueT(h.due))}（すぎています）</span>`:n===0?`<span class="kqdue today">⏰ 今日まで</span>`:`<span class="kqdue">期限 ${md(dueT(h.due))}（あと${n}日）</span>`}
+// 2026-11-28 川満さん「期限の意味が分からない」→「期限」＝この日まで続ける宿題。その日までに何回やってもOK（1回やるたびに［1回やった！］）。すぎても自動では消えない
+function dueTag(h){if(!h.due)return '<span class="kqdue n">期限なし（ずっと続ける）</span>';const d0=new Date();d0.setHours(0,0,0,0);const n=Math.round((dueT(h.due)-d0.getTime())/D);
+ if(h.st!=='open')return `<span class="kqdue n">${md(dueT(h.due))}までの宿題</span>`;
+ return n<0?`<span class="kqdue over">⏰ ${md(dueT(h.due))}までの宿題（すぎています）</span>`:n===0?`<span class="kqdue today">⏰ 今日まで続ける宿題</span>`:`<span class="kqdue">📅 ${md(dueT(h.due))}まで続ける（あと${n}日）</span>`}
+// ③ やる回数のめやす（宿題の文のいちばん上に1行入る。ルールの変更なし）
+const FQ=['毎日1回','1日2回','週に3回','週に1回','期限までに1回'];
 const sync=u=>{try{if(window.kqLineSync)kqLineSync(u)}catch(e){}};
 // 評価のスタンプ（EXPはゲスト本人の端末で、もらった時に1回だけ）
 // スタンプの順位（2026-11-27 MITSUさん指定）：🌸花マル+30 ＜ 💮たいへんよくできました+60 ＜ 👑すばらしい！+100。キーは前のまま（記録は xp を持つので、前に押したスタンプのEXPは変わらない）。
@@ -37,7 +40,7 @@ const SK={hana:['🌸','花マル',30],good:['💮','たいへんよくできま
 const skOf=r=>SK[r.sk]||SK.hana;
 
 // ================= トレーナー =================
-const T={gu:null,rep:[],mine:[],cnt:{},at:0,busy:0,err:'',due:'',open:false};
+const T={gu:null,rep:[],mine:[],cnt:{},at:0,busy:0,err:'',due:'',fq:'',open:false,sent:null};
 async function tLoad(force){if(T.busy||(!force&&(kqFresh('hwT')||Date.now()-T.at<FRESH)))return;T.busy=1;
  try{const d=fs();
   if(!T.gu||force){const r=await kqRoles(),g=[];r.forEach(x=>{const v=x.data();if(!x.id.startsWith('g_')&&v.role==='member')g.push({uid:x.id,name:v.name||v.email||'（名前なし）',coach:v.coach||''})});g.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=g}
@@ -57,12 +60,13 @@ function guOpts(sel){const G=T.gu||[],a=G.filter(g=>coachOfG(g)===TN()),b=G.filt
  return `<option value="">👆 タップしてえらぶ</option>${a.length?`<optgroup label="わたしの担当ゲスト">${a.map(o).join('')}</optgroup>`:''}${b.length?`<optgroup label="${a.length?'ほかのゲスト':'ゲスト'}">${b.map(o).join('')}</optgroup>`:''}`}
 const tMsg=(g,text)=>fs().collection('gMsgs').add({uid:g.uid,gname:g.gname||g.name||'',dir:'t2g',from:TN(),fromUid:uid(),owner:!!AUTH.owner,tr:TN(),kind:'hw',text,t:Date.now(),readG:0,readT:{}}).then(()=>sync(g.uid)).catch(e=>console.warn('hw msg',e));
 // 送る（かんたん・くわしい の両方から使う）
-async function give(guid,text,due){const g=(T.gu||[]).find(x=>x.uid===guid);if(!g){say('① ゲストをえらんでください');return false}
- text=String(text||'').replace(/\s+$/,'');if(!text.trim()){say('② 宿題の内容を書いてください');return false}if(text.length>3000){say('内容が長すぎます（3,000字まで）');return false}
+async function give(guid,text,due,fq){const g=(T.gu||[]).find(x=>x.uid===guid);if(!g){say('① ゲストをえらんでください');return false}
+ text=String(text||'').replace(/\s+$/,'');if(!text.trim()){say('② 宿題の内容を書いてください');return false}
+ if(fq)text=`🔁 やる回数のめやす：${fq}${due?`（${md(dueT(due))}まで）`:''}\n${text}`;if(text.length>3000){say('内容が長すぎます（3,000字まで）');return false}
  const it={uid:g.uid,gname:g.name,text,tn:TN(),fromUid:uid(),t:Date.now(),st:'open'};if(due)it.due=due;
  try{const r=await fs().collection('hw').add(it);T.mine.unshift(Object.assign({id:r.id},it));
-  tMsg(g,`📝 新しい宿題を出しました${due?`（期限 ${md(dueT(due))}）`:''}。キタエル・クエストの冒険者画面のいちばん上を見てね！ 1回やるたびに［✅ 1回やった！］を押してください。\n\n${text.slice(0,120)}${text.length>120?'…':''}`);
-  say(`📨 ${g.name}さんに宿題を送りました`);return true}
+  tMsg(g,`📝 新しい宿題を出しました${due?`（${md(dueT(due))}まで続ける宿題です）`:''}。キタエル・クエストの冒険者画面のいちばん上を見てね！ 1回やるたびに［✅ 1回やった！］を押してください。\n\n${text.slice(0,120)}${text.length>120?'…':''}`);
+  T.sent={id:r.id,n:g.name,at:Date.now(),due:due||'',fq:fq||''};T.open=true;say(`✅ ${g.name}さんに宿題を送りました`);return true}
  catch(e){console.warn(e);alert('送れませんでした：'+(e.code||e.message)+'\nFirebaseのルールの貼りかえが必要かもしれません');return false}}
 // くわしい宿題（index.html の［まとめて宿題を送る］）から：ログイン中は本物のゲストへ
 window.kqHwGive=(items,clear)=>{if(!isTr())return false;const sel=document.getElementById('hm');const text=items.map((t,i)=>items.length>1?`${i+1}. ${t}`:t).join('\n');
@@ -83,6 +87,8 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
  if(!d){if(!anchor)return;d=document.createElement('section');d.id='kqhw';d.className='kqhw';v.insertBefore(d,anchor)}
  const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:''};
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
+ const fqBtns=[['','えらばない'],...FQ.map(x=>[x,x])].map(([v,l])=>`<button type="button" data-kqfq="${E(v)}" class="${T.fq===v?'on':''}">${E(l)}</button>`).join('');
+ const sent=T.sent&&Date.now()-T.sent.at<30*60e3?T.sent:null;
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
  const repCard=(r,btn)=>`<div class="card kqrc"><div class="hwn"><small>ゲスト</small>${E(r.gname)}<span>さん</span></div><div class="hwwhen">✅ 宿題を1回やりました：${md(r.t)} ${hm(r.t)}${r.tn&&r.tn!==TN()?`・出した人：${E(r.tn)}`:''}</div><div class="muted kqtx">${E(r.text)}</div>${btn?stampBtns(r):''}</div>`;
  d.innerHTML=`<h2>✅ ゲストが宿題をやりました（${W.length}件）</h2><button type="button" class="kqundo kqrel" id="kqrel">🔄 最新にする</button>
@@ -97,16 +103,20 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
    <div class="kqst"><span class="kqno">②</span><b>宿題の内容</b>
     <select id="kqhtp"><option value="">＋ テンプレートを追加（何こでも・使わなくてもOK）</option>${tpl.map((t,i)=>`<option value="${i}"${String(i)===keep.p?' selected':''}>${E(t[0])}</option>`).join('')}</select>
     <textarea id="kqht" rows="7" maxlength="3000" placeholder="例：お風呂上がりにストレッチ 10分&#10;スクワット 20回×3セット&#10;&#10;改行・絵文字もそのまま届きます。">${E(keep.t)}</textarea></div>
-   <div class="kqst"><span class="kqno">③</span><b>期限</b><div class="kqdues">${dueBtns}<label class="kqdpick">日を選ぶ<input type="date" id="kqhd" min="${ymd(Date.now())}" value="${E(T.due)}"></label></div></div>
+   <div class="kqst"><span class="kqno">③</span><b>期限（いつまで続けるか）</b><div class="kqdues">${dueBtns}<label class="kqdpick">日を選ぶ<input type="date" id="kqhd" min="${ymd(Date.now())}" value="${E(T.due)}"></label></div>
+    <div class="kqduex">💡 <b>期限＝「この日まで続ける宿題」</b>という意味です。その日までは<b>何回やってもOK</b>。ゲストは1回やるたびに［✅ 1回やった！］を押し、そのたびにあなたに届きます。期限がすぎても自動では消えません（終わる時は下の「📋 わたしが出した宿題」で［終わりにする］）。</div>
+    <b class="kqfqh">やる回数のめやす（えらぶと宿題のいちばん上に入ります）</b><div class="kqdues">${fqBtns}</div></div>
    <button type="button" class="btn-main kqsend" id="kqhsend"><span class="kqno">④</span>📨 宿題を送る</button>
+   ${sent?`<div class="kqsent" role="status"><b>✅ 送信できました！</b><span>${E(sent.n)}さんに ${md(sent.at)} ${hm(sent.at)} に届きました${sent.due?`（${md(dueT(sent.due))}まで）`:''}${sent.fq?`・めやす：${E(sent.fq)}`:''}。</span><span>ゲストのスマホの<b>冒険者画面のいちばん上</b>に出ています。下の「📋 わたしが出した宿題」の <b>🆕 いま送った</b> でも確かめられます。</span></div>`:''}
    <small class="muted">送ると、ゲストに「📝 宿題が届きました」のメッセージも届きます。公式LINEとつないでいる人は、LINEのメニューが「新着あり」に変わります（LINEの通数は使いません）。</small>
   </div>
-  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(h=>h.st==='open').length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${h.st==='open'?'📝 出ています':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${h.st==='open'?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
+  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(h=>h.st==='open').length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${h.st==='open'?'📝 出ています':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${h.st==='open'?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
   <h2 class="kqold">📚 くわしい宿題（項目を組み合わせて作る）</h2>`;
  const tp=d.querySelector('#kqhtp');tp.onchange=()=>{const t=tpl[+tp.value];if(tp.value!==''&&t){const ta=d.querySelector('#kqht'),cur=ta.value.replace(/\s+$/,'');/* テンプレートは選ぶたびに下に追加（前の内容・手打ちは消さない） */ta.value=cur?cur+'\n\n'+t[1]:t[1];tp.value='';say(`「${t[0]}」を追加しました`)}};
  d.querySelectorAll('[data-kqdue]').forEach(b=>b.onclick=()=>{T.due=b.dataset.kqdue;d.querySelector('#kqhd').value=T.due;d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x===b))});
+ d.querySelectorAll('[data-kqfq]').forEach(b=>b.onclick=()=>{T.fq=b.dataset.kqfq;d.querySelectorAll('[data-kqfq]').forEach(x=>x.classList.toggle('on',x===b))});
  d.querySelector('#kqhd').onchange=e=>{T.due=e.target.value||'';d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x.dataset.kqdue===T.due))};
- const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{sb.disabled=true;const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due);sb.disabled=false;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';tDraw()}};
+ const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{const sh=sb.innerHTML;sb.disabled=true;sb.innerHTML='⏳ 送っています…';const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due,T.fq);sb.disabled=false;sb.innerHTML=sh;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';T.fq='';tDraw()}};
  d.querySelectorAll('[data-kqst]').forEach(b=>b.onclick=()=>{d.querySelectorAll(`[data-kqst="${b.dataset.kqst}"]`).forEach(x=>x.disabled=true);stamp(b.dataset.kqst,b.dataset.sk)});
  {const rl=d.querySelector('#kqrel');if(rl)rl.onclick=()=>{rl.disabled=true;rl.textContent='読みこみ中…';tLoad(true)}}
  d.querySelectorAll('[data-kqclose]').forEach(b=>b.onclick=()=>close(b.dataset.kqclose));
@@ -296,11 +306,12 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
  if(!G.L){if(d)d.remove();return}
  if(!d){d=document.createElement('section');d.id='kqhwg';d.className='kqhwg';v.insertBefore(d,v.firstChild)}
  const cnt=h=>{const rs=R.filter(r=>r.hid===h.id),st=rs.filter(r=>r.st==='stamped'),w=rs.length-st.length,td=rs.filter(r=>ymd(r.t)===ymd(Date.now())).length;
-  return `<div class="kqgcnt">これまで <b>${rs.length}回</b>${td?`（今日 ${td}回）`:''}　${st.length?st.slice(0,12).map(r=>skOf(r)[0]).join(''):''}${w?` <small>スタンプ待ち ${w}</small>`:''}</div>`};
+  const lw=rs.find(r=>r.st==='wait'&&Date.now()-(r.t||0)<12*36e5);
+  return `${lw?`<div class="kqgok">✅ ${hm(lw.t)} に「1回やった！」を${E(h.tn||'トレーナー')}さんへ送りました（届いています）</div>`:''}<div class="kqgcnt">これまで <b>${rs.length}回</b>${td?`（今日 ${td}回）`:''}　${st.length?st.slice(0,12).map(r=>skOf(r)[0]).join(''):''}${w?` <small>スタンプ待ち ${w}</small>`:''}</div>`};
  d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}</div>
   ${op.length?op.map(h=>`<div class="card kqgc"><div class="kqgw">${E(h.tn||'トレーナー')}さんより・${md(h.t)} ${dueTag(h)}</div><div class="kqgt">${E(h.text)}</div>${cnt(h)}
    <div class="kqgb"><button type="button" class="kqrec" data-kqrec="${E(h.id)}">✏ 宿題の記録をつける</button><button type="button" class="btn-main" data-kqdid="${E(h.id)}">✅ 1回やった！</button></div></div>`).join(''):`<div class="card muted kqg0">今出ている宿題はありません。よくがんばりました！</div>`}
-  <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。［✏ 記録をつける］でトレーニングの記録もできます。</small>
+  <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。「📅 ○/○まで」は、その日まで続ける宿題という意味です（その日までは何回やってもOK）。［✏ 記録をつける］でトレーニングの記録もできます。</small>
   ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回</small></span></div>`).join('')}</details>`:''}`;
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
@@ -333,6 +344,10 @@ const css=document.createElement('style');css.textContent=`
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}
+.kqduex{font-size:13px;line-height:1.6;background:#fffbea;border:1px solid #f2d36b;border-radius:10px;padding:6px 8px;color:#5a4200}.kqfqh{font-size:14px!important;padding-left:0!important;margin-top:4px}
+.kqsent{display:flex;flex-direction:column;gap:2px;background:#e8f7e0;border:3px solid #3d8b3d;border-radius:14px;padding:10px 12px;font-size:14px;color:#2f4a1e}.kqsent>b{font-size:18px;color:#2f6b2f}
+.kqnew{font-style:normal;background:#e8553c;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px}
+.kqgok{margin-top:8px;background:#e8f7e0;border:2px solid #3d8b3d;border-radius:10px;padding:5px 8px;font-size:13px;font-weight:700;color:#2f6b2f}
 .kqpush{background:#fffbe0;border:3px solid #f0b400;margin:0 0 12px;box-shadow:0 3px 0 #d39b00}.kqpush .kqpt{font-size:19px;font-weight:800}.kqpush .btn-main{font-size:19px;padding:14px 10px}.kqpmini{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;box-shadow:none}.kqpmini .kqundo{margin:0}.kqpmini .kqpm{width:100%;margin:0}.kqpown{width:100%;margin-top:8px;font-size:13px}.kqpown summary{cursor:pointer;font-weight:700;color:#6a4a00}.kqpst{width:100%;border-collapse:collapse;margin:6px 0}.kqpst td{border-bottom:1px solid #eee3b0;padding:4px 6px}.kqplog{margin:4px 0 0;padding-left:18px;line-height:1.6}.kqpush.on{border:2px solid #3d8b3d;background:#f6fbf3}.kqpt{font-size:16px;margin-bottom:4px}.kqpush small{display:block;color:#5a6a4a;font-size:12px;line-height:1.6;margin-bottom:8px}.kqpm{font-size:13px;font-weight:700;color:#a86400;margin-bottom:8px}.kqpush .btn-main{width:100%}
 .kqhwg{margin:4px 0 14px;padding:12px;border-radius:16px;background:#fffbea;border:3px solid #f2c230;box-shadow:0 2px 8px rgba(200,150,26,.15)}
 .kqhwgh{font-size:20px;font-weight:800;margin-bottom:8px;color:#7a5200}.kqhwgh b{display:inline-block;min-width:26px;text-align:center;background:#e8553c;color:#fff;border-radius:999px;font-size:15px;padding:1px 8px;vertical-align:middle}
