@@ -1,0 +1,105 @@
+// ===== 🗂 管理ページを分野ごとのボタンにまとめる（2026-11-28 MITSUさん「項目が多すぎて分かりにくい。分野に分けて、そのボタンから入れるように」）=====
+// ・管理ページ［★ 管理］のいちばん上に、分野の大きなボタン（7つ＋代表者だけ）を出す。
+// ・ボタンを押すと、その分野の項目だけが下に出る。ほかの分野の項目はかくすだけ（中身・権限はそのまま）。
+// ・画面は勝手に動かさない（ルール3）：ボタンを押しても、スクロールしない。
+// ・検索（kensaku.js）やほかのボタンで、かくれている項目へ移る時は、その分野を自動で開く（scrollIntoView の時だけ）。
+// ・軽さ：データの読みこみは増やさない（並べかえ・表示の切りかえだけ）。AIなし・費用0。
+// ・項目を足したら、下の ID（id のある項目）か H（見出しの字）に1行足す。足し忘れた項目は「🧩 その他」に出る（消えない）。
+(function(){
+if(typeof ADMIN==='undefined'||!ADMIN||typeof render!=='function')return;
+// [キー, ボタンの名前, ボタンの説明]
+const CAT=[
+ ['today','📅 今日の仕事','予約・入室・本番の記録・測定'],
+ ['mimamori','👥 ゲストの見守り','担当ゲスト・カルテ・こころの天気・健康'],
+ ['hw','📝 宿題・ごほうび','宿題の報告・宿題を出す・スタンプ・称号'],
+ ['nyukai','🌱 入会・名簿','入会の申しこみ・ゲスト名簿・体験'],
+ ['hasshin','📣 情報発信','ニュース・写真館・掲示板・blog・通信簿'],
+ ['seicho','🌟 成長（トレーナー）','営業練習・活動番付・トレーナー番付・チラシ'],
+ ['renraku','💌 連絡・スタッフ','メッセージ・スタッフルーム・AI議事録'],
+ ['owner','👑 代表者だけ','代表者の設定・トレーナー登録・ゲストの声'],
+ ['etc','🧩 その他','まだ分野が決まっていない項目'],
+];
+// id のある項目 → 分野
+const ID={
+ kdgo:'today',yoy:'today',mytr:'today',nyu:'today',kqdaiko:'today',bbadm:'today',
+ gros:'mimamori',karte:'mimamori',kkadm:'mimamori',kenko:'mimamori',mnadm:'mimamori',stag:'mimamori',okadm:'mimamori',iwcal:'mimamori',snin:'mimamori',
+ kqhw:'hw',hwnotice:'hw',q10adm:'hw',cpan:'hw',tev:'hw',fmentadm:'hw',admintro:'hw',
+ rqlist:'nyukai',memp:'nyukai',taiken:'nyukai',acct:'nyukai',
+ nwadm:'hasshin',phent:'hasshin',rcpn:'hasshin',staffnews:'hasshin','kqcl-hasshin':'hasshin',
+ trbz:'seicho',flyp:'seicho','kqcl-seicho':'seicho',
+ trmsg:'renraku',ksgo:'renraku',kkgo:'renraku',vxadm:'renraku',
+ ownp:'owner',ownTrBtn:'owner',ownbox:'owner',rcown:'owner',vocp:'owner',joinsw:'owner',aicap:'owner',
+};
+// id のない見出し（h2）→ 分野（見出しの字をふくむ）。見出しのすぐ後ろの箱も同じ分野になる
+const H=[['宿題','hw'],['おすすめ野菜','hw'],['会員を評価','hw'],['称号','hw'],['クエスト','hw']];
+// いつも出すもの（分野に入れない）
+const ALWAYS=new Set(['kqpushtop','kqcat']);
+const ALWAYS_CLS=['kqplz'];
+let CUR=null;try{CUR=sessionStorage.getItem('kq-bunya')||null}catch(e){}
+const setCur=k=>{CUR=k;try{k?sessionStorage.setItem('kq-bunya',k):sessionStorage.removeItem('kq-bunya')}catch(e){}};
+const on=()=>tab==='guild'&&window.AUTH&&AUTH.role==='trainer';
+function css(){if(document.getElementById('kqcatcss'))return;const s=document.createElement('style');s.id='kqcatcss';
+ s.textContent=`.kqcat-off{display:none!important}#kqcat{overflow-anchor:none}
+#kqcat{margin:0 0 12px}#kqcat .kch{font-size:13px;color:#5b6b3a;margin:0 2px 6px;font-weight:700}
+#kqcat .kcg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#kqcat .kcb{position:relative;display:grid;gap:2px;text-align:left;border:2px solid #b9dc84;background:#fff;border-radius:16px;padding:12px 12px 10px;font:inherit;color:#24331a;cursor:pointer;box-shadow:0 2px 0 #cfe3a8;min-height:64px}
+#kqcat .kcb b{font-size:16px;line-height:1.3}#kqcat .kcb small{font-size:11px;color:#6b7a55;line-height:1.4}
+#kqcat .kcb.on{background:#eefbd9;border-color:#6aa82a;box-shadow:0 2px 0 #6aa82a}
+#kqcat .kcb.own{border-color:#e6c65a;background:#fffbea;box-shadow:0 2px 0 #ecd98f}#kqcat .kcb.own.on{background:#fff3c4;border-color:#c9a227}
+#kqcat .kcb i{position:absolute;top:6px;right:8px;font-style:normal;background:#e8452c;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;font-weight:900}
+#kqcat .kcbar{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:8px 12px;background:#eefbd9;border:2px solid #b9dc84;border-radius:14px}
+#kqcat .kcbar b{flex:1;font-size:16px;color:#2f5a14}#kqcat .kcbar button{border:2px solid #b9dc84;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:#2f5a14;cursor:pointer}
+#kqcat .kcnone{margin:10px 2px 0;font-size:13px;color:#6b7a55;line-height:1.7}
+.kqbl{display:grid;gap:8px;margin:0 0 12px}.kqbl h2{margin:0}.kqbl a,.kqbl button{display:block;text-align:left;border:2px solid #b9dc84;background:#fff;border-radius:14px;padding:12px;font:inherit;font-size:15px;color:#24331a;text-decoration:none;cursor:pointer}.kqbl small{display:block;font-size:12px;color:#6b7a55;margin-top:2px}
+@media (max-width:360px){#kqcat .kcb b{font-size:15px}}`;
+ document.head.appendChild(s)}
+// 分野の中に入れる「入口」のボタン（すでにある画面へ移るだけ）
+function links(v){
+ if(!document.getElementById('kqcl-seicho')){const d=document.createElement('section');d.id='kqcl-seicho';d.className='kqbl';
+  d.innerHTML=`<h2>🌟 トレーナーの成長</h2>
+<a href="${typeof TALK_URL!=='undefined'?TALK_URL:'/talk'}" target="_blank" rel="noopener">🗽 Talkの女神で営業トークの練習 ›<small>営業の練習（ロープレ）はここから。練習した回数の表示は、これから作ります。</small></a>
+<button type="button" data-kqcl="act">🏅 今月の活動番付・トレ数番付を見る ›<small>写真館・掲示板・blogの活動EXPと、トレーニングの数。スタッフルーム →［📅 スケジュール］→［📋 全体］の下にあります。</small></button>`;v.insertBefore(d,v.querySelector(':scope>.kqplz'))}
+ if(!document.getElementById('kqcl-hasshin')){const d=document.createElement('section');d.id='kqcl-hasshin';d.className='kqbl';
+  d.innerHTML=`<h2>📣 配信する場所</h2>
+<button type="button" data-kqcl="photo">📷 キタエル写真館をひらく ›<small>トレーナーとして写真・動画を投稿（活動EXP +50）</small></button>
+<button type="button" data-kqcl="board">📌 掲示板をひらく ›<small>みんなへの書きこみ（活動EXP +30）</small></button>
+<button type="button" data-kqcl="blog">📝 blogをひらく ›<small>記事を書く・SNSに送る（活動EXP +100）</small></button>`;v.insertBefore(d,v.querySelector(':scope>.kqplz'))}}
+function catOf(el,prev){const id=el.id||'';if(ALWAYS.has(id))return '';if(ALWAYS_CLS.some(c=>el.classList.contains(c)))return '';
+ if(ID[id])return ID[id];if(el.classList.contains('tnbox'))return 'hw';
+ if(el.tagName==='H2'){const t=el.textContent;const h=H.find(x=>t.includes(x[0]));return h?h[1]:'etc'}
+ if(!id&&prev)return prev; // 見出しのすぐ後ろの箱
+ return 'etc'}
+function badge(items){let n=0;items.forEach(el=>{el.querySelectorAll('.nbadge').forEach(b=>{const x=parseInt(b.textContent,10);if(x>0)n+=x});
+ if(el.id==='kqhw'){const m=(el.textContent.match(/（(\d+)件）/)||[])[1];if(m)n+=+m}});return n}
+let busy=false;
+function apply(){if(busy)return;const v=document.getElementById('view');if(!v)return;
+ if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
+ busy=true;try{css();links(v);
+  let g=document.getElementById('kqcat');if(!g){g=document.createElement('div');g.id='kqcat'}
+  // 置き場所：通知のカードのすぐ下（なければいちばん上）
+  const top=document.getElementById('kqpushtop');
+  if(top&&top.parentElement===v){if(g.previousSibling!==top||g.parentElement!==v)v.insertBefore(g,top.nextSibling)}
+  else if(v.firstChild!==g)v.insertBefore(g,v.firstChild);
+  const by={};let prev='';
+  [...v.children].forEach(el=>{if(el===g)return;const c=catOf(el,prev);prev=el.tagName==='H2'||el.id?c:prev;el.dataset.kqcat=c;if(c)(by[c]=by[c]||[]).push(el);
+   el.classList.toggle('kqcat-off',!!c&&c!==CUR)});
+  if(CUR&&!by[CUR]&&CUR!=='etc')setCur(null);
+  const own=!!(window.AUTH&&AUTH.owner);
+  const list=CAT.filter(([k])=>k==='owner'?own&&by.owner:k==='etc'?by.etc:true);
+  const cur=CAT.find(x=>x[0]===CUR);
+  const html=`<div class="kch">🗂 分野をえらんでください（押すと、その分野の項目が下に出ます）</div><div class="kcg">${list.map(([k,l,s])=>{const n=badge(by[k]||[]);return `<button type="button" class="kcb${k===CUR?' on':''}${k==='owner'?' own':''}" data-kqc="${k}" aria-pressed="${k===CUR}"><b>${l}</b><small>${s}</small>${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>${cur?`<div class="kcbar"><b>${cur[1]}</b><button type="button" data-kqc="">▲ とじる</button></div>`:'<div class="kcnone">いまは分野をとじています。上のボタンから入ってください。🔍「機能をさがす」でも、すぐに見つかります。</div>'}`;
+  if(g.dataset.h!==html){g.innerHTML=html;g.dataset.h=html}
+ }finally{busy=false}}
+let tq=0;const later=()=>{if(tq)return;tq=requestAnimationFrame(()=>{tq=0;apply()})};
+document.addEventListener('click',e=>{const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
+ const l=e.target.closest('[data-kqcl]');if(!l)return;const w=l.dataset.kqcl;
+ if(w==='act'){const s=document.getElementById('ksgo');if(s){s.click();try{toast('［📅 スケジュール］→［📋 全体］の下に「🏅 今月の活動番付」があります')}catch(e){}}return}
+ if(['photo','board','blog'].includes(w)){tab=w;render();window.scrollTo(0,0)}});
+// かくれている項目へ移る時（検索・お知らせの行・宿題ボタンなど）は、その分野を開いてから移る
+const SIV=Element.prototype.scrollIntoView;
+Element.prototype.scrollIntoView=function(){try{if(on()){const v=document.getElementById('view');let el=this;while(el&&el.parentElement!==v)el=el.parentElement;
+ if(el&&el.classList.contains('kqcat-off')&&el.dataset.kqcat){setCur(el.dataset.kqcat);apply()}}}catch(e){}return SIV.apply(this,arguments)};
+function watch(){const v=document.getElementById('view');if(!v)return setTimeout(watch,300);new MutationObserver(()=>{if(!busy)later()}).observe(v,{childList:true});later()}
+const _r=render;render=function(){const r=_r.apply(this,arguments);later();return r};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
+})();
