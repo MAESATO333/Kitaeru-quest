@@ -71,6 +71,9 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    safe(async()=>{D.bkAll=await all(db().collection('bookings').where('date','>=',from).where('date','<=',to));D.bk=D.bkAll.filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
    // 📅 社員それぞれのGoogleカレンダーの予定（司令塔がトレーナーかを確かめてから返す。キタエルには保存しない。2026-11-27 MITSUさん）
    (async()=>{try{const c=X.date||td,r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:addD(c,-14),to:addD(c,30)})});const j=await r.json().catch(()=>({}));D.gev=j.ok&&Array.isArray(j.items)?j.items:[];D.gevErr=j.failed&&j.failed.length?j.failed.join('、'):''}catch(e){console.warn('Googleカレンダー',e);D.gev=[]}})(),
+   // 🏅 活動（写真館・掲示板・blog）：番付は今月のみんなの分、スタッフLvは自分の全部（どちらも小さな記録だけ）
+   safe(async()=>{D.actMon=await all(db().collection('sact').where('date','>=',monOf(td)+'-01'))},'活動の記録'),
+   safe(async()=>{D.actMe=await all(db().collection('sact').where('uid','==',me))},'わたしの活動'),
    safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
    safe(async()=>{D.bkMine=(await all(db().collection('bookings').where('tr','==',TNm()))).filter(b=>!['tori','cxl'].includes(b.st))},'わたしの担当'),
    safe(async()=>{D.gs=await all(db().collection('guests'))},'担当ゲスト'),
@@ -120,7 +123,7 @@ function expRaw(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const got=tk.filter(t=>same(t.to,name)).length;x+=got*15;det.push(['🎁 ありがとうをもらった',got,'×15']);
   const gd=goals.reduce((a,g)=>a+(g.items||[]).filter(i=>i.done).length,0);x+=gd*30;det.push(['🎯 目標を達成',gd,'×30']);
   const ses=(same(name,TNm())?D.bkMine:D.bk).filter(b=>same(b.tr,name)&&bkDone(b)).length;x+=ses*10;det.push(['🏋 トレーニング・レッスン',ses,'×10']);
-  {const c=trCount(name,monOf(today()));const tk=c.n-(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(monOf(today()))&&bkDone(b)&&b.st!=='fu').length;x+=tk*TR_XP;det.push(['🏋 予定で入れたトレーニング（今月）',tk,'×'+TR_XP]);x+=c.g*GU_XP;det.push(['👥 担当したゲスト（今月・人数）',c.g,'×'+GU_XP])}
+  {const L=same(name,TNm())?(D.actMe||[]):(D.actMon||[]).filter(z=>same(z.name,name)),c=actCount(L);Object.keys(ACT).forEach(k=>{x+=c[k]*ACT[k][2];det.push([ACT[k][0]+'（'+ACT[k][1]+'）',c[k],'×'+ACT[k][2]+'（1日'+ACT[k][3]+'回まで）'])})}
   const gt=D.gThanks.filter(t=>same(t.to,name)).length;x+=gt*20;det.push(['💌 ゲストからのありがとう',gt,'×20']);
   const gr=growthFor(name).length;x+=gr*10;det.push(['🌱 担当ゲストの成長（30日）',gr,'×10']);
   const sk=D.skills.find(z=>same(z.name,name));const sl=sk?Object.values(sk.lv||{}).reduce((a,n)=>a+(+n||0),0):0;x+=sl*50;det.push(['🌳 スキルの認定',sl,'×50']);
@@ -387,6 +390,7 @@ function vAll(){const td=today(),k=X.date||td;
    <div class="ksall${X.big?' big':''}">${STAFF().map(n=>allCol(n,k)).join('')}</div>
    <div class="ksleg">${Object.values(PM).map(([m,l])=>`<span>${m}${l}</span>`).join('')}<br>${['rai','late','fu','cxl'].map(k=>`<span><b class="mk mk-${k}">${SM[k][2]}</b>${SM[k][1]}</span>`).join('')}<span>📅Googleカレンダー</span></div>
    ${rankBox()}
+   ${actBox()}
    ${D.gevErr?`<div class="ksnote" style="color:#a8321c">📅 ${E(D.gevErr)}さんのGoogleカレンダーが読めませんでした（係への共有を確かめてください）</div>`:''}
    <div class="ksnote">赤い文字＝トレーニング予約（担当）から自動で入ります（押すと入室・遅刻・欠席・キャンセルのマークをつけられます）。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」か、自分の名前の横の［＋ 自分の予定］で（入れられるのは自分の列だけ）。自分の予定は文字を押すと直せます。長い文は「…」で切れるので、押すと全部見られます。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、オンライン＝LINE電話・Zoom。</div>`}
 // 📥 社員それぞれのGoogleカレンダーの予定を、キタエルの「予定」（shifts kind:'task'）として、その人の列に移す（代表者だけ。2026-11-27 MITSUさん「全てキタエル・クエストに移動し、担当トレーナーに振り分けて」）
@@ -508,10 +512,17 @@ function trCount(name,mon){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.
   const tk=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk)&&(t.prog||progKey(t.text)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(t.text||''))&&!/^(休|休憩)/.test(t.text||''));
   const gs=new Set();bk.forEach(b=>{if(b.gname)gs.add(nz(b.gname))});tk.forEach(t=>{const g=tkGuest(t.text);if(g&&!gIsStaff(g))gs.add(g)});
   const n=bk.length+tk.length;return {n,g:gs.size,x:n*TR_XP+gs.size*GU_XP}}
+// 🏅 活動のEXP：写真館 +50（1日3回まで）・掲示板 +30（20字以上か写真つき、1日3回まで）・blog +100（本文100字以上、1日1回まで）
+const ACT={photo:['📷 写真館に投稿','写真・動画',50,3,1],board:['📌 掲示板に書きこみ','20字以上か写真つき',30,3,20],blog:['📝 blogを書いた','本文100字以上',100,1,100]};
+function actCount(L){const c={photo:0,board:0,blog:0},per={};(L||[]).forEach(z=>{const a=ACT[z.kind];if(!a||(+z.len||0)<a[4])return;const k=z.kind+'|'+(z.t?new Date(+z.t+324e5).toISOString().slice(0,10):z.date);/* 1日の上限は書いた時刻（日本時間）で数える */per[k]=(per[k]||0)+1;if(per[k]<=a[3])c[z.kind]++});return c}
+function actBox(){const mon=monOf(today()),rows=STAFF().map(n=>{const c=actCount((D.actMon||[]).filter(z=>same(z.name,n)));return {name:n,c,x:Object.keys(ACT).reduce((a,k)=>a+c[k]*ACT[k][2],0)}}).sort((a,b)=>b.x-a.x);
+  let r=0,prev=null;rows.forEach((z,i)=>{if(!prev||z.x!==prev.x)r=i+1;z.r=r;prev=z});
+  return `<div class="ksrk"><h4>🏅 今月の活動番付（${+mon.slice(5)}月）</h4><table><thead><tr><th>順位</th><th>番付</th><th style="text-align:left">名前</th><th title="写真館">📷</th><th title="掲示板">📌</th><th title="blog">📝</th><th>EXP</th></tr></thead><tbody>${rows.map(z=>`<tr class="${z.r===1&&z.x?'r1':''}${same(z.name,TNm())?' me':''}"><td>${z.x?z.r+'位':'—'}</td><td><span class="bz">${z.x?(BANZ[z.r-1]||'前頭'+(z.r-4)):'—'}</span></td><td class="n">${E(z.name)}</td><td>${z.c.photo}</td><td>${z.c.board}</td><td>${z.c.blog}</td><td><b>${z.x}</b></td></tr>`).join('')}</tbody></table>
+   <div class="ksnote">📷＝写真館・📌＝掲示板・📝＝blog の回数。トレーナー・看護師が、写真館に投稿 +${ACT.photo[2]}EXP（1日${ACT.photo[3]}回まで）・掲示板に書きこみ +${ACT.board[2]}EXP（20字以上か写真つき、1日${ACT.board[3]}回まで）・blogを書く +${ACT.blog[2]}EXP（本文100字以上、1日${ACT.blog[3]}回まで）。このEXPはスタッフLvにも入ります。</div></div>`}
 function rankBox(){const mon=monOf(today()),rows=STAFF().map(n=>Object.assign({name:n},trCount(n,mon))).sort((a,b)=>b.n-a.n||b.x-a.x);
   let r=0,prev=null;rows.forEach((z,i)=>{if(!prev||z.n!==prev.n||z.x!==prev.x)r=i+1;z.r=r;prev=z});
   return `<div class="ksrk"><h4>🏆 今月のトレ数番付（${+mon.slice(5)}月）</h4><table><thead><tr><th>順位</th><th>番付</th><th style="text-align:left">トレーナー</th><th>トレ数</th><th>ゲスト数</th><th>EXP</th></tr></thead><tbody>${rows.map(z=>`<tr class="${z.r===1&&z.n?'r1':''}${same(z.name,TNm())?' me':''}"><td>${z.n?z.r+'位':'—'}</td><td><span class="bz">${z.n?(BANZ[z.r-1]||'前頭'+(z.r-4)):'—'}</span></td><td class="n">${E(z.name)}</td><td>${z.n}</td><td>${z.g}</td><td><b>${z.x}</b></td></tr>`).join('')}</tbody></table>
-   <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分で入れた予定は、種類マーク・入室マーク・「〇〇さん」があるものを数えます。このEXPはスタッフLvにも入ります。</div></div>`}
+   <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分で入れた予定は、種類マーク・入室マーク・「〇〇さん」があるものを数えます。毎月1日から数えなおします（スタッフLvには、前からの予約1件 +10EXP が入ります）。</div></div>`}
 // 予約の状態マーク（入室・遅刻・欠席・キャンセル）。予約の担当トレーナーと代表者が押せる。保存したら1件だけ画面を直す
 async function bkMark(i,mk,o){const b=(D.bkAll||[]).find(x=>x.id===i.id);if(!b)return;let ch;
   if(mk==='rai')ch={st:'rai',late:false,inAt:b.inAt||Date.now(),inBy:TNm()};else if(mk==='late')ch={st:'rai',late:true,inAt:b.inAt||Date.now(),inBy:TNm()};
