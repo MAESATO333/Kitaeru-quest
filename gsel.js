@@ -122,25 +122,28 @@ function nyu(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const 
 // ---- ⚠️ 活動が停滞しています（2026-11-28 MITSUさん「本物のゲストが、10日間来てないなら出すように」）----
 // ログイン中のトレーナーには、見本（ゲスト06〜79）ではなく、アプリに登録したゲストのうち10日以上来館していない人を出す。
 // 来館＝入室の記録 checkins（QR・トレーナーの入室ボタン・予約の「来た」）。上の「今日の入室」と同じ読みこみを使うので、読む回数はふえない。
-// 登録して10日たっていない人で、まだ来ていない人は出さない。［確認した］で7日間かくれる（この端末だけ）。コース名は出さない。
-const STAG=10,snzK='kq-stag-snz';
-const snzG=()=>{try{return JSON.parse(localStorage.getItem(snzK)||'{}')}catch(e){return {}}};
-function stag(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('stag');
+// 登録して10日たっていない人で、まだ来ていない人は出さない。コース名は出さない。
+// 2026-11-28 MITSUさん「管理画面にいるトレーナーと担当トレーナーに見えるように。解決するまでは表示したまま」：
+//   ・［確認した］でかくすのはやめた。そのゲストが入室する（10日以内の来館の記録ができる）まで出しつづける＝それが「解決」。
+//   ・分野ボタンの中にかくさず、管理ページの分野ボタンのすぐ下にいつも出す（bunya.js の ALWAYS）。担当トレーナーには「あなたの担当」の印と人数。
+const STAG=10;
+function stag(){if(!isTr()||typeof tab==='undefined'||tab!=='guild'){/* ゲストには絶対に見せない */if(!isTr()){const x=document.getElementById('stag');if(x&&window.AUTH&&AUTH.on)x.remove()}return}const v=document.getElementById('view');if(!v)return;let d=document.getElementById('stag');
  if(!T.gu||!T.ciOk){if(d)d.remove();return}
- const td=ymd(Date.now()),dt=k=>{const a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).getTime()},now=Date.now(),sz=snzG(),me0=TN();
+ const td=ymd(Date.now()),dt=k=>{const a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).getTime()},now=Date.now(),me0=TN();
  const L=(T.gu||[]).map(g=>{const l=T.last[g.uid];const a=l?Math.round((dt(td)-dt(l))/D):-1;
    const why=a>=STAG?`トレーニングに${a}日来ていません`:a<0&&(!g.t||now-g.t>=STAG*D)?`${STAG}日以上、来館の記録がありません`:'';return {g,a,why}})
-  .filter(x=>x.why&&!(sz[x.g.uid]>now)).sort((p,q)=>(mine(q.g)-mine(p.g))||((q.a<0?999:q.a)-(p.a<0?999:p.a)));
+  .filter(x=>x.why).sort((p,q)=>(mine(q.g)-mine(p.g))||((q.a<0?999:q.a)-(p.a<0?999:p.a)));
  if(!L.length){if(d)d.remove();return}
- if(!d){d=document.createElement('section');d.id='stag';d.className='stag';const ny=document.getElementById('nyu');ny&&ny.parentNode===v?ny.before(d):v.insertBefore(d,v.firstChild)}
+ if(!d){d=document.createElement('section');d.id='stag';d.className='stag'}
+ // 置き場所：分野ボタン（#kqcat）のすぐ下。なければ「今日の入室」の上、それもなければいちばん上
+ const cat=document.getElementById('kqcat'),ny=document.getElementById('nyu');
+ if(cat&&cat.parentNode===v){if(d.previousSibling!==cat)cat.after(d)}else if(!d.parentNode){ny&&ny.parentNode===v?ny.before(d):v.insertBefore(d,v.firstChild)}
  const mn=L.filter(x=>mine(x.g)).length,SH=T.stagAll?L:L.slice(0,8);
- d.innerHTML=`<h3>⚠️ 活動が停滞しています！ご確認ください <small>${L.length}人${mn?`（${E(me0)}さん担当 ${mn}人）`:''}</small></h3>
-  <div class="muted" style="font-size:12px">アプリに登録したゲストのうち、${STAG}日以上ジムに来ていない人です（QR入室・入室ボタンの記録で数えます）。声をかけたら［確認した］を押すと、7日間かくれます。</div>
-  <ul>${SH.map(({g,why})=>`<li class="${mine(g)?'mine':''}"><div><b>${E(g.name)}さん</b> <span class="stc">担当：${g.coach?E(g.coach)+'トレーナー':'未設定'}</span><ul class="str"><li>${E(why)}</li></ul></div>
-   <div class="sta"><button type="button" data-kqsnz="${E(g.uid)}">確認した</button></div></li>`).join('')}</ul>
+ const html=`<h3>⚠️ 活動が停滞しています！ご確認ください <small>${L.length}人${mn?`（${E(me0)}さん担当 ${mn}人）`:''}</small></h3>
+  <div class="muted" style="font-size:12px">アプリに登録したゲストのうち、${STAG}日以上ジムに来ていない人です（QR入室・入室ボタン・予約の「来た」で数えます）。担当トレーナーから声をかけてください。<b>そのゲストが入室すると、この一覧から自動で消えます</b>（それまで出したままです）。</div>
+  <ul>${SH.map(({g,why})=>`<li class="${mine(g)?'mine':''}"><div><b>${E(g.name)}さん</b> ${mine(g)?'<span class="stc" style="background:#e8452c;color:#fff;border-radius:999px;padding:0 8px">あなたの担当</span>':`<span class="stc">担当：${g.coach?E(g.coach)+'トレーナー':'未設定'}</span>`}<ul class="str"><li>${E(why)}</li></ul></div></li>`).join('')}</ul>
   ${L.length>8?`<button type="button" class="nwall" id="stagAll">${T.stagAll?'少なく表示':`ぜんぶ見る（${L.length}人）`}</button>`:''}`;
- d.querySelectorAll('[data-kqsnz]').forEach(b=>b.onclick=()=>{const g=gOf(b.dataset.kqsnz);const o=snzG();Object.keys(o).forEach(k=>{if(!(o[k]>now))delete o[k]});o[b.dataset.kqsnz]=now+7*D;try{localStorage.setItem(snzK,JSON.stringify(o))}catch(e){}say(`${g?g.name:''}さん：確認しました`);stag()});
- const al=document.getElementById('stagAll');if(al)al.onclick=()=>{T.stagAll=!T.stagAll;stag()}}
+ if(d.dataset.h!==html){d.innerHTML=html;d.dataset.h=html;const al=d.querySelector('#stagAll');if(al)al.onclick=()=>{T.stagAll=!T.stagAll;stag()}}}
 // ---- 🏋 一緒にやったトレーニングを、ゲストの記録に入れる（2026-11-28 MITSUさん「トレーナーが誘導・一緒にやっても記録にできない」）----
 // tgift kind:'train'。ゲストの端末で1回だけ、ゲスト本人の記録（わたしの記録・表とグラフ・連続日数）に入り、EXPがつく。
 // 記録の文には「👔 ○○トレーナーと一緒に」が入る（名前つきで記録＝ルール6）。EXPの計算は、ゲストが自分で記録する時と同じ。
