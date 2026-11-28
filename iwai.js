@@ -223,7 +223,7 @@ let T={ev:null,at:0,busy:0,err:''},OPEN={};
 async function loadT(force){
   if(!isTr()||T.busy)return;if(!force&&T.ev&&(kqFresh('iwaiT')||Date.now()-T.at<180000))return;T.busy=1;T.err='';
   try{const db=fs();const from=ymdOf(new Date(Date.now()-10*DAY));
-    const [r,p,b,w]=await Promise.all([kqRoles(),db.collection('profiles').get().catch(()=>null),db.collection('iwaiMe').get().catch(()=>null),db.collection('iwai').where('date','>=',from).get().catch(e=>{T.err=e.code||'err';return null})]);
+    const [r,p,b,w]=await Promise.all([kqRoles(),kqCol('profiles').catch(()=>null),db.collection('iwaiMe').get().catch(()=>null),db.collection('iwai').where('date','>=',from).get().catch(e=>{T.err=e.code||'err';return null})]);
     const P={},B={},W=[];if(p)p.forEach(d=>P[d.id]=d.data());if(b)b.forEach(d=>B[d.id]=d.data());if(w)w.forEach(d=>W.push(Object.assign({_id:d.id},d.data())));
     const ev=[];
     r.forEach(d=>{const x=d.data();if(d.id.startsWith('g_')||x.role!=='member')return;const pf=P[d.id]||{},name=pf.name||x.name||x.email||'（名前なし）',coach=pf.coach||x.coach||'';

@@ -200,8 +200,9 @@ async function trCheckin(){
 
 // ---------- ③ メッセージ ----------
 async function loadMsgs(){const d=fs();if(!d)return null;const tn=TN(),out=[];
-  try{if(isTr()){const a=await d.collection('trMsgs').get();a.forEach(x=>{const v=x.data();if(v.from!==tn&&(v.to==='all'||v.to===tn))out.push(Object.assign({id:x.id,_c:'trMsgs',un:!(v.read&&v.read[tn])},v))});
-      const b=await d.collection('gMsgs').get();b.forEach(x=>{const v=x.data();if(v.dir==='g2t'&&(v.tr==='all'||v.tr===tn))out.push(Object.assign({id:x.id,_c:'gMsgs',un:!(v.readT&&v.readT[tn])},v))})}
+  const since=Date.now()-90*864e5;// 最近90日分だけ（2026-11-28 軽さ）
+  try{if(isTr()){const a=await d.collection('trMsgs').where('t','>=',since).get();a.forEach(x=>{const v=x.data();if(v.from!==tn&&(v.to==='all'||v.to===tn))out.push(Object.assign({id:x.id,_c:'trMsgs',un:!(v.read&&v.read[tn])},v))});
+      const b=await d.collection('gMsgs').where('t','>=',since).get();b.forEach(x=>{const v=x.data();if(v.dir==='g2t'&&(v.tr==='all'||v.tr===tn))out.push(Object.assign({id:x.id,_c:'gMsgs',un:!(v.readT&&v.readT[tn])},v))})}
     else{const b=await d.collection('gMsgs').where('uid','==',uid()).get();b.forEach(x=>{const v=x.data();if(v.dir==='t2g')out.push(Object.assign({id:x.id,_c:'gMsgs',un:!v.readG},v))})}}catch(e){console.warn('voice msgs',e);return null}
   return out.sort((x,y)=>(y.t||0)-(x.t||0))}
 async function markRead(x){const d=fs(),tn=TN();try{if(x._c==='trMsgs')await d.collection('trMsgs').doc(x.id).update(new firebase.firestore.FieldPath('read',tn),Date.now());
@@ -373,9 +374,9 @@ async function practice(uid,name){speak('指導の練習です。同席しなが
 
 // ---------- 👥 ほかのトレーナーの担当ゲスト（カルテを声で）----------
 let GS=null,STS=null;
-async function loadGS(force){if(GS&&STS&&!force)return;const d=fs();GS=[];STS={};try{const q=await d.collection('guests').get();q.forEach(x=>GS.push(Object.assign({id:x.id},x.data())))}catch(e){console.warn(e)}
+async function loadGS(force){if(GS&&STS&&!force)return;const d=fs();GS=[];STS={};try{const q=await kqCol('guests');q.forEach(x=>GS.push(Object.assign({id:x.id},x.data())))}catch(e){console.warn(e)}
   try{const r=await kqRoles();r.forEach(x=>{const v=x.data();if(v.role==='member'&&!x.id.startsWith('g_')&&!GS.some(g=>norm(g.name)===norm(v.name)))GS.push({id:'u:'+x.id,uid:x.id,name:v.name||'',coach:v.coach||''})})}catch(e){}
-  try{const q=await d.collection('stats').get();q.forEach(x=>STS[x.id]=Object.assign({uid:x.id},x.data()))}catch(e){console.warn(e)}}
+  try{const q=await kqCol('stats');q.forEach(x=>STS[x.id]=Object.assign({uid:x.id},x.data()))}catch(e){console.warn(e)}}
 const statOf=g=>{if(g.uid&&STS[g.uid])return STS[g.uid];const k=norm(g.name);return Object.values(STS).find(x=>norm(x.name)===k)||null};
 function karteSay(g){const s=statOf(g),lm=localM(g.name);let t=`${g.name}さん。担当は${g.coach||'未設定'}トレーナー。`;
   if(s){t+=`レベル${s.lv||1}、今週${N(s.weekXp)}EXP。花マルは${(s.hana||[]).length}回。`;const lg=(s.logs||[]).filter(x=>x&&x.text).sort((a,b)=>b.t-a.t).slice(0,3);if(lg.length)t+='最近の記録。'+lg.map(x=>`${tt(x.t)}、${x.by?x.by+'トレーナーから、':''}${x.text}`).join('。')+'。'}
@@ -392,7 +393,7 @@ async function othersGuests(){speak('読みこんでいます');await loadGS(1);
 
 // ---------- 📮 チラシ営業（Firestore flyer。自分の分を記録・成績を聞く）----------
 async function flyerMenu(){const tn=TN();
-  for(;;){speak('読みこんでいます');let FL=[];try{const q=await fs().collection('flyer').get();q.forEach(x=>FL.push(Object.assign({id:x.id},x.data())))}catch(e){speak('読みこめませんでした。');await afterSpeak();return}
+  for(;;){speak('読みこんでいます');let FL=[];try{const q=await kqCol('flyer');q.forEach(x=>FL.push(Object.assign({id:x.id},x.data())))}catch(e){speak('読みこめませんでした。');await afterSpeak();return}
     const td=iso(new Date()),mon=td.slice(0,7),sum=(L,k)=>L.filter(x=>x.kind===k).reduce((a,x)=>a+(x.n||0),0),mineM=FL.filter(x=>x.tr===tn&&x.mon===mon),mineD=mineM.filter(x=>x.date===td);
     const v=await ask('チラシ営業',[{l:'📄 配ったチラシを記録する',v:'hand',k:['配った','記録']},{l:'📞 体験予約につながったを記録',v:'trial',k:['体験']},{l:'🎉 入会につながったを記録',v:'join',k:['入会']},{l:'わたしの成績を聞く',v:'me',k:['成績','わたし']},{l:'今月のトレーナー別の番付',v:'rank',k:['番付']}],`今日は${sum(mineD,'hand')}枚、今月は${sum(mineM,'hand')}枚配りました。`);
     if(!v)return;
@@ -403,7 +404,7 @@ async function flyerMenu(){const tn=TN();
     let memo='';if(v!=='hand'&&SR&&await yes('メモ（場所や名前など）を声で入れますか？'))memo=await dictate('メモ','')||'';
     if(!await yes(`今日、${v==='hand'?'チラシを'+n+'枚配った':v==='trial'?'体験予約'+n+'件':'入会'+n+'件'}、と記録しますか？`))continue;
     const t0=new Date(td+'T12:00').getTime(),wk=Math.floor(((t0+5*36e5)/864e5-2)/7);
-    try{await fs().collection('flyer').add({tr:tn,kind:v,n:Math.floor(n),date:td,wk,mon,memo,by:tn,uid:AUTH.user.uid,t:Date.now()});if(v==='join')try{window.sNewsG&&sNewsG('flyer',`🎉 ${tn}さんのチラシ営業から入会が${n}件！`)}catch(e){}speak('記録しました。おつかれさまです。')}catch(e){speak('保存できませんでした。'+(e.code||''))}await afterSpeak()}}
+    try{await (kqDrop('flyer'),fs().collection('flyer')).add({tr:tn,kind:v,n:Math.floor(n),date:td,wk,mon,memo,by:tn,uid:AUTH.user.uid,t:Date.now()});if(v==='join')try{window.sNewsG&&sNewsG('flyer',`🎉 ${tn}さんのチラシ営業から入会が${n}件！`)}catch(e){}speak('記録しました。おつかれさまです。')}catch(e){speak('保存できませんでした。'+(e.code||''))}await afterSpeak()}}
 async function trGuestRec(){const R=await boardRows()||[],today=R.map(r=>localM(r.name)).filter(Boolean),rest=S.members.filter(m=>!m.tr&&!m.left&&!today.includes(m)).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
   const m=await choose6('だれの記録をつけますか？',[...new Set(today)].concat(rest),x=>({l:x.name+'さん',sub:today.includes(x)?'今日のゲスト':''}),{intro:'今日のゲストが先です。名前を声で言ってもえらべます。',voiceAll:x=>x.name});if(!m)return;await record(m)}
 

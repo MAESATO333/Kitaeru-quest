@@ -125,11 +125,11 @@ async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&(kqFresh('
   await Promise.all([
    safe(async()=>{const q=await db().collection('bookings').where('date','==',td).get();const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.bk=a.filter(r=>r.st!=='tori')},'予約'),
    safe(async()=>{const q=await db().collection('checkins').where('date','==',td).get();const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.ci=a},'入室'),
-   safe(async()=>{const q=await db().collection('guests').get();const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.gs=a;window.KQ_COACH=window.KQ_COACH||{};a.forEach(g=>{if(g.coach)KQ_COACH[nz(g.name)]=g.coach})},'担当ゲスト'),
-   safe(async()=>{const q=await db().collection('stats').get();const o={};q.forEach(d=>o[d.id]=d.data());BD.stats=o},'成長カルテ'),
+   safe(async()=>{const q=await kqCol('guests');const a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));BD.gs=a;window.KQ_COACH=window.KQ_COACH||{};a.forEach(g=>{if(g.coach)KQ_COACH[nz(g.name)]=g.coach})},'担当ゲスト'),
+   safe(async()=>{const q=await kqCol('stats');const o={};q.forEach(d=>o[d.id]=d.data());BD.stats=o},'成長カルテ'),
    safe(async()=>{const from=dkey(Date.now()-6*864e5);const q=await db().collection('meals').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();if(!x.uid)return;(o[x.uid]=o[x.uid]||[]).push(x)});BD.meals=o},'カロリー美人'),
    safe(async()=>{const from=dkey(Date.now()-120*864e5);const q=await db().collection('body').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();const k=x.uid||(x.gid?'r:'+x.gid:'n:'+nz(x.gname));(o[k]=o[k]||[]).push(x)});BD.body=o},'からだ美人'),
-   (window.kgMe&&kgMe())?safe(async()=>{const q=await db().collection('kango').get();const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
+   (window.kgMe&&kgMe())?safe(async()=>{const q=await kqCol('kango');const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
   ]);
   BD.at=Date.now();BD.busy=0;kqMark('board');
   // 🔐 記録簿：自分が担当のゲストだけ（ルールで担当だけ読める）

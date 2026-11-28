@@ -29,7 +29,7 @@ const errT=e=>e&&e.code==='permission-denied'?RULE:'通信できませんでし�
 // GU：アプリに登録したゲスト（roles の会員）。同じ人（同じ本人ID）は1回だけ。担当は roles.coach か、担当ゲスト一覧（guests）の担当
 const T={gu:null,at:0,busy:0,err:'',ci:{},last:{},ciAt:0,sel:'',ev:{},cs:{}};
 async function load(force){if(T.busy||(!force&&(hid()||(T.gu&&(kqFresh('gsel')||Date.now()-T.at<FRESH)))))return;T.busy=1;
- try{const d=fs(),[r,g]=await Promise.all([kqRoles(),d.collection('guests').get().catch(()=>null)]);
+ try{const d=fs(),[r,g]=await Promise.all([kqRoles(),kqCol('guests').catch(()=>null)]);
   const co={};if(g)g.forEach(x=>{const v=x.data();if(v.name&&v.coach&&!co[nz(v.name)])co[nz(v.name)]=v.coach});
   const L=[];r.forEach(x=>{const v=x.data();if(x.id.startsWith('g_')||v.role!=='member')return;const name=v.name||'（名前なし）';L.push({uid:x.id,name,coach:v.coach||co[nz(name)]||''})});
   L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=L;T.err='';T.at=Date.now();kqMark('gsel')}
