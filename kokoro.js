@@ -53,8 +53,8 @@ window.KQ_KOKORO={ST,BANDS,bandOf};
 const ACT={
  lift:{n:'加圧トレーニング',t:'加圧トレーニングで、汗といっしょに気持ちも流そう'},
  machine:{n:'マシントレーニング',t:'マシントレーニングで、体を思いきり動かそう'},
- yoga:{n:'ヨガのレッスン',t:'ヨガのレッスンで、ゆっくり体と心をほぐそう（Zoomでもできるよ）'},
- kapala:{n:'カパラバティのトレーニング',t:'カパラバティのトレーニングで、呼吸をととのえよう（Zoomでもできるよ）'},
+ yoga:{n:'ヨガのレッスン',t:'ヨガのレッスンで、ゆっくり体と心をほぐそう（オンラインでもできるよ）'},
+ kapala:{n:'カパラバティのトレーニング',t:'カパラバティのトレーニングで、呼吸をととのえよう（オンラインでもできるよ）'},
  meal:{n:'食事セラピーのレッスン',t:'食事セラピーのレッスンで、今日のごはんを1つ整えよう'},
  cardio:{n:'有酸素',t:'有酸素で5分だけ歩いたりこいだりしてみよう'},
  any:{n:'',t:'今日の記録をつけて、その気持ちを体にもしみこませよう'}};
@@ -234,7 +234,7 @@ function draw(){const d=document.getElementById('kksh'),m=me();if(!d||!m)return;
   const title=SH.ctx==='post'?`おつかれさま！ ${E(PN(SH.prog))}が終わった、今の気持ちは？`:SH.ctx==='pre'?'始める前の、今の気持ちは？':'🌈 今の気持ちは、どの天気？';
   const b=SH.band&&BANDS.find(x=>x.k===SH.band);
   d.innerHTML=`<div class="kksheet" role="dialog" aria-label="こころの天気"><h3>${title}</h3><p class="kksub">いちばん近いものを1つ。正解はないよ。どんな気持ちも大切な気持ちです。</p>
-   ${SH.ctx==='post'?`<div class="kkzoom"><button type="button" data-kkz="0" class="${SH.zoom?'':'on'}">🏠 スタジオで</button><button type="button" data-kkz="1" class="${SH.zoom?'on':''}">💻 Zoom（オンライン）で</button></div>`:''}
+   ${SH.ctx==='post'?`<div class="kkzoom"><button type="button" data-kkz="0" class="${SH.zoom?'':'on'}">🏠 スタジオで</button><button type="button" data-kkz="1" class="${SH.zoom?'on':''}">💻 オンラインで</button></div>`:''}
    <div class="kkbands">${BANDS.map(x=>`<button type="button" data-kkb="${x.k}" style="--bc:${x.c}" class="${SH.band===x.k?'on':''}"><b>${x.e}</b>${x.n}</button>`).join('')}</div>
    ${b?`<div class="kkst">${ST.map((x,i)=>x&&i>=b.r[0]&&i<=b.r[1]?`<button type="button" data-kks="${i}" class="${SH.s===i?'sel':''}"><b>${x.e}</b><span>${E(x.w)}<small>${E(x.y)}</small></span></button>`:'').join('')}</div>`:'<p class="kksub">↑ 天気をえらぶと、気持ちのことばが出ます</p>'}
    ${SH.s&&ST[SH.s].low?helpBox(m,SH.s):''}
@@ -272,7 +272,7 @@ function card(){if(tab!=='hero')return;const v=document.getElementById('view');i
   const strip=`<div class="kkstrip" aria-label="14日のこころの天気">${days.map(o=>`<span title="${o.k}">${o.a?bandOf(o.a.s).e:'・'}<i>${o.i===0?'今日':o.i%7===0?md(dk(now0()-o.i*D).replace(/-/g,'/')):''}</i></span>`).join('')}</div>`;
   const sw=bestFor(m,m.mood);
   let body='';
-  if(tl.length){const x=tl.slice().sort((a,b)=>b.t-a.t)[0],s=x.s;body=`<div class="kknow"><span class="kkbig">${bandOf(s).e}</span><div><div class="kkw">${ST[s].e} ${E(ST[s].w)}</div><div class="kkt">今日 ${hm(x.t)} ${x.c==='post'?`・${E(PN(x.p))}のあと`:''}${x.z?'（Zoom）':''}</div></div></div>${replyHTML(m,s,reply(m,s,x))}`}
+  if(tl.length){const x=tl.slice().sort((a,b)=>b.t-a.t)[0],s=x.s;body=`<div class="kknow"><span class="kkbig">${bandOf(s).e}</span><div><div class="kkw">${ST[s].e} ${E(ST[s].w)}</div><div class="kkt">今日 ${hm(x.t)} ${x.c==='post'?`・${E(PN(x.p))}のあと`:''}${x.z?'（オンライン）':''}</div></div></div>${replyHTML(m,s,reply(m,s,x))}`}
   else body=`<p style="margin:2px 0 0;font-size:13.5px">今日の気持ちを、天気でおしえてね。${E(heroOf(m).name)}が、今より一段だけ軽い気持ちになれるお手伝いをするよ。<br><small style="color:#888">1日1回 +5EXP（どの気持ちでも同じ）</small></p>`;
   w.innerHTML=`<h3>🌈 こころの天気<small>${l?'最近14日':''}</small></h3>${body}${mine(m).length?strip:''}
    ${sw?`<div class="kksw">✨ <b>${E(m.name)}さんの元気スイッチ</b>：${E(PN(sw.k))}のあと、気持ちが平均 ${sw.avg.toFixed(1)}段 軽くなっています（${sw.n}回）</div>`:mine(m).filter(x=>x.c==='post').length?'':`<div class="kksw" style="background:#f7f7f7">🔍 トレーニング・レッスンの前と後に気持ちをえらぶと、${E(m.name)}さんの「元気スイッチ」を見つけていくよ</div>`}
@@ -331,7 +331,7 @@ const HINT={sun:'いい流れです。「何がよかった？」と聞いて、
 function guestHTML(g,full){const a=analyze(g),l=a.last;if(!l)return '';const b=bandOf(l.s);
   const tags=[a.help?'<span class="tag sos">💌 話したいサイン</span>':'',a.sos?'<span class="tag sos">📞 相談窓口を案内中</span>':'',l.s>=19&&Date.now()-l.t<7*D?'<span class="tag sos">🩺 看護師につなぐ</span>':'',a.storm?'<span class="tag sos">⛈ あらしが続く</span>':'',a.down?'<span class="tag dn">📉 下がりぎみ</span>':'',a.up?'<span class="tag up">📈 上がっている</span>':''].join('');
   return `<div class="kkg ${a.warn?'warn':''}"><div class="kkgh"><b>${E(g.name||'ゲスト')}さん</b>${g.coach?`<span class="tag">担当 ${E(g.coach)}</span>`:''}${tags}</div>
-   <div style="font-size:13px;margin-top:3px">${b.e} 最新：<b>${ST[l.s].e} ${E(ST[l.s].w)}</b>（第${l.s}段階・${md(l.t)} ${hm(l.t)}${l.c==='post'?`・${E(PN(l.p))}のあと`:''}${l.z?'・Zoom':''}）</div>
+   <div style="font-size:13px;margin-top:3px">${b.e} 最新：<b>${ST[l.s].e} ${E(ST[l.s].w)}</b>（第${l.s}段階・${md(l.t)} ${hm(l.t)}${l.c==='post'?`・${E(PN(l.p))}のあと`:''}${l.z?'・オンライン':''}）</div>
    ${chart(a.L,full?60:30)}
    <div class="kksum">${a.r7!=null?`<span>7日平均 第${a.r7.toFixed(1)}段階</span>`:''}${a.p7!=null?`<span>その前 第${a.p7.toFixed(1)}段階</span>`:''}<span>記録 ${a.L.length}回</span>${a.sw?`<span>✨元気スイッチ：${E(PN(a.sw.k))}（平均${a.sw.avg.toFixed(1)}段↑・${a.sw.n}回）</span>`:''}</div>
    <div class="kkhint">💡 声かけのヒント：${HINT[b.k]}</div>${up1HTML(l.s)}</div>`}
