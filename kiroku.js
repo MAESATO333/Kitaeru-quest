@@ -43,14 +43,22 @@
  const sel=()=>{SEL=DT.fix(SEL,BACK);if(SEL.lt!==logType||!KL()[SEL.k]){SEL.k=kDef();SEL.lt=logType}return SEL};
  // 📝 宿題の［✏ 宿題の記録をつける］から来た時は「宿題」を選んでおく（hw.js）
  const _sel=sel;const selHw=()=>{const st=_sel();if(window.kqRecHw){window.kqRecHw=0;if(KL().hw)st.k='hw'}return st};
+ // 2026-11-28 MITSUさん：本番トレーニング・レッスン（加圧・マシン・ヨガ・カパラバティ）は、基本はトレーナーが記録する（管理ページ「🏋 本番トレーニング・レッスンを記録」）。
+ // ゲスト自身が代理で記録してもよい。宿題・自主トレは、記録する本人が記録する（ゲスト・トレーナー・社員・看護師）。
+ const isAdm=()=>typeof ADMIN!=='undefined'&&ADMIN;
+ const honNote=()=>{let m=null;try{m=me()}catch(e){}
+  if(!isAdm())return '🟢 <b>本番</b>は、基本は担当トレーナーが記録します。トレーナーの記録がまだの時は、ご自身で<b>代理で記録</b>できます（同じ内容を2回記録しないでね）。宿題・自主トレは、ご自身で記録してください。';
+  if(m&&m.tr)return '🟢 本番は「ゲストと一緒にやった時」の種類です。ご自身の練習は、ふだんは<b>宿題</b>か<b>自主トレ</b>を選んでください。';
+  return '🟢 ゲストの本番トレーニング・レッスンは、管理ページ［★ 管理］の「🏋 本番トレーニング・レッスンを記録」から入れてください（ゲストのアプリに届きます）。この画面の記録は、この端末の中だけです。'};
  function box(){const f=document.getElementById('form');if(!f||!inLog())return;const st=selHw(),stk=f.querySelector('.stack')||f;let w=document.getElementById('kqrec');if(w)w.remove();
   w=document.createElement('div');w.id='kqrec';w.className='kqrec';
   w.innerHTML=`<div class="kqrh">いつの記録？</div>${DT.html('rec',st,BACK)}
    <div class="kqkind"><span>種類</span>${Object.keys(KL()).map(k=>`<button type="button" data-kqk="${k}" class="${st.k===k?'on':''}">${KL()[k]}</button>`).join('')}</div>
-   <small class="kqnote">日にちは今日から7日前まで選べます（先の日は選べません）。種類は1つ選んでください（本番＝担当トレーナーと一緒の時）。</small>`;
+   <small class="kqnote">日にちは今日から7日前まで選べます（先の日は選べません）。種類は1つ選んでください（本番＝担当トレーナーと一緒の時）。</small>
+   <div class="kqhon" id="kqhon"${st.k==='hon'?'':' hidden'}>${honNote()}</div>`;
   stk.insertBefore(w,stk.firstChild);
   DT.bind(w,'rec',st,BACK,box);
-  w.querySelectorAll('[data-kqk]').forEach(b=>b.onclick=()=>{st.k=b.dataset.kqk;w.querySelectorAll('[data-kqk]').forEach(x=>x.classList.toggle('on',x.dataset.kqk===st.k))});
+  w.querySelectorAll('[data-kqk]').forEach(b=>b.onclick=()=>{st.k=b.dataset.kqk;w.querySelectorAll('[data-kqk]').forEach(x=>x.classList.toggle('on',x.dataset.kqk===st.k));const hn=w.querySelector('#kqhon');if(hn)hn.hidden=st.k!=='hon'});
   const cg=document.getElementById('cgo');if(cg&&!cg.dataset.kq){cg.dataset.kq=1;cg.addEventListener('click',()=>{SEL=null})}}
  const _vL=vLog;vLog=function(){const r=_vL.apply(this,arguments);try{box()}catch(e){console.warn('kqrec',e)}return r};
 
