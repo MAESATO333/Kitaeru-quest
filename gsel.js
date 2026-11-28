@@ -122,7 +122,8 @@ function nyu(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const 
 // ---- 🏋 一緒にやったトレーニングを、ゲストの記録に入れる（2026-11-28 MITSUさん「トレーナーが誘導・一緒にやっても記録にできない」）----
 // tgift kind:'train'。ゲストの端末で1回だけ、ゲスト本人の記録（わたしの記録・表とグラフ・連続日数）に入り、EXPがつく。
 // 記録の文には「👔 ○○トレーナーと一緒に」が入る（名前つきで記録＝ルール6）。EXPの計算は、ゲストが自分で記録する時と同じ。
-const DKT=[['lift','加圧トレ','str'],['machine','マシントレ','str'],['yoga','YOGA','end'],['cardio','有酸素','end'],['kapala','カパラバティ・呼吸法','end'],['other','その他','grit']];
+// 2026-11-28 MITSUさん：本番トレーニング・レッスンは、基本はトレーナーが記録する。宿題・自主トレは本人が記録するので、ここでは本番だけ
+const DKT=[['lift','加圧トレ','str'],['machine','マシントレ','str'],['yoga','YOGA','end'],['kapala','カパラバティ・呼吸法','end']];
 const dkList=t=>{try{return t==='lift'?EXGALL().flatMap(g=>g[1]):t==='machine'?MACHALL().flatMap(g=>g[1]):t==='yoga'?Object.keys(FOODS).filter(k=>FOODS[k].cat==='yoga').map(k=>FOODS[k].name):t==='cardio'?CARDIO.slice():t==='kapala'?KAPALA.slice():[]}catch(e){return []}};
 const DK={t:'lift'};
 function dkCalc(d){const n=id=>Math.max(0,+((d.querySelector('#'+id)||{}).value)||0),t=DK.t,ex=(d.querySelector('#dkx')||{}).value||'';
@@ -134,8 +135,8 @@ function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const n
  d=document.createElement('section');d.id='kqdaiko';d.className='nyu';ny.after(d);
  const nowL=()=>{const x=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return x.toISOString().slice(0,16)};
  const draw=()=>{const L=dkList(DK.t),lf=DK.t==='lift'||DK.t==='machine',kp=DK.t==='kapala';
-  d.innerHTML=`<h3>🏋 一緒にやったトレーニングを記録 <small>ゲストのかわりに、ゲストの記録に入れます</small></h3>
-  <p class="muted" style="font-size:12px;margin:4px 0;color:#2f6d2a">トレーナーが誘導した・一緒にやったトレーニングを、ゲストの「わたしの記録」にEXPつきで入れます。記録には「👔 ${E(TN())}トレーナーと一緒に」と入ります。ゲストがアプリを開くと届きます。</p>
+  d.innerHTML=`<h3>🏋 本番トレーニング・レッスンを記録 <small>トレーナーの仕事・ゲストの記録に入ります</small></h3>
+  <p class="muted" style="font-size:12px;margin:4px 0;color:#2f6d2a">加圧・マシン・ヨガ・カパラバティの<b>本番</b>は、基本はトレーナーが記録します。ゲストの「わたしの記録」に「🟢本番」としてEXPつきで入り、「👔 ${E(TN())}トレーナーと一緒に」と名前が入ります。ゲストがアプリを開くと届きます。宿題・自主トレは、ゲスト本人が記録します。</p>
   <div class="dkf">
    <label>ゲスト<select id="dkg"></select></label>
    <label>種類<select id="dkt">${DKT.map(([k,l])=>`<option value="${k}" ${k===DK.t?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -146,7 +147,7 @@ function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const n
    <label>メモ（セットごとに重さ・回数がちがう時など。なくてもOK）<input id="dkmemo" maxlength="80" placeholder="例：40kg10回 → 35kg12回 → 30kg15回"></label>
    <label>やった日時<input id="dkat" type="datetime-local" value="${nowL()}" max="${nowL()}"></label>
    <div class="dkpv" id="dkpv"></div>
-   <button type="button" class="nygo" id="dkgo" style="width:100%">📩 ゲストの記録に入れる</button></div>`;
+   <button type="button" class="nygo" id="dkgo" style="width:100%">📩 本番の記録をゲストに入れる</button></div>`;
   fill('dkg');const g=d.querySelector('#dkg');g.onchange=()=>{T.sel=g.value};
   const pv=()=>{const c=dkCalc(d);d.querySelector('#dkpv').innerHTML=`→ ゲストに <b>+${c.xp} EXP</b>（${E(c.msg)}）`};d.querySelectorAll('input').forEach(i=>i.addEventListener('input',pv));
   d.querySelector('#dkx').addEventListener('change',()=>{const x=d.querySelector('#dkx').value,k=d.querySelector('#dkkg');if(k&&typeof BW!=='undefined'&&BW.has(x))k.value=0;pv()});pv();
@@ -179,8 +180,8 @@ function fixTn(tn){try{if(S.feed&&S.feed[0])S.feed[0].tn=tn}catch(e){}}
 function apply(m,x,lines){const tn=x.tn||'トレーナー';
  if(x.kind==='veg'){const f=FOODS[x.k];if(!f)return;m.osusume=m.osusume||[];m.osusume.push({k:x.k,msg:x.msg||'',tn,t:x.t});giveFood(m,x.k);gain(m,f.stat,30,`${tn}トレーナーからおすすめ野菜「${f.name}」${x.msg?'：'+x.msg:''}`,{by:'trainer'});fixTn(tn);lines.push(`${tn}さんから おすすめ野菜「${f.name}」 +30 EXP`)}
  else if(x.kind==='stamp'){const s=STAMPS.find(y=>y.id===x.k);if(!s)return;gain(m,s.stat,s.xp,`${tn}トレーナーから「${s.label}」スタンプ`,{by:'trainer'});fixTn(tn);lines.push(`${tn}さんから「${s.label}」スタンプ +${s.xp} EXP`)}
- else if(x.kind==='train'){const xp=Math.max(1,Math.min(240,Math.round(+x.xp||0))),st=['str','end','tec','grit'].includes(x.stat)?x.stat:'str',pre={machine:'🏋️ マシントレ：',yoga:'YOGA ',cardio:'🏃 ',kapala:'カパラバティ・呼吸法：'}[x.lt]||'';
-  gain(m,st,xp,`${pre}${x.k} ${x.msg||''}（👔 ${tn}トレーナーと一緒に）`,{at:+x.at||x.t,nb:1});lines.push(`${tn}さんと一緒にやった「${x.k}」を記録しました +${xp} EXP`)}
+ else if(x.kind==='train'){const xp=Math.max(1,Math.min(240,Math.round(+x.xp||0))),st=['str','end','tec','grit'].includes(x.stat)?x.stat:'str',pre={machine:'🏋️ マシントレ：',yoga:'YOGA ',cardio:'🏃 ',kapala:'カパラバティ・呼吸法：'}[x.lt]||'',hon={lift:'🟢本番トレーニング｜',machine:'🟢本番トレーニング｜',yoga:'🟢本番レッスン｜',kapala:'🟢本番レッスン｜'}[x.lt]||'';
+  gain(m,st,xp,`${hon}${pre}${x.k} ${x.msg||''}（👔 ${tn}トレーナーと一緒に）`,{at:+x.at||x.t,nb:1});lines.push(`${tn}トレーナーが本番の「${x.k}」を記録しました +${xp} EXP`)}
  else if(x.kind==='title'){m.titles=m.titles||[];if(m.titles.includes(x.k))return;m.titles.push(x.k);S.feed.unshift({id:S.nextId++,who:'trainer',tn,to:m.id,text:`${m.name}さんに称号「${x.k}」を授与`,xp:0,stat:'tec',t:x.t||Date.now(),cheers:[]});lines.push(`${tn}さんから 称号「${x.k}」`)}}
 
 // 画面を描いたあと：トレーナーはゲスト欄を入れかえ、ゲストは届いたものを見る（画面は勝手に動かさない）
