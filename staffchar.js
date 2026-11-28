@@ -319,7 +319,10 @@ function coach(m){try{return window.coachOf?coachOf(m):''}catch(e){return ''}}
 function todayStaff(m){const c=of(coach(m));if(c)return {c,mine:true};const L=STAFF.LIST;return {c:L[hsh(day()+'|'+(m&&m.id))%L.length],mine:false}}
 function smsg(){if(typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v||document.getElementById('kqsmsg'))return;
   const m=typeof me==='function'?me():null;if(!m)return;const b=document.getElementById('bmsg');const sc=v.querySelector('.scene');const after=b||document.getElementById('snapgo')||sc;if(!after)return;
-  const {c,mine}=todayStaff(m),nm=(m.name||'')+'さん';const t=POOL[hsh(day()+'|'+m.id+'|'+c.key)%POOL.length].replace(/\{n\}/g,nm);
+  const {c,mine}=todayStaff(m),nm=(m.name||'')+'さん',sd=hsh(day()+'|'+m.id+'|'+c.key);
+  // 2026-11-28 MITSUさん：応援メッセージは、最近（3日以内）の記録の内容・プログラムに合わせる（加圧なら加圧）。合わない文はまぜない（recmsg.js）
+  const ri=window.kqLastRec&&!(window.kqStorm&&kqStorm())?kqLastRec(m,3):null,pl=ri&&window.kqRecLine?kqRecLine('s',ri,{n:nm},sd):'';
+  const PL=pl&&window.kqRecFit?POOL.filter(x=>kqRecFit(ri.p,x)):POOL;const t=(pl?pl+' ':'')+PL[sd%PL.length].replace(/\{n\}/g,nm);
   const d=document.createElement('div');d.id='kqsmsg';d.className='bmsg kqsmsg';
   d.innerHTML=`<img src="${url(c.name)}" alt="" data-kqst="${c.key}"><div class="bmb"><div class="bmh">📣 ${mine?'担当トレーナー ':''}${E(c.title)}（${E(c.name)}）から 応援メッセージ</div><p>${E(t)}</p><div class="bmt">「${E(c.line)}」</div></div>`;
   after.after(d)}

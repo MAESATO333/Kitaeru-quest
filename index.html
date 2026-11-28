@@ -2538,7 +2538,7 @@ const lpInfo=x=>{const q=x.leavePlan;if(!q)return '';const at=new Date(q.at||0);
     p.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{window._rtab=b.dataset.rt;rp()});
     const ok=document.getElementById('zskok');if(ok)ok.onclick=()=>{S.zaiseki=ym;save();rp()};
     p.querySelectorAll('[data-pfs]').forEach(b=>b.onclick=async()=>{const id=b.dataset.pfs,box=p.querySelector(`[data-pf="${id}"]`),o={t:Date.now(),by:me0};box.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());b.disabled=true;
-      try{await (kqDrop('profiles'),db).doc('profiles/'+id).set(o,{merge:true});if(o.coach){try{await db.doc('roles/'+id).update({coach:o.coach})}catch(e){}}toast('名簿を保存しました');window._rOpen=id;rp()}catch(e){toast(JA(e));b.disabled=false}});
+      try{await (kqDrop('profiles'),db).doc('profiles/'+id).set(o,{merge:true});/* 生年月日はゲストのアプリのお祝いにも写す（iwai.js、2026-11-28） */if(o.birth&&window.kqPutBd)kqPutBd(id,o.name,o.birth);if(o.coach){try{await db.doc('roles/'+id).update({coach:o.coach})}catch(e){}}toast('名簿を保存しました');window._rOpen=id;rp()}catch(e){toast(JA(e));b.disabled=false}});
     if(window._rOpen){const o=p.querySelector(`[data-pf="${window._rOpen}"]`);window._rOpen=0}
     p.querySelectorAll('[data-pause]').forEach(b=>b.onclick=async()=>{const x=act.find(y=>y._id===b.dataset.pause);const c=x.coach||(pf&&pf[x._id]&&pf[x._id].coach)||'';
       if(!confirm(`${nm(x)}の休会を申請しますか？\n担当トレーナー（${c||'未設定'}）と健康管理室（${HKN0}）の2人が承認すると休会になります。`))return;
@@ -2689,7 +2689,9 @@ const BSHARED=['{n}、今日も会えてうれしい！いっしょにがんば�
 function bHash(str){let h=0;for(const c of str)h=(h*31+c.codePointAt(0))>>>0;return h}
 function bMsg(m){const k=m.buddy||HEROES[bHash(dayKey())%HEROES.length].key,h=HEROES.find(x=>x.key===k)||HEROES[0],d=new Date(),hr=d.getHours(),
   last=(()=>{const a=(m.visits||[]).map(v=>{const q=String(v).split('-').map(Number);return new Date(q[0],q[1]-1,q[2]).getTime()});return a.length?Math.floor((Date.now()-Math.max(...a))/864e5):-1})();
-  const pool=[...(BOWN[k]||[]),...BSHARED],pick=pool[bHash(dayKey()+'|'+m.id+'|'+k)%pool.length].replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,m.name+(k==='broccoli'||k==='shoga'?'どの':'さん'));
+  const pool=[...(BOWN[k]||[]),...BSHARED];let pick=pool[bHash(dayKey()+'|'+m.id+'|'+k)%pool.length].replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,m.name+(k==='broccoli'||k==='shoga'?'どの':'さん'));
+  /* 2026-11-28 MITSUさん：最近（2日以内）の記録があれば、その内容・プログラムに合わせたひとことに（recmsg.js） */let ri=null;try{ri=window.kqLastRec&&!(window.kqStorm&&kqStorm())?kqLastRec(m,2):null}catch(e){}
+  if(ri&&window.kqRecLine){const pl=kqRecLine('v',ri,{n:m.name+(k==='broccoli'||k==='shoga'?'どの':'さん')},bHash(dayKey()+'|'+m.id+'|'+k+'|r'));if(pl)pick=pl}
   const hi=hr<10?'おはよう！':hr<17?'やっほー！':'おつかれさま！';
   let ex='';const okp=window.okaeriPending&&okaeriPending(m);if(okp)ex='🏠 '+okp.line;else if(last===0)ex='今日もジムに来てくれたね、えらい！';else if(last>=7)ex='そろそろ会いたいな〜。ジムで待ってるよ！';else if(d.getDay()===6)ex='今日は土曜日！チーム対抗戦の発表日だよ！';else if(d.getDay()===1)ex='新しい1週間のはじまり！いいスタートを切ろう！';
   return {h,text:`${hi}${pick}${ex?' '+ex:''}`,tail:BTAIL[k]||'',nobuddy:!m.buddy}}
@@ -3025,7 +3027,7 @@ function qNav(){if(tab!=='hero'||document.getElementById('qnav'))return;const v=
 function entRow(){let d=document.getElementById('entrow');if(!d){d=document.createElement('div');d.id='entrow';d.className='entrow'}
   const nb=BOARD().length,ng=BLOG().length;
   d.innerHTML=`<button type="button" data-ent="photo" class="${tab==='photo'?'on':''}">📷<b>キタエル<br>写真館</b><small>写真・動画</small></button><button type="button" data-ent="board" class="${tab==='board'?'on':''}">📌<b>キタエル<br>掲示板</b><small>${nb?nb+'件':'情報交換'}</small></button><button type="button" data-ent="blog" class="${tab==='blog'?'on':''}">📝<b>キタエル・<br>blog</b><small>${ng?ng+'本の記事':'ジムの記事'}</small></button><button type="button" data-ent="cinema" class="${tab==='cinema'?'on':''}">🎬<b>絵本映画館<br>ミドリ座</b><small>絵本の映画館</small></button>`;d.classList.add('e4');
-  const at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');if(at.nextElementSibling!==d)at.after(d);
+  let at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');const kf=document.getElementById('kqfind');if(kf){if(at.nextElementSibling!==kf)at.after(kf);at=kf}/* 2026-11-28 MITSUさん：🔍 機能をさがす は写真館などのカードの上 */if(at.nextElementSibling!==d)at.after(d);
   d.querySelectorAll('[data-ent]').forEach(b=>b.onclick=()=>{tab=b.dataset.ent;render();window.scrollTo(0,0)})}
 const _r5=render;render=function(){if(tab==='cinema'){renderTabs();if(window.vCinema)vCinema();else{const v=document.getElementById('view');if(v)v.innerHTML='<p style="padding:20px">ミドリ座を準備中…</p>'}try{newsLine();entRow();sw()}catch(e){}return}if(tab==='blog'){renderTabs();vBlog();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='board'){renderTabs();vBoard();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='photo'){renderTabs();vPhoto();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='news'&&!ADMIN){renderTabs();vNews();try{newsLine();entRow();sw()}catch(e){}return}const r=_r5.apply(this,arguments);try{newsCard();newsNav();newsAdmin();entRow()}catch(e){console.warn(e)}return r};
 // ===== サブページの「もどる」ボタン =====
@@ -4041,6 +4043,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 })();
 </script>
 <script src="staffchar.js"></script>
+<script src="recmsg.js"></script>
 <script src="hwmsg.js"></script>
 <script src="hw.js"></script>
 <script src="kqnews.js"></script>

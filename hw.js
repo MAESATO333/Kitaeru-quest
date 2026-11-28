@@ -210,7 +210,7 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
  let st=shuffle(staffList());const tn=o.tn||'';const mine=st.find(c=>c.name===tn);if(mine)st=[mine,...st.filter(c=>c!==mine)];
  const fill=t=>t.split('{s}').join(o.s||'');const L=[];let vi=0,si=0;
  // 文は hwmsg.js で毎回組み立てる（やった宿題・回数・今のEXP・次のレベルまでのEXPにふれる。数十万通り、同じ文は続けない）。無いときは下の短い文
- const TX=window.kqCheerText,base={h:o.h,R:G.R,g:o.xp||0,s:o.s||''};
+ const TX=window.kqCheerText,base={h:o.h,R:G.R,g:o.xp||0,s:o.s||'',ri:o.ri||null};
  for(let i=0;i<n;i++){if(i%2===0||!st.length){const h=veg[vi%veg.length],nm=nmOf(m,h.key);let t='';try{if(TX)t=TX(kind,'v',i,Object.assign({n:nm},base))}catch(e){}
    L.push({v:h,text:t||fill(vp[vi%vp.length].split('{n}').join(nm))});vi++}
   else{const c=st[si%st.length],x=sp[si%sp.length];let t='';try{if(TX)t=TX(kind,'s',i,Object.assign({n:gNm(m)},base))}catch(e){}
@@ -232,19 +232,20 @@ const CK='kq-cheer-rec',coachName=m=>{try{return (window.coachOf&&coachOf(m))||'
 function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer'),q=document.querySelector('.kqov');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden)||q)){setTimeout(()=>waitOv(f,k+1),500);return}f()}
 if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){let t0=0;try{t0=total(m)}catch(e){}const r=_g.apply(this,arguments);
  try{if(!isG()||!m||m!==me())return r;const t1=total(m);if(!(t1>t0))return r;const L0=levelOf(t0).lv,L1=levelOf(t1).lv,tx=String(text||'');
-  if(L1>L0){setTimeout(()=>waitOv(()=>cheer('lvup',{n:5,icon:'🆙🎉',title:`レベル${L1}になりました！`,xp:t1-t0,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':/こころの天気/.test(tx)?'こころの天気の記録':tx}})),700);return r}
+  /* 2026-11-28 MITSUさん：お祝いの文を、記録した内容・プログラム（加圧なら加圧）に合わせる（recmsg.js） */let ri=null;try{const lt=typeof tab!=='undefined'&&tab==='log'&&typeof logType!=='undefined'?logType:'';ri=window.kqRecInfo&&!/宿題|スタンプ|こころの天気|お祝い|周年/.test(tx)?kqRecInfo(tx,lt):null}catch(e){}
+  if(L1>L0){setTimeout(()=>waitOv(()=>cheer('lvup',{n:5,ri,icon:'🆙🎉',title:`レベル${L1}になりました！`,xp:t1-t0,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':/こころの天気/.test(tx)?'こころの天気の記録':tx}})),700);return r}
   // お誕生日・入会記念日（iwai.js がもう十勇士とトレーナー全員からお祝い）は、ここでは重ねない
   if(/お祝いのごほうび|周年のお祝い/.test(tx))return r;
   // 自己ベストを出した時（記録の「自己ベスト！」）・体の記録がよくなった時（からだ美人：自己ベスト更新・目標達成・マイルストーン）：3人から
   if((extra&&extra.pb)||/からだ美人：(自己ベスト更新|目標達成|マイルストーン達成)/.test(tx)){const bd=/からだ美人/.test(tx);
-   setTimeout(()=>waitOv(()=>cheer(bd?'body':'pb',{n:3,icon:bd?'💗🎉':'🏆🎉',title:bd?'体の記録がよくなりました！':'自己ベスト更新！',xp:t1-t0,tn:coachName(m),h:{text:bd?'からだの記録':tx}})),700);return r}
+   setTimeout(()=>waitOv(()=>cheer(bd?'body':'pb',{n:3,ri,icon:bd?'💗🎉':'🏆🎉',title:bd?'体の記録がよくなりました！':'自己ベスト更新！',xp:t1-t0,tn:coachName(m),h:{text:bd?'からだの記録':tx}})),700);return r}
   // いつもより多くEXPをもらった時（最近20回の平均の1.5倍以上、かつ40EXP以上）：30分の制限なしで3人から
   const XK='kq-xphist-'+uid();let XH=[];try{XH=JSON.parse(localStorage.getItem(XK)||'[]')}catch(e){}const dx=t1-t0,avg=XH.length?XH.reduce((a,b)=>a+b,0)/XH.length:0;
   XH.push(dx);try{localStorage.setItem(XK,JSON.stringify(XH.slice(-20)))}catch(e){}
-  if(XH.length>=4&&dx>=40&&dx>=avg*1.5&&!/宿題|スタンプ/.test(tx)&&!(extra&&extra.by==='trainer')){setTimeout(()=>waitOv(()=>cheer('big',{n:3,icon:'💎🎉',title:`いつもより多い +${dx}EXP！`,xp:dx,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':tx}})),700);return r}
+  if(XH.length>=4&&dx>=40&&dx>=avg*1.5&&!/宿題|スタンプ/.test(tx)&&!(extra&&extra.by==='trainer')){setTimeout(()=>waitOv(()=>cheer('big',{n:3,ri,icon:'💎🎉',title:`いつもより多い +${dx}EXP！`,xp:dx,tn:coachName(m),h:{text:/宿題|スタンプ/.test(tx)?'宿題':tx}})),700);return r}
   if(/宿題|スタンプ|こころの天気/.test(tx)||(extra&&extra.by==='trainer'))return r;
   let last=0;try{last=+localStorage.getItem(CK)||0}catch(e){}if(Date.now()-last<30*60e3)return r;try{localStorage.setItem(CK,String(Date.now()))}catch(e){}
-  setTimeout(()=>waitOv(()=>cheer('rec',{n:2,icon:'💪✨',title:'記録できました！',xp:t1-t0,tn:coachName(m),h:{text:tx}})),700)}catch(e){console.warn('cheer',e)}return r}}
+  setTimeout(()=>waitOv(()=>cheer('rec',{n:2,ri,icon:'💪✨',title:ri?`${ri.pn}の記録できました！`:'記録できました！',xp:t1-t0,tn:coachName(m),h:{text:tx}})),700)}catch(e){console.warn('cheer',e)}return r}}
 function streakCheer(){if(!isG())return;const m=me();if(!m)return;const dk=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()},K='kq-opendays-'+uid();
  let A=[];try{A=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}const td=dk(Date.now());if(A.includes(td))return;A.push(td);A=A.slice(-120);try{localStorage.setItem(K,JSON.stringify(A))}catch(e){}
  let n=0;for(let i=0;i<120;i++){if(A.includes(dk(Date.now()-i*D)))n++;else break}

@@ -44,6 +44,7 @@ const A=[
  ['📅 トレーニング予約','よやく 予約 仮予約 本予約','guild','トレーニング予約'],
  ['🚪 今日の入室','入室 来館 チェックイン','guild','今日の入室'],
  ['🏋 本番トレーニング・レッスンを記録','記録 本番 代わり かわり 一緒 誘導 加圧 ヨガ カパラバティ','guild','本番トレーニング・レッスンを記録'],
+ ['🎂 ゲストのお誕生日を記入・お祝いの準備','誕生日 お誕生日 たんじょうび 記念日 お祝い','guild','お祝いの準備'],
  ['👥 担当ゲスト・ゲストの個別ページ（コース・継続）','担当ゲスト 個別ページ コース 継続 加圧高額 2か月 4か月','guild','担当ゲスト・ゲストの個別ページ'],
  ['📝 宿題を出す','宿題 しゅくだい 出す','guild','宿題を出す'],
  ['✅ 届いた宿題の報告（スタンプ）','宿題 報告 スタンプ 花マル','guild','宿題'],
@@ -90,7 +91,7 @@ function css(){if(document.getElementById('kqfcss'))return;const s=document.crea
  s.textContent='#kqfind{margin:8px 12px 0;position:relative}#kqfind input{width:100%;box-sizing:border-box;font-size:16px;padding:9px 12px;border:2px solid #9ccc3c;border-radius:999px;background:#fff;color:#24331a}#kqfind ul{list-style:none;margin:6px 0 0;padding:4px;background:#fff;border:2px solid #cfe3a8;border-radius:14px}#kqfind li button{width:100%;text-align:left;border:0;background:none;padding:9px 10px;font:inherit;font-size:15px;color:#24331a;border-radius:10px;cursor:pointer}#kqfind li button:active,#kqfind li button:hover{background:#f3ffe0}#kqfind .kqfn{font-size:13px;color:#7a8460;padding:8px 10px}';
  document.head.appendChild(s)}
 function mount(){if(document.getElementById('kqfind'))return;const h=document.querySelector('.app>header');if(!h)return;css();
- const d=document.createElement('div');d.id='kqfind';d.innerHTML='<input type="search" id="kqfq" placeholder="🔍 機能をさがす（例：宿題・予約・記録）" aria-label="機能をさがす" autocomplete="off" enterkeyhint="search"><ul id="kqfr" hidden></ul>';h.after(d);
+ const d=document.createElement('div');d.id='kqfind';d.innerHTML='<input type="search" id="kqfq" placeholder="🔍 機能をさがす（例：宿題・予約・記録）" aria-label="機能をさがす" autocomplete="off" enterkeyhint="search"><ul id="kqfr" hidden></ul>';const er=document.getElementById('entrow');if(er)er.before(d);else h.after(d);
  const q=d.querySelector('#kqfq'),ul=d.querySelector('#kqfr');let R=[];
  const draw=()=>{const v=q.value.trim();if(!v){ul.hidden=true;ul.innerHTML='';return}R=find(v);ul.hidden=false;
   ul.innerHTML=R.length?R.map((r,i)=>`<li><button type="button" data-kqf="${i}">${E(r.l)}</button></li>`).join(''):'<li class="kqfn">見つかりませんでした。ほかの言葉でさがしてみてね</li>'};
