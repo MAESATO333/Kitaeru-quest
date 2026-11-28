@@ -83,9 +83,9 @@ function make(kind,who,i,v){const P=who==='v'?V:S,HP=who==='v'?HV:HS,H=new Set(h
  if(v.storm){const C=CALM[who];for(let tries=0;tries<12;tries++){const a=rnd(C.length),b=rnd(C.length);if(a===b)continue;const key=`calm${who}${a}.${b}`;if(H.has(key)&&tries<11)continue;remember(key);return fill(`${C[a]} ${C[b]}`,v)}return fill(C[0],v)}
  const core=kind==='lvup'||kind==='streak'||kind==='arrive'||kind==='welcome'?(i%2===0?'exp':'did'):i%2===0?'did':'exp',O=ord(),c0=O[0].filter(k=>k!=='hw'||kind==='did'||kind==='stamp');let h1=v.soft&&i===0?'emo':kind==='welcome'&&i<2?['stay','mot'][i]:c0[i%c0.length];const h2=O[1][i%O[1].length];
  for(let tries=0;tries<12;tries++){
-  const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];const PC=kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}|宿題/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
+  const C1=h1==='emo'&&v.soft?SOFT[who]:HP[h1];/* 2026-11-28 記録した内容（加圧・YOGA など）に合う文（msgfit.js）*/const PC=v.ft&&core==='did'?v.ft[who]:kind==='did'||kind==='stamp'?P[core]:P[core].filter(x=>!/\{[cd]\}|宿題|おうち/.test(x)),C2=kind==='did'||kind==='stamp'?HP[h2]:HP[h2];
   const a=kind==='stamp'&&i<2?(who==='v'?ST_V:ST_S):kind==='thanks'?TY[who]:kind==='welcome'&&i<2?WB[who]:P.open,ia=rnd(a.length),ib=rnd(PC.length),ic=rnd(C1.length),id=rnd(HP[h2].length);
-  const key=`${kind}${who}${a===P.open?'o':'s'}${ia}.${core}${ib}.${h1}${ic}.${h2}${id}`;
+  const key=`${kind}${who}${a===P.open?'o':'s'}${ia}.${v.ft&&core==='did'?'fit':core}${ib}.${h1}${ic}.${h2}${id}`;
   if(H.has(key)&&tries<11)continue;remember(key);
   return fill(`${a[ia]} ${PC[ib]} ${C1[ic]} ${HP[h2][id]}`,v)}}
 // 呼び出し：hw.js の cheer() から。o={h:宿題, R:報告の一覧, g:もらったEXP, s:スタンプ名}
@@ -93,7 +93,9 @@ window.kqCheerText=(kind,who,i,o)=>{let m=null;try{m=typeof me==='function'?me()
  let x=0,lv=1,r=0;try{x=total(m);const L=levelOf(x);lv=L.lv;r=Math.max(1,L.need-L.into)}catch(e){}
  const today=new Date().toDateString(),R=(o.R||[]).filter(q=>!o.h||q.hid===o.h.id);
  let storm=false,soft=false;try{const L=(m&&m.mood)||[],last=L[L.length-1],rc=last&&Date.now()-last.t<24*36e5;storm=!!(rc&&last.s>=16);soft=!!(rc&&last.s>=8&&last.s<16)}catch(e){}
- return make(kind,who,i,{storm,soft,n:o.n||'あなた',t:taskName(o.h&&o.h.text||o.text),c:Math.max(1,R.length),d:Math.max(1,R.filter(q=>new Date(q.t).toDateString()===today).length),x,lv,nx:lv+1,r,g:o.g||0,s:o.s||''})};
+ // 2026-11-28 MITSUさん：記録した時のお祝いは、記録した内容（加圧トレ・YOGA・食事など）に合う文にする（msgfit.js）。合う文がない時は今まで通り
+ let ft=null;try{if(window.kqFit&&/^(rec|pb|big)$/.test(kind)){const nm=o.n||'あなた',tx=o.h&&o.h.text,a=kqFit.forText(tx,'v',nm),b=kqFit.forText(tx,'s',nm+'さん');if(a&&b)ft={v:a,s:b}}}catch(e){}
+ return make(kind,who,i,{ft,storm,soft,n:o.n||'あなた',t:taskName(o.h&&o.h.text||o.text),c:Math.max(1,R.length),d:Math.max(1,R.filter(q=>new Date(q.t).toDateString()===today).length),x,lv,nx:lv+1,r,g:o.g||0,s:o.s||''})};
 window.kqStorm=()=>{try{const m=typeof me==='function'?me():null,L=(m&&m.mood)||[],l=L[L.length-1];return !!(l&&l.s>=16&&Date.now()-l.t<24*36e5)}catch(e){return false}};
 window.kqCheerCount=()=>{const c=(P,HP,ST)=>{const hs=HKS.reduce((a,k)=>a+HP[k].length,0);const a=CARE.reduce((x,k)=>x+HP[k].length,0),b=LIFT.reduce((x,k)=>x+HP[k].length,0);return (P.open.length+ST.length)*(P.did.length+P.exp.length)*a*b};return {v:c(V,HV,ST_V),s:c(S,HS,ST_S)}};
 })();

@@ -313,13 +313,15 @@ function cv(c,cls){const v=document.createElement('canvas');v.className=cls||'';
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const day=()=>{const d=new Date(Date.now()+9*36e5);return d.toISOString().slice(0,10)};
 const hsh=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h};
-// 担当トレーナーの「今日のひとこと」
-const POOL=['{n}、今日も会えてうれしいです！','{n}のがんばり、ちゃんと見ていますよ。','昨日より1回多く、で十分。{n}なら大丈夫！','水分とってね。体は水でできています！','ゆっくりでいいので、続けていきましょう。','{n}の笑顔が、ジムのエネルギーです！','疲れた日は、ストレッチだけでも花マルです🌸','次に会える日を楽しみにしています！','今日の体の声、聞いてあげてくださいね。','小さな一歩が、いちばん大きい一歩です。','{n}、姿勢がどんどんよくなっています！','野菜をひとつ多めに食べたら、もう勝ち！'];
+// 担当トレーナーの「今日のひとこと」（msgfit.js が読めない時だけ使う予備。記録にないこと・プログラムに合わないことは書かない）
+const POOL=['{n}、今日も会えてうれしいです！','昨日より1回多く、で十分。{n}なら大丈夫！','水分とってね。体は水でできています！','ゆっくりでいいので、続けていきましょう。','{n}の笑顔が、ジムのエネルギーです！','疲れた日は、ストレッチだけでも花マルです🌸','次に会える日を楽しみにしています！','今日の体の声、聞いてあげてくださいね。','小さな一歩が、いちばん大きい一歩です。'];
 function coach(m){try{return window.coachOf?coachOf(m):''}catch(e){return ''}}
 function todayStaff(m){const c=of(coach(m));if(c)return {c,mine:true};const L=STAFF.LIST;return {c:L[hsh(day()+'|'+(m&&m.id))%L.length],mine:false}}
 function smsg(){if(typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v||document.getElementById('kqsmsg'))return;
   const m=typeof me==='function'?me():null;if(!m)return;const b=document.getElementById('bmsg');const sc=v.querySelector('.scene');const after=b||document.getElementById('snapgo')||sc;if(!after)return;
-  const {c,mine}=todayStaff(m),nm=(m.name||'')+'さん';const t=POOL[hsh(day()+'|'+m.id+'|'+c.key)%POOL.length].replace(/\{n\}/g,nm);
+  const {c,mine}=todayStaff(m),nm=(m.name||'')+'さん';const sd=day()+'|'+m.id+'|'+c.key;
+  // 2026-11-28 MITSUさん：応援メッセージは、記録した内容とその人のプログラム（加圧なら加圧）に合う文にする。確かめていない変化（「姿勢がよくなっています」など）は書かない（msgfit.js）
+  let t='';try{if(window.kqFit)t=kqFit.line(m,'s',sd,nm)}catch(e){}if(!t)t=POOL[hsh(sd)%POOL.length].replace(/\{n\}/g,nm);
   const d=document.createElement('div');d.id='kqsmsg';d.className='bmsg kqsmsg';
   d.innerHTML=`<img src="${url(c.name)}" alt="" data-kqst="${c.key}"><div class="bmb"><div class="bmh">📣 ${mine?'担当トレーナー ':''}${E(c.title)}（${E(c.name)}）から 応援メッセージ</div><p>${E(t)}</p><div class="bmt">「${E(c.line)}」</div></div>`;
   after.after(d)}

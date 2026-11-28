@@ -2690,9 +2690,10 @@ function bHash(str){let h=0;for(const c of str)h=(h*31+c.codePointAt(0))>>>0;ret
 function bMsg(m){const k=m.buddy||HEROES[bHash(dayKey())%HEROES.length].key,h=HEROES.find(x=>x.key===k)||HEROES[0],d=new Date(),hr=d.getHours(),
   last=(()=>{const a=(m.visits||[]).map(v=>{const q=String(v).split('-').map(Number);return new Date(q[0],q[1]-1,q[2]).getTime()});return a.length?Math.floor((Date.now()-Math.max(...a))/864e5):-1})();
   const pool=[...(BOWN[k]||[]),...BSHARED],pick=pool[bHash(dayKey()+'|'+m.id+'|'+k)%pool.length].replace(/\{n\}どの/g,m.name+'どの').replace(/\{n\}/g,m.name+(k==='broccoli'||k==='shoga'?'どの':'さん'));
+  /* 2026-11-28 MITSUさん：最近3日に記録があれば、その記録（加圧・YOGA・食事など）に合うひとことにする（msgfit.js） */let pk=pick;try{const r=window.kqFit&&kqFit.recent(m,3);if(r){const nm=m.name+(k==='broccoli'||k==='shoga'?'どの':'さん');const x=kqFit.line(m,'v',dayKey()+'|'+m.id+'|'+k,nm);if(x)pk=x}}catch(e){}
   const hi=hr<10?'おはよう！':hr<17?'やっほー！':'おつかれさま！';
   let ex='';const okp=window.okaeriPending&&okaeriPending(m);if(okp)ex='🏠 '+okp.line;else if(last===0)ex='今日もジムに来てくれたね、えらい！';else if(last>=7)ex='そろそろ会いたいな〜。ジムで待ってるよ！';else if(d.getDay()===6)ex='今日は土曜日！チーム対抗戦の発表日だよ！';else if(d.getDay()===1)ex='新しい1週間のはじまり！いいスタートを切ろう！';
-  return {h,text:`${hi}${pick}${ex?' '+ex:''}`,tail:BTAIL[k]||'',nobuddy:!m.buddy}}
+  return {h,text:`${hi}${pk}${ex?' '+ex:''}`,tail:BTAIL[k]||'',nobuddy:!m.buddy}}
 function bmsgCard(){if(tab!=='hero')return;const v=document.getElementById('view'),sc=v&&v.querySelector('.scene');if(!sc||document.getElementById('bmsg'))return;const m=me();if(!m)return;
   const b=bMsg(m),d=document.createElement('div');d.id='bmsg';d.className='bmsg';
   d.innerHTML=`<canvas data-hero="${b.h.key}"></canvas><div class="bmb"><div class="bmh">📩 ${esc(b.h.name)}から 今日のひとこと</div><p>${esc(b.text)}</p><div class="bmt">${esc(b.tail)}</div>${b.nobuddy?'<small>下の「お野菜十勇士」をタップすると、物語が読めて相棒も決められるよ</small>':''}</div>`;
@@ -4029,6 +4030,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const _rV=render;render=function(){const r=_rV.apply(this,arguments);try{if(isTr()){if(!window._vsLoaded){window._vsLoaded=1;load();kqAuto('visits',()=>load(1))}setTimeout(line,0)}}catch(e){console.warn(e)}return r};
 })();
 </script>
+<script src="msgfit.js"></script>
 <script src="staffchar.js"></script>
 <script src="hwmsg.js"></script>
 <script src="hw.js"></script>
