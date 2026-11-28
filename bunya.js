@@ -33,7 +33,7 @@ const ID={
 // id のない見出し（h2）→ 分野（見出しの字をふくむ）。見出しのすぐ後ろの箱も同じ分野になる
 const H=[['宿題','hw'],['おすすめ野菜','hw'],['会員を評価','hw'],['称号','hw'],['クエスト','hw']];
 // いつも出すもの（分野に入れない）
-const ALWAYS=new Set(['kqpushtop','kqcat']);
+const ALWAYS=new Set(['kqpushtop','kqcat','kqtoday']);
 const ALWAYS_CLS=['kqplz'];
 let CUR=null;try{CUR=sessionStorage.getItem('kq-bunya')||null}catch(e){}
 const setCur=k=>{CUR=k;try{k?sessionStorage.setItem('kq-bunya',k):sessionStorage.removeItem('kq-bunya')}catch(e){}};
@@ -51,6 +51,10 @@ function css(){if(document.getElementById('kqcatcss'))return;const s=document.cr
 #kqcat .kcbar b{flex:1;font-size:16px;color:#2f5a14}#kqcat .kcbar button{border:2px solid #b9dc84;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;color:#2f5a14;cursor:pointer}
 #kqcat .kcnone{margin:10px 2px 0;font-size:13px;color:#6b7a55;line-height:1.7}
 .kqbl{display:grid;gap:8px;margin:0 0 12px}.kqbl h2{margin:0}.kqbl a,.kqbl button{display:block;text-align:left;border:2px solid #b9dc84;background:#fff;border-radius:14px;padding:12px;font:inherit;font-size:15px;color:#24331a;text-decoration:none;cursor:pointer}.kqbl small{display:block;font-size:12px;color:#6b7a55;margin-top:2px}
+#kqtoday{margin:0 0 12px;background:#fff;border:2px solid #b9dc84;border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 #cfe3a8}
+#kqtoday>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:4px 2px;color:#2f5a14}#kqtoday>summary b{font-size:17px}#kqtoday>summary small{font-size:12px;color:#6b7a55}
+#kqtoday .kqtb{margin-top:6px}#kqtoday .ksall{border-width:1px;border-color:#b9a6c8}#kqtoday .ksall-c{min-height:0}#kqtoday .kqtn{margin:6px 2px;font-size:13px;color:#6b7a55}
+#kqtoday .kqtgo{display:block;width:100%;margin-top:8px;text-align:left;border:2px solid #b9dc84;background:#f6fbef;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#2f5a14;cursor:pointer}
 @media (max-width:360px){#kqcat .kcb b{font-size:15px}}`;
  document.head.appendChild(s)}
 // 分野の中に入れる「入口」のボタン（すでにある画面へ移るだけ）
@@ -64,6 +68,16 @@ function links(v){
 <button type="button" data-kqcl="photo">📷 キタエル写真館をひらく ›<small>トレーナーとして写真・動画を投稿（活動EXP +50）</small></button>
 <button type="button" data-kqcl="board">📌 掲示板をひらく ›<small>みんなへの書きこみ（活動EXP +30）</small></button>
 <button type="button" data-kqcl="blog">📝 blogをひらく ›<small>記事を書く・SNSに送る（活動EXP +100）</small></button>`;v.insertBefore(d,v.querySelector(':scope>.kqplz'))}}
+// 📅 今日のスケジュール（2026-11-28 MITSUさん「トレーナースケジュールは別にして、今日の仕事・ゲスト見守りの上に。まずは今日のスケジュールが見えるように」）
+//   スタッフルームが前から読んでいる予約・予定（staff.js の KQ_STAFF.todayBox）をそのまま使う＝読みこみは増やさない。見るだけ。たたむと覚える（localStorage kq-today-off）
+function todayCard(v,g){let d=document.getElementById('kqtoday');const api=window.KQ_STAFF&&KQ_STAFF.todayBox;if(!api){if(d)d.remove();return}
+ if(!d){d=document.createElement('details');d.id='kqtoday';let off=false;try{off=localStorage.getItem('kq-today-off')==='1'}catch(e){}d.open=!off;
+  d.addEventListener('toggle',()=>{try{localStorage.setItem('kq-today-off',d.open?'0':'1')}catch(e){}})}
+ if(d.parentElement!==v||d.nextSibling!==g)v.insertBefore(d,g);
+ const b=api()||{wait:1};/* まだ読んでいなければ、スタッフルームの読みこみを先に1回だけ始める（同じ読みこみを早めるだけ・回数は増えない） */if(b.wait&&!todayCard.kick&&KQ_STAFF.ready){todayCard.kick=1;try{KQ_STAFF.ready()}catch(e){}}
+ const body=b.wait?'<p class="kqtn">読みこみ中です…（少しお待ちください）</p>':`${b.html||'<p class="kqtn">今日の予約・予定はまだありません。</p>'}${b.err?`<p class="kqtn" style="color:#a8321c">⚠ 読めなかったもの：${String(b.err).replace(/[&<>"']/g,'')}</p>`:''}<button type="button" class="kqtgo" data-kqtall>📋 スケジュール全体を見る・予定を入れる ›</button>`;
+ const html=`<summary><b>📅 今日のスケジュール</b><small>${b.day||''}${b.n?`・${b.n}人`:''}（見るだけ）</small></summary><div class="kqtb">${body}</div>`;
+ if(d.dataset.h!==html){d.innerHTML=html;d.dataset.h=html}}
 function catOf(el,prev){const id=el.id||'';if(ALWAYS.has(id))return '';if(ALWAYS_CLS.some(c=>el.classList.contains(c)))return '';
  if(ID[id])return ID[id];if(el.classList.contains('tnbox'))return 'hw';
  if(el.tagName==='H2'){const t=el.textContent;const h=H.find(x=>t.includes(x[0]));return h?h[1]:'etc'}
@@ -73,13 +87,14 @@ function badge(items){let n=0;items.forEach(el=>{el.querySelectorAll('.nbadge').
  if(el.id==='kqhw'){const m=(el.textContent.match(/（(\d+)件）/)||[])[1];if(m)n+=+m}});return n}
 let busy=false;
 function apply(){if(busy)return;const v=document.getElementById('view');if(!v)return;
- if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
+ if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();const t0=document.getElementById('kqtoday');if(t0)t0.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
  busy=true;try{css();links(v);
   let g=document.getElementById('kqcat');if(!g){g=document.createElement('div');g.id='kqcat'}
   // 置き場所：通知のカードのすぐ下（なければいちばん上）
   const top=document.getElementById('kqpushtop');
   if(top&&top.parentElement===v){if(g.previousSibling!==top||g.parentElement!==v)v.insertBefore(g,top.nextSibling)}
   else if(v.firstChild!==g)v.insertBefore(g,v.firstChild);
+  todayCard(v,g);
   const by={};let prev='';
   [...v.children].forEach(el=>{if(el===g)return;const c=catOf(el,prev);prev=el.tagName==='H2'||el.id?c:prev;el.dataset.kqcat=c;if(c)(by[c]=by[c]||[]).push(el);
    el.classList.toggle('kqcat-off',!!c&&c!==CUR)});
@@ -91,7 +106,7 @@ function apply(){if(busy)return;const v=document.getElementById('view');if(!v)re
   if(g.dataset.h!==html){g.innerHTML=html;g.dataset.h=html}
  }finally{busy=false}}
 let tq=0;const later=()=>{if(tq)return;tq=requestAnimationFrame(()=>{tq=0;apply()})};
-document.addEventListener('click',e=>{const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
+document.addEventListener('click',e=>{if(e.target.closest('[data-kqtall]')){try{KQ_STAFF.openAll()}catch(x){}return}const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
  const l=e.target.closest('[data-kqcl]');if(!l)return;const w=l.dataset.kqcl;
  if(w==='act'){const s=document.getElementById('ksgo');if(s){s.click();try{toast('［📅 スケジュール］→［📋 全体］の下に「🏅 今月の活動番付」があります')}catch(e){}}return}
  if(['photo','board','blog'].includes(w)){tab=w;render();window.scrollTo(0,0)}});
@@ -100,6 +115,7 @@ const SIV=Element.prototype.scrollIntoView;
 Element.prototype.scrollIntoView=function(){try{if(on()){const v=document.getElementById('view');let el=this;while(el&&el.parentElement!==v)el=el.parentElement;
  if(el&&el.classList.contains('kqcat-off')&&el.dataset.kqcat){setCur(el.dataset.kqcat);apply()}}}catch(e){}return SIV.apply(this,arguments)};
 function watch(){const v=document.getElementById('view');if(!v)return setTimeout(watch,300);new MutationObserver(()=>{if(!busy)later()}).observe(v,{childList:true});later()}
+window.addEventListener('kq-staff',()=>later());
 const _r=render;render=function(){const r=_r.apply(this,arguments);later();return r};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
 })();
