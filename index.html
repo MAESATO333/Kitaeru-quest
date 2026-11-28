@@ -2939,7 +2939,7 @@ function vPhoto(){const m=me(),pub=PH.filter(x=>x.st==='ok').sort((a,b)=>b.t-a.t
   $('#phsend').onclick=async()=>{if(!file){toast('写真か動画をえらんでください');return}if(!$('#phok').checked){toast('写っている人の了解をとってから、チェックを入れてください');return}
     const x={id:Date.now(),t:Date.now(),cap:$('#phcap').value.trim(),st:'ok',by:S.current,name:m.name,byT:ADMIN?TN():null,kind:file.type.startsWith('video')?'video':'image'};
     try{if(x.kind==='video'){PVID[x.id]=URL.createObjectURL(file)}else{x.src=await shrink(file)}}catch(e){toast('読みこめませんでした');return}
-    PH.push(x);if(!phSave()){PH.pop();return}
+    PH.push(x);if(!phSave()){PH.pop();return}kqAct('photo',1);
     if(ADMIN)S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📷 写真館に新しい${x.kind==='video'?'動画':'写真'}：${x.cap||''}`,xp:0,stat:'grit',t:Date.now(),cheers:[]}),save();
     autoNews('photo',`📷 写真館に新しい${x.kind==='video'?'動画':'写真'}がアップされました`,x.cap||'',x.byT?x.byT+'トレーナー':'ゲストさん');
     toast('写真館に公開しました');vPhoto()};
@@ -2976,7 +2976,7 @@ function vBoard(){const m=me(),L=BOARD().filter(x=>bF==='all'||x.cat===bF).sort(
   $('#bsend').onclick=async()=>{const t=$('#btx').value.trim();if(!t&&!bfile){toast('書く内容を入れてください');return}const bv=document.querySelector('input[name=bn]:checked').value,anon=bv==='anon',trn=bv==='tr'?(($('#btrn')||{}).value||TN()):bv==='hk'?'健康管理室':null,hk=bv==='hk';
     const x={id:Date.now(),t:Date.now(),by:S.current,name:m.name,byT:trn,hk,anon,cat,text:t,love:[]};
     if(bfile){if(bfile.type.startsWith('video')){BVID[x.id]=URL.createObjectURL(bfile);x.vid=1}else{try{x.img=await shrink(bfile)}catch(e){toast('写真を読みこめませんでした');return}}}
-    BOARD().push(x);try{save()}catch(e){BOARD().pop();toast('写真が大きすぎて保存できませんでした');return}{const cl=(BCAT.find(c=>c[0]===cat)||BCAT[3])[1];autoNews('board',`📌 掲示板に新しい書きこみ（${cl}）`,(t||'').slice(0,60)+((t||'').length>60?'…':'')+(x.img||x.vid?'（写真・動画つき）':''),hk?'健康管理室':trn?trn+'トレーナー':'ゲストさん')}
+    BOARD().push(x);try{save()}catch(e){BOARD().pop();toast('写真が大きすぎて保存できませんでした');return}kqAct('board',(t||'').length+(x.img||x.vid?100:0));{const cl=(BCAT.find(c=>c[0]===cat)||BCAT[3])[1];autoNews('board',`📌 掲示板に新しい書きこみ（${cl}）`,(t||'').slice(0,60)+((t||'').length>60?'…':'')+(x.img||x.vid?'（写真・動画つき）':''),hk?'健康管理室':trn?trn+'トレーナー':'ゲストさん')}
     toast('掲示板に投稿しました');vBoard()};
   document.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{bF=b.dataset.bf;vBoard()});
   document.querySelectorAll('[data-bl]').forEach(b=>b.onclick=()=>{const x=BOARD().find(x=>x.id==b.dataset.bl);x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2');vBoard()});
@@ -2985,6 +2985,10 @@ function vBoard(){const m=me(),L=BOARD().filter(x=>bF==='all'||x.cat===bF).sort(
 function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const ph=document.getElementById('phent');if(!ph)return;const b=document.createElement('button');b.type='button';b.id='bent';b.className='phent bent';const n=BOARD().length;b.innerHTML=`📌 キタエル掲示板 <small>${n?n+'件の書きこみ':'みんなで情報交換'}</small>`;b.onclick=()=>{tab='board';render();window.scrollTo(0,0)};ph.after(b)}
 // ===== キタエル・blog =====
 function BLOG(){S.blog=S.blog||[];return S.blog}
+// 🏅 トレーナー・看護師の「活動」（写真館・掲示板・blog）を Firestore sact に1件残す（2026-11-28 MITSUさん「全て高いEXPを」「活動の分野の番付」）
+//   投稿そのものは今まで通りこの端末の中。sact には種類・日付・文字数だけ（本文・写真・ゲスト名は入れない）。EXPと1日の上限はスタッフルームで数える（staff.js ACT）
+function kqAct(kind,len){try{if(!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&AUTH.name&&window.firebase&&firebase.apps&&firebase.apps.length))return;const d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  firebase.firestore().collection('sact').add({uid:AUTH.user.uid,name:AUTH.name,kind,len:Math.min(99999,Math.max(0,len|0)),date:k,t:Date.now()}).catch(e=>console.warn('sact',e))}catch(e){}}
 const BFILE={};
 function blogUrl(x){return location.origin+location.pathname.replace(/admin\/?$/,'')+'?blog='+x.id}
 function blogText(x){return `【キタエル・blog】${x.title}\n${(x.body||'').slice(0,100)}${(x.body||'').length>100?'…':''}`}
@@ -3003,7 +3007,7 @@ function vBlog(){const L=BLOG().slice().sort((a,b)=>b.t-a.t),CAN=ADMIN||!!(windo
   <button type="button" class="nwall" id="bgBack">‹ キタ酒場にもどる</button>`;
   const f=$('#bgf');let file=null;if(f)f.onchange=e=>{file=e.target.files[0]||null};
   const sv=$('#bgsave');if(sv)sv.onclick=async()=>{const ti=$('#bgti').value.trim();if(!ti){toast('タイトルを入れてください');return}const hk=!!($('#bghk')&&$('#bghk').checked);const x={id:Date.now(),t:Date.now(),tn:TN(),hk,title:ti,body:$('#bgbo').value.trim(),link:$('#bgln').value.trim()};
-    if(file){BFILE[x.id]=file;if(file.type.startsWith('image'))try{x.img=await shrink(file)}catch(e){}}BLOG().push(x);save();S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📝 blogに新しい記事：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast('記事を公開しました');vBlog()};
+    if(file){BFILE[x.id]=file;if(file.type.startsWith('image'))try{x.img=await shrink(file)}catch(e){}}BLOG().push(x);save();kqAct('blog',(x.body||'').length);S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📝 blogに新しい記事：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast('記事を公開しました');vBlog()};
   const get=id=>BLOG().find(x=>x.id==id);
   document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bs),d={title:x.title,text:blogText(x)+(x.link?'\n'+x.link:''),url:blogUrl(x)};
     let fl=BFILE[x.id];if(!fl&&x.img){try{const r=await fetch(x.img);fl=new File([await r.blob()],'kitaeru.jpg',{type:'image/jpeg'})}catch(e){}}
