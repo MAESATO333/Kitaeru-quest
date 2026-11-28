@@ -378,7 +378,7 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
   btn.disabled=true;const lab=btn.textContent;btn.textContent='⏳ Googleカレンダーを読んでいます…';
   try{const t=await AUTH.user.getIdToken(),items=[],failed=new Set();
     for(let a=from;a<=to;a=addD(a,60)){const b=addD(a,59)<to?addD(a,59):to;const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,from:a,to:b})});const j=await r.json().catch(()=>({}));
-      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':'Googleカレンダーを読めませんでした')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
+      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':j.error==='quota'?'キタエルのデータベース（Firestore）の、今日の無料の読み込み回数が上限に達しています。毎日17時ごろに元に戻るので、そのあとにもう一度押してください。':j.error==='not_trainer'?'トレーナーとして確かめられませんでした。一度ログアウトして、ログインし直してください。':j.error==='login'?'Googleカレンダーの係の鍵が使えません（司令塔の /gcal の①を確かめてください）。':'Googleカレンダーを読めませんでした（'+(j.error||r.status)+'）')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
     const all=(q)=>q.get().then(s=>{const x=[];s.forEach(d=>x.push(d.data()));return x});
     const sh=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to)),bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(x=>!['tori','cxl'].includes(x.st));
     const have=new Set(sh.map(x=>x.gid).filter(Boolean)),todo=[];
