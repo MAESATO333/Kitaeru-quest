@@ -894,10 +894,14 @@ const css=`
 .mzov .sm{font-weight:900;font-size:clamp(12px,2.6vw,16px);color:#fff;background:#e8452c;border:2px solid #33501a;border-radius:999px;padding:2px 12px}
 .mzwait{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 2px 0 #33501a;gap:4px;text-align:center}
 .mzwait b{font-size:clamp(22px,6vw,40px);color:#ffe600;font-variant-numeric:tabular-nums}
-.mzsub{margin:10px 12px 0;background:#fffdf3;border-radius:12px;padding:10px 14px;font-size:clamp(15px,2.4vw,19px);line-height:1.9;height:6.4em;flex:0 0 auto;overflow-y:auto;white-space:pre-line;color:#2c3a18}
+.mzsub{margin:10px 12px 0;background:#fffdf3;border-radius:12px;padding:10px 14px;font-size:clamp(15px,2.4vw,19px);line-height:1.8;height:6.4em;box-sizing:border-box;flex:0 0 auto;overflow-y:auto;white-space:pre-line;color:#2c3a18;overscroll-behavior:contain}
+.mzsub.mzmeas{position:absolute;left:0;top:0;visibility:hidden;height:auto!important;overflow:visible;pointer-events:none;margin:0}
+.mzmore{flex:0 0 auto;align-self:flex-end;margin:-30px 22px 0 0;height:20px;position:relative;z-index:1;pointer-events:none;font-size:12px;font-weight:900;color:#fff;background:#e8452c;border-radius:999px;padding:1px 10px;line-height:18px}
+.mzmore[hidden]{display:none}
 .mzsub .q{color:#e8452c;font-weight:900}
 .mzend{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mzend>div{background:#fff;border-radius:10px;padding:8px 10px;min-width:0}
-.mzend h4{margin:0 0 4px;font-size:13px;color:#9b2f5e}.mzend dt{font-weight:900;color:#f39a1e;font-size:13px}.mzend dd{margin:0 0 4px;font-size:13px;line-height:1.6}
+.mzend h4{margin:0 0 2px;font-size:13px;color:#9b2f5e}.mzend dl{margin:0}.mzend dt{font-weight:900;color:#f39a1e;font-size:13px;line-height:1.5}.mzend dd{margin:0 0 3px;font-size:13px;line-height:1.5}
+.mzsub .kqmzend{margin-top:6px!important;line-height:1.5}
 .mzseat{flex:0 0 auto;display:block;width:100%;aspect-ratio:256/30;image-rendering:pixelated;margin-top:8px}
 .mzctl{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 12px 0;flex-wrap:wrap}
 .mzctl button{border:2px solid #ffe600;background:#33501a;color:#ffe600;font-weight:900;border-radius:10px;padding:8px 14px;cursor:pointer}
@@ -989,17 +993,45 @@ function pagesOf(e){return [{kind:'title'},...e.pages,{kind:'end'}]}
 function vHall(w){const e=EP(C.ep),pages=pagesOf(e);
   w.innerHTML=`<div class="mztop"><span>🎬 ミドリ座 ${C.mode==='show'?'上映会':'自由上映'}：第${e.no}話</span><button type="button" id="mzx">✕ ロビーへ</button></div>
   <div class="mzhall" id="mzhall"><div class="mzval"></div><div class="mzscr"><canvas id="mzsc" width="256" height="144" aria-label="場面の絵"></canvas><div class="mzov" id="mzov" hidden></div><div class="mzcur l"></div><div class="mzcur r"></div><div class="mzwait" id="mzwait" hidden></div></div>
-  <div class="mzsub" id="mzsub"></div>
+  <div class="mzsub" id="mzsub"></div><div class="mzmore" id="mzmore" hidden>▼ 下に続きがあります</div>
   <div class="mzctl">${C.mode==='free'?`<button type="button" id="mzpv">‹ 前へ</button><button type="button" id="mzau"></button><span id="mzpg"></span><button type="button" id="mznx">次へ ›</button>`:`<span id="mzpg"></span><span>みんなで同じ場面を観ています</span>`}</div>
   <canvas class="mzseat" id="mzseat" width="256" height="30" aria-hidden="true"></canvas></div>`;
   drawSeats(w.querySelector('#mzseat').getContext('2d'));w.querySelector('#mzx').onclick=closeHall;
   const hall=w.querySelector('#mzhall'),cv=w.querySelector('#mzsc'),ctx=cv.getContext('2d');let shown=-2;
+  // 絵本の文が枠に全部入るように、絵の大きさを決める（2026-11-28 MITSUさん「スクロールせずに読めるように」）。
+  // 話の中でいちばん長い文に合わせて枠の高さをそろえ（ページごとに絵の大きさが変わらない）、のこりの高さで絵を大きくする。
+  // 最後のページ（大切なこと・野菜の力）だけは、入りきらない時に絵を小さくする。それでも入らない小さい画面だけ「▼ 下に続きがあります」を出す。
+  const subEl=w.querySelector('#mzsub'),moreEl=w.querySelector('#mzmore'),scrEl=w.querySelector('.mzscr'),seatEl=w.querySelector('#mzseat');
+  const htmlOf=p=>p.kind==='title'?hl(`季節は${e.season}。\n今日の主役は、${HN[e.hero]}です。`):p.kind==='end'?`<div class="mzend"><div><h4>今日の大切なこと</h4><b>${hl(e.lesson)}</b></div><div><h4>${E(e.power.veg)}の力</h4><dl>${e.power.items.map(([t,d])=>`<dt>${E(t)}</dt><dd>${E(d)}</dd>`).join('')}</dl></div></div>`:hl(p.text);
+  let need=null,needW=0;
+  function measure(){const wd=subEl.offsetWidth;if(need&&needW===wd)return;needW=wd;const m=subEl.cloneNode(false);m.removeAttribute('id');m.classList.add('mzmeas');m.style.width=wd+'px';hall.appendChild(m);
+    need=pages.map(p=>{m.innerHTML=htmlOf(p);return Math.ceil(m.offsetHeight)+2});m.remove()}
+  const ob=el=>{if(!el||el.hidden||getComputedStyle(el).display==='none')return 0;const cs=getComputedStyle(el);return el.offsetHeight+parseFloat(cs.marginTop)+parseFloat(cs.marginBottom)};
+  function fit(i){if(!hall.isConnected)return;measure();const last=pages.length-1;
+    subEl.style.height='auto';need[i]=Math.max(need[i],Math.ceil(subEl.offsetHeight)+2);// 文字（フォント）があとから読みこまれた時のために、今のページは実物でも測る
+    const story=Math.max(...need.slice(0,last)),want=i===last?Math.max(story,need[last]):story;
+    const cw=hall.clientWidth,maxW=Math.max(160,cw-24);
+    seatEl.style.display='';const H=hall.clientHeight-parseFloat(getComputedStyle(hall).paddingBottom);
+    const csS=getComputedStyle(scrEl),csB=getComputedStyle(subEl);
+    let fixed=ob(w.querySelector('.mzval'))+ob(w.querySelector('.mzctl'))+ob(seatEl)+parseFloat(csS.marginTop)+parseFloat(csB.marginTop);
+    const minW=Math.min(maxW,i===last?Math.max(120,cw*0.3):Math.max(170,cw*0.5)),scrH=W=>(W-10)*9/16+10;
+    let room=H-fixed-want;if(room<scrH(minW)){fixed-=ob(seatEl);seatEl.style.display='none';room=H-fixed-want}// 小さい画面は客席の絵を消して文を優先
+    let W=Math.min(maxW,Math.max(minW,(room-10)*16/9+10));
+    scrEl.style.width=Math.floor(W)+'px';subEl.style.height=Math.max(60,Math.min(want,H-fixed-scrH(W)))+'px';
+    moreEl.hidden=!(subEl.scrollHeight>subEl.clientHeight+2&&subEl.scrollTop+subEl.clientHeight<subEl.scrollHeight-4)}
+  subEl.addEventListener('scroll',()=>{moreEl.hidden=!(subEl.scrollTop+subEl.clientHeight<subEl.scrollHeight-4)},{passive:true});
+  let rzT=null;const onRz=()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(!hall.isConnected){removeEventListener('resize',onRz);return}need=null;fit(shown<0?0:shown)},150)};addEventListener('resize',onRz);
+  // 最後のページには、あとからスタッフ勇者のひとこと（staffchar.js）が入るので、中身が変わったら測り直す
+  try{new MutationObserver(()=>{if(hall.isConnected&&shown>=0)requestAnimationFrame(()=>fit(shown))}).observe(subEl,{childList:true})}catch(_){}
+  // 日本語の文字は、使う字が出てきた時にあとから読みこまれる（字の形で高さが変わる）。読みこみが終わるたびに測り直す
+  try{if(document.fonts){const onF=()=>{if(!hall.isConnected){document.fonts.removeEventListener('loadingdone',onF);return}need=null;fit(shown<0?0:shown)};document.fonts.addEventListener('loadingdone',onF);document.fonts.ready.then(onF)}}catch(_){}
   function paint(i){if(i===shown)return;shown=i;const p=pages[i],ov=w.querySelector('#mzov'),sub=w.querySelector('#mzsub');ART.use(ctx,e.no*100+i);ctx.clearRect(0,0,256,144);
     if(p.kind==='title'||p.kind==='end'){epCover(e);ov.hidden=false;ov.innerHTML=p.kind==='title'?`<div class="big">${E(e.title)}</div><div class="sm">第${e.no}話・${HN[e.hero]}</div>`:`<div class="big">お仕舞い</div><div class="sm">第${e.no}話「${E(e.title)}」</div>`}
     else{p.draw(ART);ov.hidden=true}
     if(p.kind==='title')sub.innerHTML=hl(`季節は${e.season}。\n今日の主役は、${HN[e.hero]}です。`);
     else if(p.kind==='end'){sub.innerHTML=`<div class="mzend"><div><h4>今日の大切なこと</h4><b>${hl(e.lesson)}</b></div><div><h4>${E(e.power.veg)}の力</h4><dl>${e.power.items.map(([t,d])=>`<dt>${E(t)}</dt><dd>${E(d)}</dd>`).join('')}</dl></div></div>`;reward(e)}
     else sub.innerHTML=hl(p.text);
+    sub.scrollTop=0;fit(i);
     const pg=w.querySelector('#mzpg');if(pg)pg.textContent=`${i+1} / ${pages.length}`;
     if(C.mode==='free'){w.querySelector('#mzpv').disabled=i===0;w.querySelector('#mznx').textContent=i===pages.length-1?(EP(e.no+1)?'次の話 ›':'ロビーへ ›'):'次へ ›'}}
   if(C.mode==='free'){
