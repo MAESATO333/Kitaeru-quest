@@ -589,7 +589,7 @@ body.admnog header .whol>.dd,body.admnog #who{display:none!important}body.admnog
 .grcard{display:flex;align-items:center;gap:6px;font:inherit;font-size:14px;text-align:left;background:#fff;border:2px solid #cfe3a8;border-radius:12px;padding:6px 8px;cursor:pointer}.grcard b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grcard i{font-style:normal;font-size:12px}
 .grav{flex:none;width:30px;height:30px;border-radius:50%;background:#e7f3d0;color:#2f6d2a;display:inline-flex;align-items:center;justify-content:center;font-weight:900}
 .gropen{font:inherit;font-size:12px;background:#2f6d2a;color:#fff;border:0;border-radius:8px;padding:3px 8px;cursor:pointer}
-.grpg{margin-top:8px}.grph{display:flex;align-items:center;gap:10px;background:#f2f8e6;border-radius:12px;padding:10px;margin-bottom:8px}.grph .grav{width:44px;height:44px;font-size:20px}.grph b{font-size:18px;display:block}.grph small{color:#6f7a5c}
+.grpg{margin-top:8px}.grplan{border:2px solid #e3d4ee;border-radius:12px;background:#fff;padding:8px 10px;margin:0 0 8px;font-size:14px}.grplan p{margin:4px 0}.grplf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.grplf label{display:grid;font-size:12px;font-weight:700;color:#5b2a75}.grplf input,.grplf select{font:inherit;font-size:14px;padding:6px;border:1px solid #c9b3db;border-radius:8px;min-width:0}.grpc{display:block;font-size:10.5px;color:#6a5a75;font-weight:700;line-height:1.3}.grph{display:flex;align-items:center;gap:10px;background:#f2f8e6;border-radius:12px;padding:10px;margin-bottom:8px}.grph .grav{width:44px;height:44px;font-size:20px}.grph b{font-size:18px;display:block}.grph small{color:#6f7a5c}
 .hwoth{margin-top:8px}.hwoth>summary{cursor:pointer;font-weight:800;color:#6f7a5c;padding:6px 0}.hwoth .card{opacity:.85}
 .klog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}.klog li{background:#fff;border-radius:8px;padding:5px 8px;font-size:13px}.klog li small{all:unset;color:#6f7a5c;font-size:12px;margin-right:6px;font-weight:700}.klog li b{all:unset;color:#2f6d2a;font-weight:800}
 .grlk{background:#fff;border:3px dashed #b9a3c9;border-radius:12px;padding:10px;margin:8px 0}.grlk.open{border:3px solid #7d4a9b;background:#faf5ff}.grlk>b{color:#5b2f7a;font-size:16px}.grlk p{margin:6px 0 0;font-size:13px}.grlkn{display:block;font-size:12px;color:#6f5a7c;margin:2px 0 6px}
@@ -3623,6 +3623,16 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const fs=()=>firebase.firestore();let G=null,R={},err='',q='',openTr={},OG='';
  const canOpen=g=>!!g;
  const canCoach=g=>!g.coach||g.coach===TN()||AUTH.owner;
+ // 📝 コースと継続（2026-11-28 MITSUさん「加圧高額・加圧高額継続、2か月・4か月コースなど、どのコースか・何回目の継続かを記入」）
+ //   guests/{id}.plan {c:コース名, m:期間(か月), n:何回目(1=初回), from:開始日, by, t}。guests はトレーナーだけが読める（ゲストには見えない）。書けるのは担当トレーナーと代表者
+ const PLAN_C=['加圧高額','加圧高額継続','加圧','マシントレーニング','YOGA','カパラバティ','食事セラピー','回数券','体験'];
+ const planTx=p=>p?[p.c,p.m?p.m+'か月コース':'',p.n?(+p.n===1?'初回':p.n+'回目の継続'):'',p.from?p.from.replace(/^\d{4}-0?(\d+)-0?(\d+)$/,'$1/$2〜'):''].filter(Boolean).join('・'):'';
+ function planBox(g){const p=g.plan||{},ed=canCoach(g);return `<div class="grplan"><b>📝 コース・継続</b>${ed?`<div class="grplf"><label>コース<input id="plc" list="plcl" maxlength="30" value="${esc(p.c||'')}" placeholder="例：加圧高額継続"><datalist id="plcl">${PLAN_C.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
+   <label>期間<select id="plm"><option value="">—</option>${[1,2,3,4,6,12].map(m=>`<option value="${m}" ${+p.m===m?'selected':''}>${m}か月</option>`).join('')}</select></label>
+   <label>何回目<select id="pln"><option value="">—</option>${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${+p.n===n?'selected':''}>${n===1?'初回':n+'回目の継続'}</option>`).join('')}</select></label>
+   <label>開始日<input id="plf" type="date" value="${esc(p.from||'')}"></label></div><button type="button" class="btn-sub" id="plok">コースを保存</button>`:`<p>${esc(planTx(p)||'まだ記入されていません')}</p><small class="muted">記入できるのは担当トレーナーと代表者です</small>`}</div>`}
+ function planBind(b,g){const ok=b.querySelector('#plok');if(!ok)return;ok.onclick=async()=>{const v=id=>b.querySelector(id).value.trim();const plan={c:v('#plc'),m:+v('#plm')||0,n:+v('#pln')||0,from:v('#plf'),by:TN(),t:Date.now()};
+   ok.disabled=true;try{await (kqDrop('guests'),fs().collection('guests')).doc(g.id).update({plan});g.plan=plan;toast(`📝 ${g.name}さんのコースを保存しました：${planTx(plan)||'（空）'}`)}catch(e){alert('保存できませんでした：'+(e.code||e.message))}ok.disabled=false}}
  const LK={biz:'📝 記録',talk:'💬 面談',goal:'🎯 目標',body:'🩺 体の様子',care:'⚠ 気をつけること'};
  async function ledger(box,g){if(!box)return;
   if(g.coach!==TN()){box.innerHTML=`<div class="grlk"><b>🔐 担当トレーナーの記録簿</b><p>${g.coach?`担当の <b>${esc(g.coach)}</b> さんだけが開けます。`:'担当トレーナーが決まると、その人だけが開けます。'}<br><small>満足度・宿題・入室・グラフ・トレーニング記録は、下のカルテで全トレーナーが見られます。</small></p></div>`;return}
@@ -3651,15 +3661,16 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   if(OG){const g=(G||[]).find(x=>x.id===OG);if(g&&canOpen(g)){const uid=R[norm(g.name)];
     b.innerHTML=`<button type="button" class="btn-sub" id="grbk">‹ 一覧にもどる</button>
      <div class="grpg"><div class="grph"><span class="grav">${esc(g.name.slice(0,1))}</span><div><b>${esc(g.name)}さん</b><small>担当：${esc(g.coach||'なし')}${g.coach&&g.coach!==TN()?'（担当外・見るだけ）':''}　${uid?'📱 アプリ利用中':'📱 アプリはまだ'}</small></div></div>
+     ${planBox(g)}
      ${TN()==='團野有花'?'<button type="button" class="btn-main" id="grkk">🩺 健康管理室で、このゲストの看護記録をひらく</button>':''}
-     <div id="grlg"></div><div id="grkb"></div></div>`;ledger(b.querySelector('#grlg'),g);
+     <div id="grlg"></div><div id="grkb"></div></div>`;ledger(b.querySelector('#grlg'),g);planBind(b,g);
     b.querySelector('#grbk').onclick=()=>{OG='';draw(0)};const kk=b.querySelector('#grkk');if(kk)kk.onclick=()=>{if(window.KK){KK.mid=uid?'u:'+uid:'r:'+g.id;KK.tab='rec'}const e=document.getElementById('kenko');if(e){if(e.tagName==='DETAILS')e.open=true;try{kenkoPanel(1)}catch(x){}setTimeout(()=>e.scrollIntoView({block:'start'}),200)}};
     if(window.karteBox)window.karteBox(b.querySelector('#grkb'),uid?{uid,name:g.name}:{gkey:'r:'+g.id,name:g.name});return}OG=''}
   const mine=(G||[]).filter(g=>g.coach===TN()).sort((x,y)=>x.name.localeCompare(y.name,'ja')),all=TN()==='團野有花'||AUTH.owner;
   b.innerHTML=`${err?`<div class="zsk">読みこめませんでした（${esc(err)}）。Firebaseのルールの貼りかえが必要です。</div>`:''}
    <div class="grsum">登録 <b>${(G||[]).length}人</b>・アプリ利用中 <b>${(G||[]).filter(g=>R[norm(g.name)]).length}人</b></div>
    <h4 class="grmy">⭐ ${esc(TN())}さんの担当ゲスト <span>${mine.length}人</span></h4>
-   <div class="grcards">${mine.map(g=>`<button type="button" class="grcard" data-gro="${esc(g.id)}"><span class="grav">${esc(g.name.slice(0,1))}</span><b>${esc(g.name)}</b>${R[norm(g.name)]?'<i>📱</i>':''}</button>`).join('')||'<p class="muted" style="font-size:13px">まだ担当ゲストがいません。下の「＋ ゲストを登録する」から登録できます。</p>'}</div>
+   <div class="grcards">${mine.map(g=>`<button type="button" class="grcard" data-gro="${esc(g.id)}"><span class="grav">${esc(g.name.slice(0,1))}</span><b>${esc(g.name)}</b>${R[norm(g.name)]?'<i>📱</i>':''}${g.plan&&planTx(g.plan)?`<small class="grpc">${esc(planTx(g.plan))}</small>`:''}</button>`).join('')||'<p class="muted" style="font-size:13px">まだ担当ゲストがいません。下の「＋ ゲストを登録する」から登録できます。</p>'}</div>
    <p class="muted" style="font-size:12px">名前をタップすると、そのゲストの個別ページ（カルテ・🔒わたしだけのメモ）がひらきます。${all?'':''}担当外のゲストも、下の一覧の「ひらく」でトレーニング記録やカルテを見られます（宿題・花マルは担当トレーナーが行います）。</p>
    <h4 class="grmy">📋 トレーナーごとの担当ゲスト</h4>
    <input type="search" id="grq" placeholder="🔍 名前でさがす" value="${esc(q)}">
