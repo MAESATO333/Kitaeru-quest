@@ -1819,7 +1819,7 @@ function snapSheet(m,a){let d=document.getElementById('snsheet');if(d)d.remove()
       try{const id=await kqSnapSend({to,msg,src:a.src});if(id){a.sent=1;save();toast(to==='all'?'📮 トレーナー全員に届けました（メッセージにもお知らせ）':`📮 ${to}トレーナーに届けました（メッセージにもお知らせ）`);close();render();return}}
       catch(err){alert('送れませんでした：'+(err&&err.code==='permission-denied'?'Firebaseのルールの貼りかえが必要かもしれません（トレーナーにお知らせください）':err&&err.code==='too-big'?'写真が大きすぎました':'電波のよい所でもう一度押してください'));b.disabled=false;b.textContent='📮 送る';return}
       b.disabled=false;b.textContent='📮 送る'}
-    S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(to==='all'?'トレーナー全員に送りました':`${to}に送りました`);close();render()};
+    S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(window.AUTH&&AUTH.on?(to==='all'?'トレーナー全員に送りました':`${to}に送りました`):'📸 このスマホに保存しました（ログインしていないので、トレーナーには届きません。ログインしてから送ってください）');close();render()};
   document.getElementById('sndel').onclick=()=>{if(!confirm('この写真をアルバムから消しますか？'))return;m.album=(m.album||[]).filter(x=>x.id!==a.id);save();close();render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('#snapgo');if(b){const m=me();let src;try{src=snapCompose(m)}catch(err){toast('撮影できませんでした');return}m.album=m.album||[];const a={id:Date.now(),t:Date.now(),src};m.album.push(a);if(m.album.length>20)m.album=m.album.slice(-20);save();toast('📸 パシャ！ マイページに保存しました');snapSheet(m,a);return}
   const al=e.target.closest('[data-alb]');if(al){const m=me(),a=(m.album||[]).find(x=>x.id==al.dataset.alb);if(a)snapSheet(m,a)}});

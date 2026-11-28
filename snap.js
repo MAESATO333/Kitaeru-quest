@@ -11,7 +11,9 @@ const say=t=>{try{toast(t)}catch(e){}};
 const fs=()=>firebase.firestore();
 const on=()=>window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length;
 const isTr=()=>on()&&typeof ADMIN!=='undefined'&&ADMIN&&AUTH.role==='trainer';
-const isG=()=>on()&&typeof ADMIN!=='undefined'&&!ADMIN&&AUTH.role==='member';
+// 送れる人＝ゲスト画面にログインしている会員とトレーナー（2026-11-28 直し：前はゲスト（member）だけで、トレーナーが「ゲスト画面に移動」して送った写真は
+//   そのスマホの中に入るだけになり、管理ページに出てこなかった＝前田トレーナーの報告）
+const isG=()=>on()&&typeof ADMIN!=='undefined'&&!ADMIN&&(AUTH.role==='member'||AUTH.role==='trainer');
 const MAX=200000,N=20;
 const TN0=()=>{try{return TN()}catch(e){return AUTH.name||''}};
 const nz=x=>String(x||'').replace(/[\s　]/g,'');
@@ -28,9 +30,10 @@ window.kqSnapSend=async function(o){if(!isG())return null;const uid=AUTH.user.ui
   const r=await fs().collection('gMsgs').add({uid,gname:nm,dir:'g2t',from:nm,fromUid:uid,owner:false,tr:to,kind:'msg',text,t:Date.now(),readG:0,readT:{}});if(window.kqLineNotify)kqLineNotify(r.id)}catch(e){console.warn('snap msg',e)}
  return id};
 // ---- トレーナー：見る ----
-const T={L:null,busy:0,err:'',open:false,all:false};
-async function load(force){if(T.busy||(!force&&T.L&&window.kqFresh&&kqFresh('snap')))return;T.busy=1;draw();
- try{const q=await fs().collection('snap').orderBy('t','desc').limit(N).get();const L=[];q.forEach(x=>{const v=x.data()||{};L.push({id:x.id,uid:v.uid||'',nm:v.nm||'',to:v.to||'all',msg:v.msg||'',img:v.img||'',t:+v.t||0})});T.L=L;T.err='';if(window.kqMark)kqMark('snap')}
+const T={L:null,busy:0,err:'',open:false,all:false,at:0};
+// ひらくたびに読み直す（1分以内に読んだ時だけ読まない）。前は時間割の1回だけで、ひらいたあとに届いた写真が［🔄 最新にする］を押すまで出なかった
+async function load(force){if(T.busy||(!force&&T.L&&Date.now()-T.at<60000))return;T.busy=1;draw();
+ try{const q=await fs().collection('snap').orderBy('t','desc').limit(N).get();const L=[];q.forEach(x=>{const v=x.data()||{};L.push({id:x.id,uid:v.uid||'',nm:v.nm||'',to:v.to||'all',msg:v.msg||'',img:v.img||'',t:+v.t||0})});T.L=L;T.at=Date.now();T.err='';if(window.kqMark)kqMark('snap')}
  catch(e){console.warn('snap',e);T.err=e&&e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした。電波のよい所で［🔄 最新にする］を押してください'}
  T.busy=0;draw()}
 function del(id){if(!confirm('この記念写真を消しますか？（送ったゲストの画面からは消えません）'))return;fs().doc('snap/'+id).delete().then(()=>{T.L=(T.L||[]).filter(x=>x.id!==id);say('消しました');draw()}).catch(e=>alert('消せませんでした：'+(e.code||e.message)))}
