@@ -2740,7 +2740,7 @@ function stagOf(m){const D=864e5,now=Date.now(),r=[],ago=t=>Math.floor((now-t)/D
     const ld=Math.max(0,...hw.map(h=>h.doneAt||0));const base=ld||first;if(ago(base)>=STAG_D)r.push(ld?`宿題の報告が${ago(ld)}日ありません`:`宿題の報告が一度もありません（${ago(first)}日）`);
     const ls=Math.max(0,...hw.filter(h=>h.status==='stamped').map(h=>h.stAt||h.t||0));const sb=ls||first;if(ago(sb)>=STAG_D)r.push(ls?`花マル🌸スタンプが${ago(ls)}日送られていません`:`花マル🌸スタンプがまだ一度も送られていません`)}
   return r}
-function stagPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('stag'))return;const v=document.getElementById('view');if(!v)return;
+function stagPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('stag'))return;/* ゲストには絶対に見せない（2026-11-28 MITSUさん）：ログインしていてトレーナーでない人には出さない */if(window.AUTH&&AUTH.on&&AUTH.role!=='trainer')return;const v=document.getElementById('view');if(!v)return;
   const now=Date.now(),me0=TN(),L=S.members.filter(m=>!m.tr&&!m.left&&!(m.stagSnooze>now)).map(m=>({m,r:stagOf(m),c:coachOf(m)})).filter(x=>x.r.length).sort((a,b)=>(b.c===me0)-(a.c===me0)||b.r.length-a.r.length);
   if(!L.length)return;const mine=L.filter(x=>x.c===me0).length,SH=window._stagAll?L:L.slice(0,8);
   const d=document.createElement('section');d.id='stag';d.className='stag';

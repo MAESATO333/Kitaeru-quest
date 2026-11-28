@@ -22,7 +22,7 @@ const CAT=[
 // id のある項目 → 分野
 const ID={
  kdgo:'today',yoy:'today',mytr:'today',nyu:'today',kqdaiko:'today',bbadm:'today',
- gros:'mimamori',karte:'mimamori',kkadm:'mimamori',kenko:'mimamori',mnadm:'mimamori',stag:'mimamori',okadm:'mimamori',iwcal:'mimamori',snin:'mimamori',
+ gros:'mimamori',karte:'mimamori',kkadm:'mimamori',kenko:'mimamori',mnadm:'mimamori',okadm:'mimamori',iwcal:'mimamori',snin:'mimamori',
  kqhw:'hw',hwnotice:'hw',q10adm:'hw',cpan:'hw',tev:'hw',fmentadm:'hw',admintro:'hw',
  rqlist:'nyukai',memp:'nyukai',taiken:'nyukai',acct:'nyukai',
  nwadm:'hasshin',phent:'hasshin',rcpn:'hasshin',staffnews:'hasshin','kqcl-hasshin':'hasshin',
@@ -33,7 +33,7 @@ const ID={
 // id のない見出し（h2）→ 分野（見出しの字をふくむ）。見出しのすぐ後ろの箱も同じ分野になる
 const H=[['宿題','hw'],['おすすめ野菜','hw'],['会員を評価','hw'],['称号','hw'],['クエスト','hw']];
 // いつも出すもの（分野に入れない）
-const ALWAYS=new Set(['kqpushtop','kqcat','kqtoday']);
+const ALWAYS=new Set(['kqpushtop','kqcat','kqtoday','stag']);/* stag＝⚠️ 活動が停滞しています：解決するまでいつも出す（2026-11-28 MITSUさん） */
 const ALWAYS_CLS=['kqplz'];
 let CUR=null;try{CUR=sessionStorage.getItem('kq-bunya')||null}catch(e){}
 const setCur=k=>{CUR=k;try{k?sessionStorage.setItem('kq-bunya',k):sessionStorage.removeItem('kq-bunya')}catch(e){}};
