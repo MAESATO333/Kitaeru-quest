@@ -31,14 +31,14 @@ const T={gu:null,at:0,busy:0,err:'',ci:{},last:{},ciAt:0,sel:'',ev:{},cs:{}};
 async function load(force){if(T.busy||(!force&&(hid()||(T.gu&&(kqFresh('gsel')||Date.now()-T.at<FRESH)))))return;T.busy=1;
  try{const d=fs(),[r,g]=await Promise.all([kqRoles(),kqCol('guests').catch(()=>null)]);
   const co={};if(g)g.forEach(x=>{const v=x.data();if(v.name&&v.coach&&!co[nz(v.name)])co[nz(v.name)]=v.coach});
-  const L=[];r.forEach(x=>{const v=x.data();if(x.id.startsWith('g_')||v.role!=='member')return;const name=v.name||'（名前なし）';L.push({uid:x.id,name,coach:v.coach||co[nz(name)]||''})});
+  const L=[];r.forEach(x=>{const v=x.data();if(x.id.startsWith('g_')||v.role!=='member')return;const name=v.name||'（名前なし）';L.push({uid:x.id,name,coach:v.coach||co[nz(name)]||'',t:+v.t||0})});
   L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.gu=L;T.err='';T.at=Date.now();kqMark('gsel')}
  catch(e){console.warn('gsel',e);T.err=errT(e);T.gu=T.gu||[]}
- T.busy=0;patch()}
+ T.busy=0;patch();stag()}
 async function loadCi(force){if(!force&&(hid()||kqFresh('gselCi')||Date.now()-T.ciAt<FRESH2))return;T.ciAt=Date.now();kqMark('gselCi');
  try{const from=ymd(Date.now()-60*D),q=await fs().collection('checkins').where('date','>=',from).get(),td=ymd(Date.now()),ci={},last={};
   q.forEach(x=>{const v=x.data();if(!v.uid)return;if(v.date===td)ci[v.uid]=Object.assign({id:x.id},v);if(!last[v.uid]||v.date>last[v.uid])last[v.uid]=v.date});T.ci=ci;T.last=last}
- catch(e){console.warn('gsel ci',e)}nyu()}
+ catch(e){console.warn('gsel ci',e)}nyu();stag()}
 const mine=g=>g.coach===TN();
 function opts(sel){const G=T.gu||[],a=G.filter(mine),b=G.filter(g=>!mine(g));const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&!mine(g)?`（担当：${E(g.coach)}）`:''}</option>`;
  if(!G.length)return `<option value="">${T.gu?'アプリに登録したゲストがまだいません':'読みこみ中…'}</option>`;
@@ -81,7 +81,7 @@ function patch(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;
   s.onchange=()=>{T.sel=s.value;const m=document.getElementById('gm');if(m)m.value=s.value};
   const b=document.getElementById('give');if(b){b.textContent='このゲストに授ける';b.onclick=async()=>{const g=pickG(s);if(!g)return;const t=(document.getElementById('gt')||{}).value;if(!t){say('称号をえらんでください');return}
    b.disabled=true;try{await gift(g,'title',t);say(`🏅 ${g.name}さんに称号「${t}」を授けました`)}catch(e){alert('授けられませんでした：'+errT(e))}b.disabled=false}}}}
- nyu();dk()}
+ nyu();dk();stag()}
 
 // 会員区別（gcourse/{uid}）
 async function cpDraw(){const b=document.getElementById('cpb'),s=document.getElementById('cpm');if(!b||!s)return;const g=gOf(s.value);
@@ -119,6 +119,28 @@ function nyu(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const 
  d.querySelectorAll('[data-kqnyx]').forEach(b=>b.onclick=async()=>{const g=gOf(b.dataset.kqnyx);if(!g)return;if(!confirm(`${g.name}さんの今日の入室を取り消しますか？（押しまちがい用）`))return;
   try{await fs().doc(`checkins/${td}_${g.uid}`).delete();delete T.ci[g.uid];say('入室を取り消しました');nyu()}catch(e){alert('取り消せませんでした：'+errT(e))}});
  const al=document.getElementById('nyall');if(al)al.onclick=()=>{T.all=!T.all;nyu()}}
+// ---- ⚠️ 活動が停滞しています（2026-11-28 MITSUさん「本物のゲストが、10日間来てないなら出すように」）----
+// ログイン中のトレーナーには、見本（ゲスト06〜79）ではなく、アプリに登録したゲストのうち10日以上来館していない人を出す。
+// 来館＝入室の記録 checkins（QR・トレーナーの入室ボタン・予約の「来た」）。上の「今日の入室」と同じ読みこみを使うので、読む回数はふえない。
+// 登録して10日たっていない人で、まだ来ていない人は出さない。［確認した］で7日間かくれる（この端末だけ）。コース名は出さない。
+const STAG=10,snzK='kq-stag-snz';
+const snzG=()=>{try{return JSON.parse(localStorage.getItem(snzK)||'{}')}catch(e){return {}}};
+function stag(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('stag');
+ if(!T.gu||!T.ciAt){if(d)d.remove();return}
+ const td=ymd(Date.now()),dt=k=>{const a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).getTime()},now=Date.now(),sz=snzG(),me0=TN();
+ const L=(T.gu||[]).map(g=>{const l=T.last[g.uid];const a=l?Math.round((dt(td)-dt(l))/D):-1;
+   const why=a>=STAG?`トレーニングに${a}日来ていません`:a<0&&(!g.t||now-g.t>=STAG*D)?`${STAG}日以上、来館の記録がありません`:'';return {g,a,why}})
+  .filter(x=>x.why&&!(sz[x.g.uid]>now)).sort((p,q)=>(mine(q.g)-mine(p.g))||((q.a<0?999:q.a)-(p.a<0?999:p.a)));
+ if(!L.length){if(d)d.remove();return}
+ if(!d){d=document.createElement('section');d.id='stag';d.className='stag';const ny=document.getElementById('nyu');ny&&ny.parentNode===v?ny.before(d):v.insertBefore(d,v.firstChild)}
+ const mn=L.filter(x=>mine(x.g)).length,SH=T.stagAll?L:L.slice(0,8);
+ d.innerHTML=`<h3>⚠️ 活動が停滞しています！ご確認ください <small>${L.length}人${mn?`（${E(me0)}さん担当 ${mn}人）`:''}</small></h3>
+  <div class="muted" style="font-size:12px">アプリに登録したゲストのうち、${STAG}日以上ジムに来ていない人です（QR入室・入室ボタンの記録で数えます）。声をかけたら［確認した］を押すと、7日間かくれます。</div>
+  <ul>${SH.map(({g,why})=>`<li class="${mine(g)?'mine':''}"><div><b>${E(g.name)}さん</b> <span class="stc">担当：${g.coach?E(g.coach)+'トレーナー':'未設定'}</span><ul class="str"><li>${E(why)}</li></ul></div>
+   <div class="sta"><button type="button" data-kqsnz="${E(g.uid)}">確認した</button></div></li>`).join('')}</ul>
+  ${L.length>8?`<button type="button" class="nwall" id="stagAll">${T.stagAll?'少なく表示':`ぜんぶ見る（${L.length}人）`}</button>`:''}`;
+ d.querySelectorAll('[data-kqsnz]').forEach(b=>b.onclick=()=>{const g=gOf(b.dataset.kqsnz);const o=snzG();Object.keys(o).forEach(k=>{if(!(o[k]>now))delete o[k]});o[b.dataset.kqsnz]=now+7*D;try{localStorage.setItem(snzK,JSON.stringify(o))}catch(e){}say(`${g?g.name:''}さん：確認しました`);stag()});
+ const al=document.getElementById('stagAll');if(al)al.onclick=()=>{T.stagAll=!T.stagAll;stag()}}
 // ---- 🏋 一緒にやったトレーニングを、ゲストの記録に入れる（2026-11-28 MITSUさん「トレーナーが誘導・一緒にやっても記録にできない」）----
 // tgift kind:'train'。ゲストの端末で1回だけ、ゲスト本人の記録（わたしの記録・表とグラフ・連続日数）に入り、EXPがつく。
 // 記録の文には「👔 ○○トレーナーと一緒に」が入る（名前つきで記録＝ルール6）。EXPの計算は、ゲストが自分で記録する時と同じ。
