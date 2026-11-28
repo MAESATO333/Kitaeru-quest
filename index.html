@@ -2962,34 +2962,54 @@ function phEntry(){const v=document.getElementById('view');if(!v||document.getEl
 // ===== キタエル掲示板 =====
 const BVID={};const BCAT=[['hw','📝 宿題','どんな宿題をやってる？'],['shop','🍽 お店','近くのいいお店'],['gift','🎁 差し入れ','差し入れをいただきました！'],['etc','💬 その他','なんでも']];let bF='all';
 function BOARD(){S.board=S.board||[];return S.board}
-function vBoard(){const m=me(),L=BOARD().filter(x=>bF==='all'||x.cat===bF).sort((a,b)=>b.t-a.t);const cn=k=>(BCAT.find(c=>c[0]===k)||BCAT[3])[1];
-  $('#view').innerHTML=`<h2>📌 キタエル掲示板</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">宿題のこと、近くのいいお店、差し入れのお礼など、みんなに伝えたいことを書けます。名前を出すか「匿名」かをえらべます。</p>
+// 2026-11-28 ログインしている時は、みんなで同じ掲示板（Firestore board、keiji.js の KQB）。ログインしていない見本の画面は今まで通り、その端末の中だけ
+function bShared(){return !!(window.KQB&&KQB.on())}
+function bCount(){return bShared()?(KQB.list?KQB.list.length+(KQB.more?'+':''):''):BOARD().length}
+function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN;
+  $('#view').innerHTML=`<h2>📌 キタエル掲示板</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">宿題のこと、近くのいいお店、差し入れのお礼など、みんなに伝えたいことを書けます。名前を出すか「匿名」かをえらべます。${SH?'<br>✅ ゲストもトレーナーも、みんなが同じ掲示板を見ています。':''}</p>
   <details class="bwrite" id="bwrite"><summary>✏️ 掲示板に書きこむ <small>（タップで開く）</small></summary>
   <div class="card stack" style="margin-top:8px"><div class="tplf" id="bcat">${BCAT.map(([k,l],i)=>`<button type="button" data-bc="${k}" class="${i?'':'on'}">${l}</button>`).join('')}</div>
    <textarea id="btx" rows="3" maxlength="300" placeholder="例：最近、駅前に野菜たっぷりの定食屋さんができました！"></textarea>
    <div class="mbtn"><button type="button" data-bpick="image">📷 写真をつける</button><button type="button" data-bpick="video">🎥 動画をつける</button></div><input type="file" id="bfile" hidden><div id="bpv" class="phpv"></div>
-   <div class="bname">${ADMIN?'':`<label><input type="radio" name="bn" value="name" checked> ${esc(m.name)} として</label>`}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label class="btr"><input type="radio" name="bn" value="tr" ${ADMIN?'checked':''}> トレーナーとして <select id="btrn">${TRAINERS.map(t=>`<option ${t===TN()?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label><input type="radio" name="bn" value="hk"> 🩺 健康管理室として</label>`:''}<label><input type="radio" name="bn" value="anon"> 匿名で</label></div>
+   <div class="bname">${ADMIN?'':`<label><input type="radio" name="bn" value="name" checked> ${esc(SH&&AUTH.name?AUTH.name:m.name)} として</label>`}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label class="btr"><input type="radio" name="bn" value="tr" ${ADMIN?'checked':''}> トレーナーとして <select id="btrn">${TRAINERS.map(t=>`<option ${t===TN()?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label><input type="radio" name="bn" value="hk"> 🩺 健康管理室として</label>`:''}<label><input type="radio" name="bn" value="anon"> 匿名で</label></div>
    <button type="button" class="btn-main" id="bsend">掲示板に投稿する</button>
-   <p class="muted" style="font-size:11px;margin:0">匿名でも、トレーナーには だれの投稿か分かります。ルールに合わない投稿はトレーナーが消すことがあります。</p></div>
+   <p class="muted" style="font-size:11px;margin:0">匿名でも、トレーナーには だれの投稿か分かります。ルールに合わない投稿はトレーナーが消すことがあります。${SH?'動画は、投稿した端末で画面を開いている間だけ見られます（ほかの人には「動画つき」と出ます）。':''}</p></div>
   </details>
-  <h3 class="bsub">📋 みんなの投稿 <small>${L.length}件</small></h3>
-  <div class="tplf" id="bfil"><button type="button" data-bf="all" class="${bF==='all'?'on':''}">すべて</button>${BCAT.map(([k,l])=>`<button type="button" data-bf="${k}" class="${bF===k?'on':''}">${l}</button>`).join('')}</div>
-  <div class="blist">${L.length?L.map(x=>{const own=x.by===S.current&&!x.byT,on=(x.love||[]).includes(S.current);return `<div class="card bpost"><div class="bh"><span class="bcat">${cn(x.cat)}</span><b>${x.hk?'<span class="hkb">🩺 健康管理室</span>':x.byT?esc(x.byT)+'トレーナー':x.anon?'匿名さん':esc(x.name)}</b>${ADMIN&&x.anon?`<small class="breal">（本人：${esc(x.name)}）</small>`:''}<small>${newsDate(x.t)}</small></div><p>${esc(x.text)}</p>${x.img?`<img class="bmed" src="${x.img}" alt="">`:''}${BVID[x.id]?`<video class="bmed" src="${BVID[x.id]}" controls playsinline></video>`:x.vid?'<p class="muted" style="font-size:11px">🎥 動画（投稿した端末で、画面を開いている間だけ見られます）</p>':''}
-    <div class="bf"><button type="button" class="phlove ${on?'on':''}" data-bl="${x.id}" ${on||own?'disabled':''}>💗 愛だね！ <b>${(x.love||[]).length}</b></button>${own||ADMIN?`<button type="button" class="phdel" data-bdel="${x.id}">消す</button>`:''}</div></div>`}).join(''):'<div class="card muted">まだ投稿はありません。最初の書きこみをどうぞ！</div>'}</div>
+  <div id="bwrap"></div>
   <button type="button" class="nwall" id="bBack">‹ キタ酒場にもどる</button>`;
   let cat='hw';$('#bcat').onclick=e=>{const b=e.target.closest('[data-bc]');if(!b)return;cat=b.dataset.bc;$('#bcat').querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#btx').placeholder=(BCAT.find(c=>c[0]===cat)||[])[2]||''};
   let bfile=null;document.querySelectorAll('[data-bpick]').forEach(b=>b.onclick=()=>{const f=$('#bfile');f.accept=b.dataset.bpick+'/*';f.click()});
   $('#bfile').onchange=e=>{bfile=e.target.files[0]||null;const pv=$('#bpv');if(!bfile){pv.innerHTML='';return}const u=URL.createObjectURL(bfile);pv.innerHTML=(bfile.type.startsWith('video')?`<video src="${u}" controls playsinline></video>`:`<img src="${u}" alt="">`)+'<button type="button" class="phdel" id="bpx">はずす</button>';$('#bpx').onclick=()=>{bfile=null;$('#bfile').value='';pv.innerHTML=''}};
-  $('#bsend').onclick=async()=>{const t=$('#btx').value.trim();if(!t&&!bfile){toast('書く内容を入れてください');return}const bv=document.querySelector('input[name=bn]:checked').value,anon=bv==='anon',trn=bv==='tr'?(($('#btrn')||{}).value||TN()):bv==='hk'?'健康管理室':null,hk=bv==='hk';
-    const x={id:Date.now(),t:Date.now(),by:S.current,name:m.name,byT:trn,hk,anon,cat,text:t,love:[]};
-    if(bfile){if(bfile.type.startsWith('video')){BVID[x.id]=URL.createObjectURL(bfile);x.vid=1}else{try{x.img=await shrink(bfile)}catch(e){toast('写真を読みこめませんでした');return}}}
-    BOARD().push(x);try{save()}catch(e){BOARD().pop();toast('写真が大きすぎて保存できませんでした');return}kqAct('board',(t||'').length+(x.img||x.vid?100:0));{const cl=(BCAT.find(c=>c[0]===cat)||BCAT[3])[1];autoNews('board',`📌 掲示板に新しい書きこみ（${cl}）`,(t||'').slice(0,60)+((t||'').length>60?'…':'')+(x.img||x.vid?'（写真・動画つき）':''),hk?'健康管理室':trn?trn+'トレーナー':'ゲストさん')}
+  $('#bsend').onclick=async()=>{const sb=$('#bsend');if(sb.disabled)return;const t=$('#btx').value.trim();if(!t&&!bfile){toast('書く内容を入れてください');return}const bv=document.querySelector('input[name=bn]:checked').value,anon=bv==='anon',trn=bv==='tr'?(($('#btrn')||{}).value||TN()):bv==='hk'?'健康管理室':null,hk=bv==='hk';
+    const x={id:Date.now(),t:Date.now(),by:S.current,name:m.name,byT:trn,hk,anon,cat,text:t,love:[]};let vurl='';
+    if(bfile){if(bfile.type.startsWith('video')){vurl=URL.createObjectURL(bfile);x.vid=1}else{try{x.img=await shrink(bfile)}catch(e){toast('写真を読みこめませんでした');return}}}
+    if(bShared()){sb.disabled=true;sb.textContent='⏳ 送っています…';try{const y=await KQB.put(x);if(vurl)BVID[y.id]=vurl}catch(e){sb.disabled=false;sb.textContent='掲示板に投稿する';toast(e&&e.code==='img-big'?'写真が大きすぎて送れませんでした':e&&e.code==='no-name'?'名前が名簿にないため、匿名で投稿してください':'投稿できませんでした（通信かルールの問題）。もう一度押してください');console.warn('board put',e);return}}
+    else{if(vurl)BVID[x.id]=vurl;BOARD().push(x);try{save()}catch(e){BOARD().pop();toast('写真が大きすぎて保存できませんでした');return}}
+    kqAct('board',(t||'').length+(x.img||x.vid?100:0));{const cl=(BCAT.find(c=>c[0]===cat)||BCAT[3])[1];autoNews('board',`📌 掲示板に新しい書きこみ（${cl}）`,(t||'').slice(0,60)+((t||'').length>60?'…':'')+(x.img||x.vid?'（写真・動画つき）':''),hk?'健康管理室':trn?trn+'トレーナー':'ゲストさん')}
     toast('掲示板に投稿しました');vBoard()};
-  document.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{bF=b.dataset.bf;vBoard()});
-  document.querySelectorAll('[data-bl]').forEach(b=>b.onclick=()=>{const x=BOARD().find(x=>x.id==b.dataset.bl);x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2');vBoard()});
-  document.querySelectorAll('[data-bdel]').forEach(b=>b.onclick=()=>{S.board=BOARD().filter(x=>x.id!=b.dataset.bdel);save();toast('投稿を消しました');vBoard()});
-  $('#bBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)}}
-function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const ph=document.getElementById('phent');if(!ph)return;const b=document.createElement('button');b.type='button';b.id='bent';b.className='phent bent';const n=BOARD().length;b.innerHTML=`📌 キタエル掲示板 <small>${n?n+'件の書きこみ':'みんなで情報交換'}</small>`;b.onclick=()=>{tab='board';render();window.scrollTo(0,0)};ph.after(b)}
+  $('#bBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)};
+  bList();if(SH)KQB.load()}
+// みんなの投稿の一覧だけを描き直す（読みこみが終わった時もここだけ。書きかけの文は消えない・画面は動かさない）
+function bList(){const w=document.getElementById('bwrap');if(!w)return;const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,U=SH?KQB.uid():S.current;
+  const src=SH?(KQB.list||[]):BOARD(),L=src.filter(x=>bF==='all'||x.cat===bF).slice().sort((a,b)=>b.t-a.t);const cn=k=>(BCAT.find(c=>c[0]===k)||BCAT[3])[1];
+  const old=SH?BOARD():[];
+  const real=x=>SH?(x.anon?(KQB.who[x.id]||''):''):x.name;
+  w.innerHTML=`${SH&&old.length?`<div class="card" style="background:#fff8e1;border:1px solid #f0d58a"><b>📦 この端末だけに残っている前の書きこみ：${old.length}件</b><p class="muted" style="font-size:12px;margin:4px 0 8px">前の掲示板は、書いた端末の中だけに保存されていて、ほかの人には見えていませんでした。押すと、みんなに見えるようになります。</p><button type="button" class="btn-main" id="bmove">☁ みんなに見えるようにする</button></div>`:''}
+  <h3 class="bsub">📋 みんなの投稿 <small>${SH&&!KQB.list?'読みこみ中…':L.length+'件'}</small></h3>
+  <div class="tplf" id="bfil"><button type="button" data-bf="all" class="${bF==='all'?'on':''}">すべて</button>${BCAT.map(([k,l])=>`<button type="button" data-bf="${k}" class="${bF===k?'on':''}">${l}</button>`).join('')}</div>
+  ${SH&&KQB.err&&!KQB.list?`<div class="card" style="background:#fff0f0;border:1px solid #f3b4b4">⚠ 掲示板を読みこめませんでした（${esc(KQB.err)}）。通信を確かめて、上の［🔄 最新にする］を押してください。</div>`:''}
+  <div class="blist">${L.length?L.map(x=>{const own=SH?x.uid===U:(x.by===S.current&&!x.byT),on=(x.love||[]).includes(U),rn=real(x);return `<div class="card bpost"><div class="bh"><span class="bcat">${cn(x.cat)}</span><b>${x.hk?'<span class="hkb">🩺 健康管理室</span>':x.byT?esc(x.byT)+'トレーナー':x.anon?'匿名さん':esc(x.name||'ゲストさん')}</b>${TR&&x.anon&&rn?`<small class="breal">（本人：${esc(rn)}）</small>`:''}<small>${newsDate(x.t)}</small></div><p>${esc(x.text)}</p>${x.img?`<img class="bmed" src="${esc(x.img)}" alt="" loading="lazy">`:''}${BVID[x.id]?`<video class="bmed" src="${BVID[x.id]}" controls playsinline></video>`:x.vid?'<p class="muted" style="font-size:11px">🎥 動画つき（動画は、投稿した端末で画面を開いている間だけ見られます）</p>':''}
+    <div class="bf"><button type="button" class="phlove ${on?'on':''}" data-bl="${x.id}" ${on||own?'disabled':''}>💗 愛だね！ <b>${(x.love||[]).length}</b></button>${own||TR?`<button type="button" class="phdel" data-bdel="${x.id}">消す</button>`:''}</div></div>`}).join(''):(SH&&!KQB.list?'':'<div class="card muted">まだ投稿はありません。最初の書きこみをどうぞ！</div>')}</div>
+  ${SH&&KQB.more&&bF==='all'?'<button type="button" class="nwall" id="bmore">▼ 前の書きこみをもっと見る</button>':''}`;
+  w.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{bF=b.dataset.bf;bList()});
+  w.querySelectorAll('[data-bl]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bl;if(SH){b.disabled=true;try{if(await KQB.love(id)){m.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2')}}catch(e){b.disabled=false;toast('送れませんでした。もう一度押してください');console.warn('board love',e)}return}
+    const x=BOARD().find(x=>x.id==id);x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2');bList()});
+  w.querySelectorAll('[data-bdel]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bdel;if(SH){b.disabled=true;try{await KQB.del(id);toast('投稿を消しました')}catch(e){b.disabled=false;toast('消せませんでした');console.warn('board del',e)}return}
+    S.board=BOARD().filter(x=>x.id!=id);save();toast('投稿を消しました');bList()});
+  const mv=document.getElementById('bmove');if(mv)mv.onclick=async()=>{mv.disabled=true;mv.textContent='⏳ 送っています…';let ok=0,ng=0;for(const x of BOARD().slice()){try{await KQB.put({byT:x.byT,hk:x.hk,anon:x.anon,cat:x.cat,text:x.text,img:x.img,vid:x.vid});S.board=BOARD().filter(y=>y!==x);ok++}catch(e){ng++;console.warn('board move',e)}}save();toast(ng?`${ok}件をみんなに見えるようにしました（${ng}件は送れませんでした）`:`${ok}件をみんなに見えるようにしました`);bList()};
+  const mo=document.getElementById('bmore');if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent='⏳ 読みこみ中…';KQB.loadMore()}}
+window.bList=bList;/* keiji.js が読みこみの後に一覧だけ描き直す */
+function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const ph=document.getElementById('phent');if(!ph)return;const b=document.createElement('button');b.type='button';b.id='bent';b.className='phent bent';const n=bCount();b.innerHTML=`📌 キタエル掲示板 <small>${n?n+'件の書きこみ':'みんなで情報交換'}</small>`;b.onclick=()=>{tab='board';render();window.scrollTo(0,0)};ph.after(b)}
 // ===== キタエル・blog =====
 function BLOG(){S.blog=S.blog||[];return S.blog}
 // 🏅 トレーナー・看護師の「活動」（写真館・掲示板・blog）を Firestore sact に1件残す（2026-11-28 MITSUさん「全て高いEXPを」「活動の分野の番付」）
@@ -3021,7 +3041,7 @@ function vBlog(){const L=BLOG().slice().sort((a,b)=>b.t-a.t),CAN=ADMIN||!!(windo
     try{if(fl&&navigator.canShare&&navigator.canShare({files:[fl]}))await navigator.share({...d,files:[fl]});else if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.text+'\n'+d.url);toast('この機械では共有画面が出ないので、文章をコピーしました')}}catch(e){if(e&&e.name!=='AbortError')toast('送れませんでした')}});
   document.querySelectorAll('[data-bline]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bline);window.open('https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(blogUrl(x))+'&text='+encodeURIComponent(blogText(x)),'_blank','noopener')});
   document.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bx);window.open('https://x.com/intent/post?text='+encodeURIComponent(blogText(x))+'&url='+encodeURIComponent(blogUrl(x)),'_blank','noopener')});
-  document.querySelectorAll('[data-bboard]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bboard);BOARD().push({id:Date.now(),t:Date.now(),by:S.current,name:me().name,byT:ADMIN?TN():null,anon:false,cat:'etc',text:`📝 blog「${x.title}」\n${(x.body||'').slice(0,200)}`,love:[]});save();toast('掲示板に貼りました')});
+  document.querySelectorAll('[data-bboard]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bboard);if(bShared()){try{await KQB.put({byT:ADMIN?TN():null,anon:false,cat:'etc',text:`📝 blog「${x.title}」\n${(x.body||'').slice(0,200)}`});toast('掲示板に貼りました')}catch(e){toast('掲示板に貼れませんでした');console.warn('board blog',e)}return}BOARD().push({id:Date.now(),t:Date.now(),by:S.current,name:me().name,byT:ADMIN?TN():null,anon:false,cat:'etc',text:`📝 blog「${x.title}」\n${(x.body||'').slice(0,200)}`,love:[]});save();toast('掲示板に貼りました')});
   document.querySelectorAll('[data-bgdel]').forEach(b=>b.onclick=()=>{S.blog=BLOG().filter(x=>x.id!=b.dataset.bgdel);save();toast('記事を消しました');vBlog()});
   $('#bgBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)}}
 function bgEntry(){if(tab!=='feed'||document.getElementById('bgent'))return;const be=document.getElementById('bent');if(!be)return;const b=document.createElement('button');b.type='button';b.id='bgent';b.className='phent bgent';b.innerHTML=`📝 キタエル・blog <small>${BLOG().length?BLOG().length+'本の記事':'ジムの記事'}</small>`;b.onclick=()=>{tab='blog';render();window.scrollTo(0,0)};be.after(b)}
@@ -3034,10 +3054,11 @@ function qNav(){if(tab!=='hero'||document.getElementById('qnav'))return;const v=
   const d=document.createElement('nav');d.id='qnav';d.className='qnav';d.innerHTML=it.map(([t,i,l,n])=>`<button type="button" data-q="${t}"><b>${i}</b><span>${l}</span>${n?`<i class="nbadge">${n}</i>`:''}</button>`).join('');
   v.insertBefore(d,v.firstChild);d.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{tab=b.dataset.q;render();window.scrollTo(0,0)})}
 function entRow(){let d=document.getElementById('entrow');if(!d){d=document.createElement('div');d.id='entrow';d.className='entrow'}
-  const nb=BOARD().length,ng=BLOG().length;
+  const nb=bCount(),ng=BLOG().length;
   d.innerHTML=`<button type="button" data-ent="photo" class="${tab==='photo'?'on':''}">📷<b>キタエル<br>写真館</b><small>写真・動画</small></button><button type="button" data-ent="board" class="${tab==='board'?'on':''}">📌<b>キタエル<br>掲示板</b><small>${nb?nb+'件':'情報交換'}</small></button><button type="button" data-ent="blog" class="${tab==='blog'?'on':''}">📝<b>キタエル・<br>blog</b><small>${ng?ng+'本の記事':'ジムの記事'}</small></button><button type="button" data-ent="cinema" class="${tab==='cinema'?'on':''}">🎬<b>絵本映画館<br>ミドリ座</b><small>絵本の映画館</small></button>`;d.classList.add('e4');
   let at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');const kf=document.getElementById('kqfind');if(kf){if(at.nextElementSibling!==kf)at.after(kf);at=kf}/* 2026-11-28 MITSUさん：🔍 機能をさがす は写真館などのカードの上 */if(at.nextElementSibling!==d)at.after(d);
   d.querySelectorAll('[data-ent]').forEach(b=>b.onclick=()=>{tab=b.dataset.ent;render();window.scrollTo(0,0)})}
+window.kqEntRow=entRow;
 const _r5=render;render=function(){if(tab==='cinema'){renderTabs();if(window.vCinema)vCinema();else{const v=document.getElementById('view');if(v)v.innerHTML='<p style="padding:20px">ミドリ座を準備中…</p>'}try{newsLine();entRow();sw()}catch(e){}return}if(tab==='blog'){renderTabs();vBlog();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='board'){renderTabs();vBoard();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='photo'){renderTabs();vPhoto();try{newsLine();entRow();sw()}catch(e){}return}if(tab==='news'&&!ADMIN){renderTabs();vNews();try{newsLine();entRow();sw()}catch(e){}return}const r=_r5.apply(this,arguments);try{newsCard();newsNav();newsAdmin();entRow()}catch(e){console.warn(e)}return r};
 // ===== サブページの「もどる」ボタン =====
 const SUBP=['photo','board','blog','news','zukan','mypage','cinema'];let lastMain='hero';window.KQ_SUB={last:()=>lastMain};
@@ -3391,6 +3412,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="iwai.js"></script>
 <script src="report.js"></script>
 <script src="board.js"></script>
+<script src="keiji.js"></script>
 <script src="staff.js"></script>
 <script src="kaigi.js"></script>
 <script src="voice.js"></script>
