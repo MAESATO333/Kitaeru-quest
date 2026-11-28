@@ -140,11 +140,41 @@ const KW=[null,
  'どうせ無理,どうせ,あきらめ,諦め,絶望,生きる意味,何もしたくない,やる気が出ない,無気力,もう無理,疲れ果て,消えたい',
  'こわい,怖い,恐怖,逃げたい,閉じこもり,何も感じない,わからない不安,混乱,パニック,ひとりにして,孤立,誰とも会いたくない'].map(x=>x?x.split(','):null);
 window.KQ_KOKORO_kw=t=>{const s=kwGuess(t);return s?s+':'+ST[s].w:'none'};
-// ことばだけでの見当
-function kwGuess(text){const t=String(text||'').replace(/\s/g,'');let best=0,bs=0;
-  ST.forEach((x,i)=>{if(!x)return;let sc=0;const words=(x.w+'・'+x.y).split(/[・（）()]/).map(w=>w.trim()).filter(w=>w.length>=2).concat(KW[i]||[]);
-    words.forEach(w=>{if(t.includes(w))sc+=w.length+(i>=20?2:0)});if(sc>bs||(sc===bs&&sc>0&&i>best)){bs=sc;best=i}});return best||0}
-
+// 2026-11-28 MITSUさん「近い気持ちをさがす が動かない」：ふだんの言い方（疲れた・眠れない・痛い など）で見つからず
+// 「見つけられませんでした」になることが多かった → ①ひらがな・カタカナを同じに ②ふだんの言い方を足す（KW2）
+// ③候補を3つまで出して本人がえらぶ（ルール15③）。見つからない時は、天気からえらぶよう案内する（文字の似ている度合いで当てるのは、まちがいが多いのでやめた）。AIなし・費用0。
+const KW2=[null,
+ 'よかった,良かった,ほめられ,褒められ,できた！,やった！,楽しかった,充実,スッキリした,すっきりした,気持ちよかった,気持ちいい,生まれ変わ',
+ 'がんばる,頑張る,がんばった,頑張った,やるぞ,目標,自己ベスト,負けない,燃えて',
+ '楽しみにして,新しいこと,やってみたい,元気,調子が良,体が軽い,からだが軽い,すっきり,スッキリ,爽快,そうかい,気分上々',
+ 'まかせ,任せ,大丈夫だと思,信頼して,安心',
+ 'なんとかなりそう,前向き,よくなって,良くなって,上向き,いける',
+ '楽しみ,予定,旅行,週末,イベント,お出かけ,わくわく',
+ '普通,ふつう,いつも通り,いつもどおり,変わらない,まあまあ,特にない,とくにない,ぼちぼち,のんびり,ゆっくり',
+ '疲労,ひろう,眠い,ねむい,ねむたい,眠たい,だる,疲れ,つかれ,くたくた,ヘトヘト,へとへと,寝不足,ねぶそく,体が重い,からだが重い,重たい,やる気が出ない,気が乗らない,ゴロゴロ,ごろごろ,暇,ひま',
+ '忙しい,いそがしい,バタバタ,ばたばた,時間がな,間に合わ,追われ,詰まって,イラっ,イラッ,いらっ,うるさい,渋滞,待たされ',
+ '最悪,さいあく,ついてない,ツイてない,嫌なこと,いやなこと,うまくいかない,うまくいかなかった,できなかった,失敗,ミス,落ちた,負けた,太った,ふとった,体重が増え,増えてた,変わらなかった,効果がない,結果が出ない',
+ '物足りない,足りない,もっと,満足できない,何か違う,なんか違う,張り合い,やりがいがない',
+ 'モヤモヤ,もやもや,わからない,分からない,迷って,まよって,悩んで,なやんで,どうしよう,本当に,ほんとうに',
+ '痛い,いたい,痛み,ケガ,けが,怪我,腰,膝,ひざ,肩こり,頭痛,ずつう,具合,体調,病院,検査,眠れない,ねむれない,寝れない,不安,心配,緊張,こわい気がする,ドキドキ',
+ '腹立つ,はらたつ,むかつく,ムカつく,怒っ,おこっ,頭にくる,あたまにくる,イライラする,ケンカ,けんか,喧嘩',
+ '食べすぎ,食べ過ぎ,たべすぎ,飲みすぎ,飲み過ぎ,のみすぎ,サボった,さぼった,休んじゃった,行けなかった,いけなかった,ダメだ,だめだ,自分のせい,反省',
+ '悲しい,かなしい,さみしい,寂しい,さびしい,泣い,ないた,つらい,辛い,しんどい,落ち込,おちこ,元気が出ない,元気がない,気分が沈',
+ '悔しい,くやしい,見返し,仕返し,やり返',
+ 'キレそう,キレた,爆発,激怒,許せない,ゆるせない',
+ 'うらやましい,羨ましい,比べ,くらべ,あの人は,私なんか,わたしなんか,嫌い,きらい,自己嫌悪',
+ '自信がない,自信ない,価値,役に立たない,だめな人,ダメな人,必要とされ',
+ 'もう無理,もうむり,あきらめ,諦め,どうでもいい,何もしたくない,なにもしたくない,消えたい,きえたい,生きる意味',
+ 'こわい,怖い,逃げたい,にげたい,パニック,何も感じない,なにも感じない,会いたくない,ひとりにして'].map(x=>x?x.split(','):null);
+const hira=s=>String(s||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　、。！!？?…・「」（）()]/g,'').toLowerCase();
+let WL=null;// 段階ごとのことば（ひらがなにそろえたもの）
+function wl(){if(WL)return WL;WL=ST.map((x,i)=>{if(!x)return null;const a=(x.w+'・'+x.y).split(/[・（）()]/).map(w=>w.trim()).filter(w=>w.length>=2).concat(KW[i]||[],KW2[i]||[]);return [...new Set(a.map(hira).filter(w=>w.length>=2))]});return WL}
+// 点数の高い順に段階を返す（ことばの一致だけ）
+function kwRank(text){const t=hira(text);if(t.length<2)return [];const L=wl(),sc=[];
+  L.forEach((ws,i)=>{if(!ws)return;let v=0;ws.forEach(w=>{if(t.includes(w))v+=w.length+(i>=20?2:0)});if(v)sc.push([i,v])});
+  return sc.sort((a,b)=>b[1]-a[1]||b[0]-a[0]).map(x=>x[0])}
+// ことばだけでの見当（いちばん近い1つ）
+function kwGuess(text){return kwRank(text)[0]||0}
 // ---------- 返事（相棒）----------
 // CLAUDE.md ルール13：毎回ちがう文（パーツの組み合わせ・1段階ごとに1000通り以上）、EXPにふれて次へのワクワク、心理に配慮。AIは使わない。
 // 文は記録した時に1回だけ作って、その記録（x.r：この端末だけ）に残す。この端末で最近の300通と同じ組み合わせは選ばない。
@@ -197,7 +227,7 @@ function css(){if(document.getElementById('kkrcss'))return;const st=document.cre
 .kkst button.sel{border-color:#5aa52a;background:#f2fbe8}
 .kkai{margin:10px 0 4px;border-top:1px dashed #ddd;padding-top:9px}.kkai textarea{width:100%;box-sizing:border-box;min-height:54px;border-radius:10px;border:1px solid #ccc;padding:7px;font-size:14px}
 .kkai .kkrow{display:flex;gap:6px;margin-top:5px;align-items:center;flex-wrap:wrap}.kkai .kkrow button{border:1px solid #5aa52a;background:#fff;color:#2f6b12;border-radius:10px;padding:7px 10px;font-weight:700;cursor:pointer}
-.kkai small{color:#888;font-size:11px}.kkaim{font-size:13px;color:#2f6b12;margin-top:4px}
+.kkai small{color:#888;font-size:11px}.kkaim{font-size:13px;color:#2f6b12;margin-top:4px}.kkcand{margin-top:4px}.kkcand button{font:inherit;font-size:13px;margin:3px 4px 0 0;padding:4px 10px;border:1.5px solid #9ccc3c;border-radius:999px;background:#fff;color:#2f6b12}
 .kkzoom{display:flex;gap:6px;margin:4px 0 8px}.kkzoom button{flex:1;border:1.5px solid #ddd;background:#fff;border-radius:10px;padding:7px;font-weight:700;cursor:pointer;font-size:13px}.kkzoom button.on{border-color:#4a7fc1;background:#eef5ff}
 .kkok{display:flex;gap:6px;margin-top:10px}.kkok button{flex:1;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
 .kkok .go{background:#5aa52a;color:#fff}.kkok .go:disabled{background:#c8d8bb}.kkok .no{background:#eee;color:#555;flex:.5}
@@ -247,10 +277,13 @@ function draw(){const d=document.getElementById('kksh'),m=me();if(!d||!m)return;
   bindHelp(d,m);
   const ta=d.querySelector('#kkta');ta.oninput=()=>{SH.note=ta.value};
   d.querySelector('#kkno').onclick=()=>{if(SH.ctx==='post'){m.moodSkip=m.moodSkip||{};m.moodSkip[dk(now0())+SH.prog]=1;save()}close()};
-  d.querySelector('#kkaibt').onclick=async e=>{const t=ta.value.trim(),out=d.querySelector('#kkaim');if(t.length<2){ta.focus();return}e.target.disabled=true;out.textContent='🔍 さがしています…';
-    let g=null;try{if(!KK_AI)throw 0;g=await aiGuess(t)}catch(er){const s=kwGuess(t);if(s)g={s,r:'ことばから見つけました',kw:1}}
-    if(!g){out.textContent='見つけられませんでした。上の天気からえらんでね';e.target.disabled=false;return}
-    SH.s=g.s;SH.band=bandOf(g.s).k;SH.ai=g.kw?0:1;keep();draw();const o2=document.getElementById('kkaim');if(o2)o2.textContent=`${SH.ai?'🤖':'🔍'}「${ST[g.s].e} ${ST[g.s].w}」かな？（${g.r}）ちがったら、ほかのをえらんでね`};
+  d.querySelector('#kkaibt').onclick=async e=>{const btn=e.currentTarget,t=ta.value.trim(),out=d.querySelector('#kkaim');SH.note=ta.value;
+    if(t.length<2){out.textContent='✍ 上の欄に、いまの気持ちを2文字以上 書いてから押してね';ta.focus({preventScroll:true});return}btn.disabled=true;out.textContent='🔍 さがしています…';
+    let g=null,R=[];try{if(!KK_AI)throw 0;g=await aiGuess(t)}catch(er){R=kwRank(t);if(R[0])g={s:R[0],r:'ことばから見つけました',kw:1}}
+    if(!g){out.textContent='ぴったりの気持ちが見つかりませんでした。上の天気から、近いものをえらんでね';btn.disabled=false;return}
+    SH.s=g.s;SH.band=bandOf(g.s).k;SH.ai=g.kw?0:1;SH.cand=R.slice(1,3);keep();draw();const o2=document.getElementById('kkaim');
+    if(o2){o2.innerHTML=`${SH.ai?'🤖':'🔍'}「${ST[g.s].e} ${E(ST[g.s].w)}」かな？ ちがったら、ほかのをえらんでね${SH.cand.length?`<div class="kkcand">ほかの候補：${SH.cand.map(i=>`<button type="button" data-kkc="${i}">${ST[i].e} ${E(ST[i].w)}</button>`).join('')}</div>`:''}`;
+      o2.querySelectorAll('[data-kkc]').forEach(b=>b.onclick=()=>{const i=+b.dataset.kkc;SH.s=i;SH.band=bandOf(i).k;SH.ai=0;keep();draw();const o3=document.getElementById('kkaim');if(o3)o3.textContent=`🔍「${ST[i].e} ${ST[i].w}」をえらびました`})}};
   d.querySelector('#kkgo').onclick=()=>{if(!SH.s)return;const s=SH.s;record(m,s,SH.ctx,SH.prog,SH.zoom,SH.note,SH.ai);close();
     const x=ST[s];if(x.low)setTimeout(()=>say('🫶 教えてくれてありがとう。'),50);
     try{if(tab==='hero')render();else placeLogBar()}catch(e){}

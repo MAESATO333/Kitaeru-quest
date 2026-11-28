@@ -94,14 +94,16 @@ const css=document.createElement('style');css.textContent=`
 // =====================================================================
 // ゲスト側
 // =====================================================================
-let MYIW=null,MYIWT=0,MYJOIN=null,loadingIw=false;
+let MYIW=null,MYIWT=0,MYJOIN=null,MYBD=null,loadingIw=false;
 async function loadMine(force){
   if(!isG()||loadingIw)return;if(!force&&MYIW&&(kqFresh('iwaiG')||Date.now()-MYIWT<120000))return;loadingIw=true;
   try{const q=await fs().collection('iwai').where('uid','==',AUTH.user.uid).get();const a=[];q.forEach(d=>a.push(d.data()));MYIW=a;MYIWT=Date.now();kqMark('iwaiG')}catch(e){console.warn('iwai',e);MYIW=MYIW||[]}
+  // 2026-11-28 MITSUさん：お誕生日はトレーナーが記入する（iwaiMe/{本人ID}.bd）。ゲストの画面では聞かない・出さない
+  if(MYBD==null){try{const r=await fs().doc('iwaiMe/'+AUTH.user.uid).get();const b=r.exists?String(r.data().bd||''):'';MYBD=/^\d{2}-\d{2}$/.test(b)?b:''}catch(e){MYBD=''}}
   if(MYJOIN==null){try{const r=await fs().doc('roles/'+AUTH.user.uid).get();const x=r.exists?r.data():{};const t=x.joinAt||x.t;MYJOIN=t?ymdOf(new Date(t)):''}catch(e){MYJOIN=''}}
   loadingIw=false;
 }
-function myBday(m){return m.bday||''}
+function myBday(m){return MYBD||m.bday||''}
 // 自分の、いまお祝い中のできごと（当日〜6日後）
 function myEvents(m){
   const out=[],have={};
@@ -201,16 +203,14 @@ function placeGuest(){
   if(isAdm()&&!(window.PREVIEW_GUEST))return;const m=me();if(!m||m.tr)return;const v=document.getElementById('view');if(!v)return;
   ['iwg','iwmp'].forEach(id=>{const o=document.getElementById(id);if(o)o.remove()});
   if(tab==='hero'){
-    const w=document.createElement('div');w.id='iwg';w.innerHTML=iwCard(m)+bdAsk(m)+(fb()&&!isG()?'':vocCard(m));if(!w.innerHTML.trim())return;
+    const w=document.createElement('div');w.id='iwg';w.innerHTML=iwCard(m)+(fb()&&!isG()?'':vocCard(m));/* 「お誕生日を教えてね」はゲストに出さない（トレーナーが記入、2026-11-28 MITSUさん） */if(!w.innerHTML.trim())return;
     const a=document.getElementById('rkc')||document.getElementById('snapgo')||v.querySelector('.scene');a?a.after(w):v.prepend(w);bindBd(w,m);bindVoc(w,m);
     autoOpen(m);
   }else if(tab==='mypage'){
     const s=v.querySelector('.mysum');const w=document.createElement('div');w.id='iwmp';
     const c=VCFG||{};
-    w.innerHTML=`<div class="iwc"><div class="iwt">🎂 お誕生日</div>${myBday(m)?`<div class="iwh">${+m.bday.slice(0,2)}月${+m.bday.slice(3,5)}日</div><small>この日に、お野菜十勇士とトレーナーのみんなからお祝いが届きます。</small>`:`<small>登録すると、お誕生日にお祝いが届きます（月と日だけ）。</small>`}
-      <div>${bdSel(m.bday||'')}<button type="button" class="btn-main" data-bdsave>${myBday(m)?'変える':'登録する'}</button>${myBday(m)?' <button type="button" data-bdclr style="font-size:12px">消す</button>':''}</div></div>
-      ${c.google?`<div class="vocc"><div class="iwt">⭐ 333GYMの口コミ</div><small>よかったら、Googleに口コミを書いてください。書くかどうかは自由です。</small><div class="rvb"><a class="g" href="${E(c.google)}" target="_blank" rel="noopener">⭐ Googleで口コミを書く</a></div></div>`:''}`;
-    const card=s&&s.closest('.card');card?card.after(w):v.appendChild(w);bindBd(w,m);
+    w.innerHTML=`${c.google?`<div class="vocc"><div class="iwt">⭐ 333GYMの口コミ</div><small>よかったら、Googleに口コミを書いてください。書くかどうかは自由です。</small><div class="rvb"><a class="g" href="${E(c.google)}" target="_blank" rel="noopener">⭐ Googleで口コミを書く</a></div></div>`:''}`;
+    if(!w.innerHTML.trim())return;const card=s&&s.closest('.card');card?card.after(w):v.appendChild(w);
   }
 }
 function autoOpen(m){const ev=myEvents(m).filter(e=>!(m.iwaiGot||{})[e.key]);if(!ev.length||document.getElementById('iwov'))return;
@@ -225,17 +225,36 @@ async function loadT(force){
   try{const db=fs();const from=ymdOf(new Date(Date.now()-10*DAY));
     const [r,p,b,w]=await Promise.all([kqRoles(),kqCol('profiles').catch(()=>null),db.collection('iwaiMe').get().catch(()=>null),db.collection('iwai').where('date','>=',from).get().catch(e=>{T.err=e.code||'err';return null})]);
     const P={},B={},W=[];if(p)p.forEach(d=>P[d.id]=d.data());if(b)b.forEach(d=>B[d.id]=d.data());if(w)w.forEach(d=>W.push(Object.assign({_id:d.id},d.data())));
-    const ev=[];
+    const ev=[],mem=[],sync=[];
     r.forEach(d=>{const x=d.data();if(d.id.startsWith('g_')||x.role!=='member')return;const pf=P[d.id]||{},name=pf.name||x.name||x.email||'（名前なし）',coach=pf.coach||x.coach||'';
+      // 名簿（ゲスト名簿の生年月日）にあるのにゲストのアプリへまだ届いていない誕生日は、iwaiMe に写す（ゲストのアプリはここを読む）
+      if(pf.birth&&/^\d{4}-\d{2}-\d{2}$/.test(pf.birth)&&(B[d.id]||{}).bd!==pf.birth.slice(5))sync.push([d.id,name,pf.birth.slice(5)]);
+      mem.push({uid:d.id,name,coach,bd:(pf.birth&&/^\d{4}-\d{2}-\d{2}$/.test(pf.birth))?pf.birth.slice(5):((B[d.id]||{}).bd||'')});
       const bd=(pf.birth&&/^\d{4}-\d{2}-\d{2}$/.test(pf.birth))?pf.birth.slice(5):((B[d.id]||{}).bd||'');
-      const o=occ(bd,KEEP,AHEAD);if(o)ev.push({uid:d.id,name,coach,kind:'bd',year:o.year,date:o.date,k:o.k,src:pf.birth?'名簿':'本人'});
+      const o=occ(bd,KEEP,AHEAD);if(o)ev.push({uid:d.id,name,coach,kind:'bd',year:o.year,date:o.date,k:o.k,src:pf.birth?'名簿':'トレーナー記入'});
       const jd=(pf.joinDate&&/^\d{4}-\d{2}-\d{2}$/.test(pf.joinDate))?pf.joinDate:(x.joinAt||x.t?ymdOf(new Date(x.joinAt||x.t)):'');
       if(jd){const a=occ(jd.slice(5),KEEP,AHEAD,+jd.slice(0,4));if(a)ev.push({uid:d.id,name,coach,kind:'ann',year:a.year,date:a.date,k:a.k,n:a.year-+jd.slice(0,4)})}});
     ev.forEach(e=>{e.key=`${e.uid}_${e.kind}_${e.year}`;e.msgs=W.filter(x=>x.uid===e.uid&&x.kind===e.kind&&x.year===e.year)});
-    ev.sort((a,b)=>a.k-b.k||a.name.localeCompare(b.name,'ja'));T.ev=ev;T.at=Date.now();kqMark('iwaiT');
+    ev.sort((a,b)=>a.k-b.k||a.name.localeCompare(b.name,'ja'));T.ev=ev;T.mem=mem.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.at=Date.now();kqMark('iwaiT');
+    sync.slice(0,30).forEach(([u,n,bd])=>putBd(u,n,bd).catch(e=>console.warn('iwaiMe sync',e)));
   }catch(e){console.warn('iwai',e);T.err=e.code||'err';T.ev=T.ev||[]}
   T.busy=0;try{drawT();line()}catch(e){console.warn(e)}
 }
+// トレーナーがゲストのお誕生日（月日だけ）を記入する（2026-11-28 MITSUさん）。ゲストのアプリは iwaiMe/{本人ID} を読んでお祝いする
+function putBd(uid,name,bd){return fs().doc('iwaiMe/'+uid).set({name:name||'',bd:bd||'',t:Date.now(),by:TN()})}
+window.kqPutBd=(uid,name,birth)=>{if(!isTr()||!uid||!/^\d{4}-\d{2}-\d{2}$/.test(birth||''))return;putBd(uid,name,birth.slice(5)).catch(e=>console.warn('iwaiMe',e))};
+const BDF={uid:''};
+function bdForm(){const L=T.mem||[];if(!L.length)return '';const sel=L.find(x=>x.uid===BDF.uid);
+  return `<div class="iwr" id="iwbdf"><div class="iwn">🎂 ゲストのお誕生日を記入（トレーナー）</div>
+   <small class="muted">お誕生日は、ゲストに聞かずにトレーナーが入れます（月と日だけ・年齢は出しません）。ゲストの画面には出ません。当日にお祝いが届きます。</small>
+   <div style="margin-top:6px"><select data-bdg><option value="">ゲストをえらぶ</option>${L.map(x=>`<option value="${E(x.uid)}" ${x.uid===BDF.uid?'selected':''}>${E(x.name)}${x.bd?`（${+x.bd.slice(0,2)}/${+x.bd.slice(3,5)}）`:''}</option>`).join('')}</select></div>
+   <div style="margin-top:6px">${bdSel(sel&&sel.bd||'')}<button type="button" class="btn-main" data-bdtr>保存</button></div></div>`}
+function bindBdForm(box){const f=box.querySelector('#iwbdf');if(!f)return;
+  const g=f.querySelector('[data-bdg]');g.onchange=()=>{BDF.uid=g.value;drawT()};
+  f.querySelector('[data-bdtr]').onclick=async ev=>{const b=ev.currentTarget,x=(T.mem||[]).find(y=>y.uid===BDF.uid);if(!x){toast('ゲストをえらんでください');return}
+    const M=f.querySelector('[data-bdm]').value,D=f.querySelector('[data-bdd]').value;if(!M||!D){toast('月と日をえらんでください');return}
+    const v=`${p2(M)}-${p2(D)}`;if(isNaN(new Date(`2024-${v}T00:00:00`))){toast('その日はありません');return}b.disabled=true;
+    try{await putBd(x.uid,x.name,v);x.bd=v;toast(`🎂 ${x.name}さんのお誕生日を ${+M}月${+D}日 で保存しました`);loadT(1)}catch(e){b.disabled=false;alert('保存できませんでした：'+(e.code||e.message)+'\nFirebaseのルール（iwaiMe）の貼りかえが必要かもしれません')}}}
 const mine=e=>e.msgs.find(x=>x.fromUid===AUTH.user.uid);
 function when(e){return e.k===0?'<b style="color:#e8452c">今日！</b>':e.k<0?`お祝い中（${-e.k}日前）`:`あと${e.k}日`}
 function rowT(e){const my=mine(e),wn=new Set(e.msgs.map(x=>x.from));const ed=OPEN[e.key];
@@ -251,9 +270,10 @@ function drawT(){
   if(inner.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA')return;
   if(!T.ev){inner.innerHTML='<p class="muted">読みこみ中…</p>';return}
   const L=T.ev;const sum=box.querySelector('summary small');const wait=L.filter(e=>!mine(e)).length;if(sum)sum.textContent=L.length?`30日以内 ${L.length}件・あなたのメッセージ待ち ${wait}件`:'30日以内のお祝いはありません';
-  inner.innerHTML=(T.err?`<p class="muted" style="color:#c0392b">メッセージの読みこみができません（${E(T.err)}）。Firebaseのルールを新しいもの（iwai 入り）に貼りかえて「公開」してください。</p>`:'')
-   +(L.length?L.map(rowT).join(''):'<p class="muted">30日以内のお誕生日・入会記念日はありません。名簿に「生年月日」「入会日」を入れると、ここに出ます（ゲストがマイページで入れたお誕生日も出ます）。</p>')
+  inner.innerHTML=bdForm()+(T.err?`<p class="muted" style="color:#c0392b">メッセージの読みこみができません（${E(T.err)}）。Firebaseのルールを新しいもの（iwai 入り）に貼りかえて「公開」してください。</p>`:'')
+   +(L.length?L.map(rowT).join(''):'<p class="muted">30日以内のお誕生日・入会記念日はありません。名簿に「生年月日」「入会日」を入れると、ここに出ます（上の「🎂 ゲストのお誕生日を記入」で入れたお誕生日も出ます）。</p>')
    +`<small class="muted" style="display:block;margin-top:6px">当日（から6日間）、ゲストのアプリに お野菜十勇士10人と トレーナー全員のお祝いが届き、+${EXP_IWAI}EXP のごほうびがつきます。書いていないトレーナーの分は、短い定型のお祝いになります。年齢は出しません。</small>`;
+  bindBdForm(inner);
   inner.querySelectorAll('[data-iwr]').forEach(r=>{const e=L.find(x=>x.key===r.dataset.iwr);if(!e)return;
     const ed=r.querySelector('[data-iwedit]');if(ed)ed.onclick=()=>{OPEN[e.key]={};drawT();const t=box.querySelector(`[data-iwr="${e.key}"] textarea`);if(t)t.focus()};
     const tx=r.querySelector('[data-iwtx]');
