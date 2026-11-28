@@ -70,18 +70,26 @@ if(typeof gain==='function'){const _g=gain;gain=function(m,st,xp,text){try{if(ty
 if(typeof vLog==='function'){const _v=vLog;vLog=function(){const r=_v.apply(this,arguments);try{recPanel()}catch(e){console.warn('pgnow',e)}return r}}
 // ---- ⑤ メニューを押した時だけ、ページの中身の先頭へ ----
 let jump=0;// 1＝本人がメニューを押した直後
+// ゲスト画面の冒険者（ホーム）は今まで通りいちばん上（ゲスト側は分かりやすいとMITSUさん確認ずみ）。
+// トレーナー画面（/admin）は上にトレーナー用のカードが多いので、冒険者でも見出しへ移る（2026-11-28 MITSUさん）。
+const noHead=()=>tab==='hero'&&!(typeof ADMIN!=='undefined'&&ADMIN);
 document.addEventListener('click',e=>{if(e.target.closest('#tabs button[data-t], #tabs2 button[data-t2], #myBtn'))jump=Date.now()},true);
 function head(){const v=document.getElementById('view');if(!v)return null;let h=document.getElementById('pghead');
  if(!h){h=document.createElement('div');h.id='pghead';h.setAttribute('role','heading');h.setAttribute('aria-level','1')}
- const [ic,n,sub,col]=info();if(!n||tab==='hero'){h.remove();return null}
+ const [ic,n,sub,col]=info();if(!n||noHead()){h.remove();return null}
  h.style.setProperty('--pc',col);
  h.innerHTML=`<div class="pgh1"><b>${E(ic)} ${E(n)}</b>${sub?`<small>${E(sub)}</small>`:''}</div><button type="button" class="pgtop" id="pgtop">▲ 上のお知らせ・検索</button>`;
  if(v.firstElementChild!==h)v.prepend(h);
  h.querySelector('#pgtop').onclick=()=>window.scrollTo(0,0);// 押した時だけ上へ
  return h}
-function go(){const t=jump;jump=0;if(!t||Date.now()-t>1500)return;const h=document.getElementById('pghead');if(!h||tab==='hero')return;
- const to=()=>{const y=h.getBoundingClientRect().top+window.scrollY-6;window.scrollTo(0,Math.max(0,y))};
- to();requestAnimationFrame(to);setTimeout(to,120);// 上にカードがあとから入っても見出しが先頭に来るように（押した直後だけ）
+function go(){const t=jump;jump=0;if(!t||Date.now()-t>1500)return;const h=document.getElementById('pghead');if(!h||noHead())return;
+ // 上のカード（通信簿・連絡・スタッフニュース・体験ページなど）が読みこみのあとから入っても、見出しが先頭に来るように、
+ // 押してから2.5秒のあいだだけ合わせ直す。本人が自分でスクロール・タッチしたら、そこでやめる（ルール3）。
+ let stop=false;const quit=()=>{stop=true};
+ ['touchstart','wheel','keydown'].forEach(ev=>window.addEventListener(ev,quit,{once:true,passive:true}));
+ const to=()=>{if(stop||!h.isConnected||noHead())return;
+  const y=Math.max(0,Math.round(h.getBoundingClientRect().top+window.scrollY-6));if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)};
+ to();requestAnimationFrame(to);[120,300,600,1000,1600,2500].forEach(ms=>setTimeout(to,ms));
  h.classList.remove('pgfl');void h.offsetWidth;h.classList.add('pgfl')}
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{bar();recPanel();head()}catch(e){console.warn('pgnow',e)}if(jump)setTimeout(()=>{try{go()}catch(e){}},0);return r};
 const css=document.createElement('style');css.textContent=`
