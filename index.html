@@ -2439,7 +2439,7 @@ function staffPanel(re){const v=document.getElementById('view');if(!v)return;let
    <ul class="snl">${L.slice(0,40).map(x=>`<li class="${x.t>seen?'new':''}"><span class="snk">${SNI[x.kind]||'📣'}</span><span>${esc(x.text)}<br><small>${snT(x.t)}${x.by?'・'+esc(x.by):''}</small></span></li>`).join('')||'<li class="muted">まだお知らせはありません。</li>'}</ul>`;
   d.open=op;d.ontoggle=()=>{if(d.open){S.snSeen=Date.now();save();staffLine()}}}
 // trainer account panel
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{if(AUTH.role==='trainer'&&tab==='guild')acctPanel();if(AUTH.role==='trainer'&&ADMIN){if(!window._snLoaded){window._snLoaded=1;loadSN();setInterval(loadSN,90000)}setTimeout(staffLine,0);if(tab==='guild')setTimeout(()=>staffPanel(),0)}}catch(e){console.warn(e)}return r};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{if(AUTH.role==='trainer'&&tab==='guild')acctPanel();if(AUTH.role==='trainer'&&ADMIN){if(!window._snLoaded){window._snLoaded=1;loadSN();setInterval(()=>{if(!document.hidden)loadSN()},180000)}setTimeout(staffLine,0);if(tab==='guild')setTimeout(()=>staffPanel(),0)}}catch(e){console.warn(e)}return r};
 function acctPanel(){const v=document.getElementById('view');if(!v||document.getElementById('acct'))return;const d=document.createElement('div');d.className='acct';d.id='acct';
   d.innerHTML=`<details class="acctd"><summary>👔 トレーナーを登録する <small>（普段は使いません・タップで開く）</small></summary><div class="muted" style="font-size:12px">ジムのトレーナーは、ここで登録した人だけが管理ページに入れます。<br>① 名前と、その人のメールアドレス（Gmailなら Gmail）を入れる → ②「トレーナーとして登録」を押す → ③ その人は「Googleでログイン」で入るだけ。<br>先にお客さんとして登録していても、トレーナーに切りかわります。</div>
   <div class="r2"><input id="an" placeholder="名前（例：佐藤みやこ）" maxlength="30"><select id="ar">${AUTH.owner?'<option value="trainer" selected>トレーナー</option>':''}<option value="member">会員</option></select></div>
@@ -3342,7 +3342,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    try{await firebase.firestore().doc('taiken/'+x.id).update(ch);Object.assign(x,ch);line();panel(1);
      if(ch.st&&typeof toast==='function')toast(`${x.name} さん：${TS[ch.st][1]}`)}catch(e){alert('保存できませんでした：'+(e.code||e))}}
  window.tkRefresh=load;
- const _rT=render;render=function(){const r=_rT.apply(this,arguments);try{if(isTr()){if(!window._tkLoaded){window._tkLoaded=1;load();setInterval(load,60000)}if(tab==='guild')setTimeout(()=>panel(),0)}}catch(e){console.warn(e)}return r};
+ const _rT=render;render=function(){const r=_rT.apply(this,arguments);try{if(isTr()){if(!window._tkLoaded){window._tkLoaded=1;load();setInterval(()=>{if(!document.hidden)load()},600000)}if(tab==='guild')setTimeout(()=>panel(),0)}}catch(e){console.warn(e)}return r};
 })();
 </script>
 <script src="quest10.js"></script>
@@ -3412,7 +3412,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    else if(isG()){const b=await fs().collection('gMsgs').where('uid','==',AUTH.user.uid).get();GM=[];b.forEach(d=>GM.push(Object.assign({id:d.id,_c:'gMsgs'},d.data())))}
    ok=1}catch(e){console.warn('msgs',e);ok=-1}
   TM.sort((x,y)=>(y.t||0)-(x.t||0));GM.sort((x,y)=>(y.t||0)-(x.t||0));busy=0;draw(1);if(ok===1)gSync()}
- function start(){if(started||!ready())return;started=1;load();setInterval(load,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
+ function start(){if(started||!ready())return;started=1;load();setInterval(()=>{if(!document.hidden)load()},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}
 
  // ---------- 未読 ----------
  const trIn=x=>x.from!==me()&&(x.to==='all'||x.to===me());
@@ -4000,17 +4000,17 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 (function(){if(typeof ADMIN==='undefined'||!ADMIN)return;let V={},ok=0,busy=0;
  const isTr=()=>window.AUTH&&AUTH.role==='trainer'&&window.firebase&&firebase.firestore;
  const day=o=>new Date(Date.now()+9*36e5-o*864e5).toISOString().slice(0,10);
- async function load(){if(!isTr()||busy)return;busy=1;try{const db=firebase.firestore();const a=await Promise.all([0,1,2,3,4,5,6].map(o=>db.doc('visits/taiken_'+day(o)).get()));V={};a.forEach((s,o)=>{V[o]=s.exists?s.data():{}});ok=1}catch(e){console.warn('visits',e);ok=-1}busy=0;line()}
+ async function load(t){if(!isTr()||busy)return;busy=1;try{const db=firebase.firestore();const os=t&&V[1]?[0]:[0,1,2,3,4,5,6];const a=await Promise.all(os.map(o=>db.doc('visits/taiken_'+day(o)).get()));if(!t||!V[1])V={};a.forEach((s,i)=>{V[os[i]]=s.exists?s.data():{}});ok=1}catch(e){console.warn('visits',e);ok=-1}busy=0;line()}
  function line(){let d=document.getElementById('vsline');if(!isTr()){if(d)d.remove();return}
   if(!d){d=document.createElement('details');d.id='vsline';d.className='vsd'}
   const n=o=>(V[o]&&V[o].n)||0,pv=o=>(V[o]&&V[o].pv)||0,w=[0,1,2,3,4,5,6].reduce((s,o)=>s+n(o),0);
   const op=d.open,T=V[0]||{},nowH=+new Date(Date.now()+9*36e5).toISOString().slice(11,13),HS=[];for(let x=Math.min(9,nowH);x<=Math.max(22,nowH);x++)HS.push(x);const mx=Math.max(1,...HS.map(x=>T['h'+String(x).padStart(2,'0')]||0));
   d.innerHTML=ok===-1?'<summary class="snline vsline"><b>👀 体験ページ訪問者</b><span>Firebaseのルールを新しいもの（visits 入り）に貼りかえて「公開」してください</span></summary>':`<summary class="snline vsline"><b>👀 体験ページ 今日</b><span><big>${n(0)}人</big>（表示 ${pv(0)}回）・昨日 ${n(1)}人・7日間 ${w}人 ▼時間別</span></summary>
-   <div class="vsh">${HS.map(x=>{const v=T['h'+String(x).padStart(2,'0')]||0;return `<div class="${x===nowH?'now':''}"><span>${x}時</span><i style="width:${v/mx*100}%"></i><b>${v}人</b></div>`}).join('')}<small>はじめて開いた人を、開いた時間で数えています（日本時間・30秒ごとに更新）</small></div>`;
+   <div class="vsh">${HS.map(x=>{const v=T['h'+String(x).padStart(2,'0')]||0;return `<div class="${x===nowH?'now':''}"><span>${x}時</span><i style="width:${v/mx*100}%"></i><b>${v}人</b></div>`}).join('')}<small>はじめて開いた人を、開いた時間で数えています（日本時間・2分ごとに更新）</small></div>`;
   d.open=op;
   const p=document.getElementById('snline')||document.getElementById('entrow')||document.querySelector('header');if(p&&p.nextElementSibling!==d)p.after(d)}
  window.vsRefresh=load;
- const _rV=render;render=function(){const r=_rV.apply(this,arguments);try{if(isTr()){if(!window._vsLoaded){window._vsLoaded=1;load();setInterval(load,30000)}setTimeout(line,0)}}catch(e){console.warn(e)}return r};
+ const _rV=render;render=function(){const r=_rV.apply(this,arguments);try{if(isTr()){if(!window._vsLoaded){window._vsLoaded=1;load();setInterval(()=>{if(!document.hidden)load(1)},120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(1)})}setTimeout(line,0)}}catch(e){console.warn(e)}return r};
 })();
 </script>
 <script src="staffchar.js"></script>
