@@ -37,7 +37,7 @@ async function load(force){if(T.busy||(!force&&(hid()||(T.gu&&(kqFresh('gsel')||
  T.busy=0;patch();stag()}
 async function loadCi(force){if(!force&&(hid()||kqFresh('gselCi')||Date.now()-T.ciAt<FRESH2))return;T.ciAt=Date.now();kqMark('gselCi');
  try{const from=ymd(Date.now()-60*D),q=await fs().collection('checkins').where('date','>=',from).get(),td=ymd(Date.now()),ci={},last={};
-  q.forEach(x=>{const v=x.data();if(!v.uid)return;if(v.date===td)ci[v.uid]=Object.assign({id:x.id},v);if(!last[v.uid]||v.date>last[v.uid])last[v.uid]=v.date});T.ci=ci;T.last=last}
+  q.forEach(x=>{const v=x.data();if(!v.uid)return;if(v.date===td)ci[v.uid]=Object.assign({id:x.id},v);if(!last[v.uid]||v.date>last[v.uid])last[v.uid]=v.date});T.ci=ci;T.last=last;T.ciOk=1}
  catch(e){console.warn('gsel ci',e)}nyu();stag()}
 const mine=g=>g.coach===TN();
 function opts(sel){const G=T.gu||[],a=G.filter(mine),b=G.filter(g=>!mine(g));const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&!mine(g)?`（担当：${E(g.coach)}）`:''}</option>`;
@@ -126,7 +126,7 @@ function nyu(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const 
 const STAG=10,snzK='kq-stag-snz';
 const snzG=()=>{try{return JSON.parse(localStorage.getItem(snzK)||'{}')}catch(e){return {}}};
 function stag(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('stag');
- if(!T.gu||!T.ciAt){if(d)d.remove();return}
+ if(!T.gu||!T.ciOk){if(d)d.remove();return}
  const td=ymd(Date.now()),dt=k=>{const a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]).getTime()},now=Date.now(),sz=snzG(),me0=TN();
  const L=(T.gu||[]).map(g=>{const l=T.last[g.uid];const a=l?Math.round((dt(td)-dt(l))/D):-1;
    const why=a>=STAG?`トレーニングに${a}日来ていません`:a<0&&(!g.t||now-g.t>=STAG*D)?`${STAG}日以上、来館の記録がありません`:'';return {g,a,why}})
