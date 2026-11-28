@@ -70,7 +70,7 @@ window.kqHwGive=(items,clear)=>{if(!isTr())return false;const sel=document.getEl
 window.kqHwGuests=()=>isTr()&&T.gu?guOpts(''):null;
 function stamp(id,k){const r=T.rep.find(x=>x.id===id),s=SK[k];if(!r||!s)return;const at=Date.now();
  fs().collection('hwRep').doc(id).update({st:'stamped',sk:k,xp:s[2],stAt:at,stT:TN()}).then(()=>{T.rep=T.rep.filter(x=>x.id!==id);
-  fs().collection('hana').add({mid:'',mname:r.gname||'',uid:r.uid,text:r.text||'',by:TN(),t:at}).catch(e=>console.warn('hana',e));
+  (kqDrop('hana'),fs().collection('hana')).add({mid:'',mname:r.gname||'',uid:r.uid,text:r.text||'',by:TN(),t:at}).catch(e=>console.warn('hana',e));
   tMsg(r,`${s[0]} 宿題「${line1(r.text).slice(0,40)}」に「${s[1]}」スタンプを押しました！ +${s[2]}EXP。この調子！`);
   say(`${s[0]} ${r.gname}さんに「${s[1]}」を押しました`);tDraw()}).catch(e=>{alert('押せませんでした：'+(e.code||e.message));tDraw()})}
 function close(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`${h.gname}さんの宿題を「終わり」にしますか？\nゲストの画面では「これまでの宿題」に入ります。`))return;

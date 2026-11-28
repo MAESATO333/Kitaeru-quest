@@ -58,7 +58,7 @@ function expIn(daily,mon){if(!daily)return null;const a=ymd(monStart(mon)),b=ymd
 // ---------- データを集める（担当トレーナーの端末で）----------
 const T={G:null,R:{},RP:{},err:'',mon:'',open:'',busy:0,loadedAt:0,bulk:0,rm:{}};
 async function loadBase(force){if(!isTr())return;if(T.G&&!force&&Date.now()-T.loadedAt<5*60000)return;
-  try{const a=await FS().collection('guests').get();T.G=[];a.forEach(d=>T.G.push(Object.assign({id:d.id},d.data())));
+  try{const a=await kqCol('guests');T.G=[];a.forEach(d=>T.G.push(Object.assign({id:d.id},d.data())));
     /* 同じ名前のゲストが2つあっても1人として出す（2026-11-28 MITSUさん「同じアカウントが2人分」）。通信簿がある方→担当が入っている方→古い方を残す */
     T.base0=T.G;T.G=dedupG(T.G);T.err=''}catch(e){T.G=T.G||[];T.err=e.code||'err'}
   try{const r=await kqRoles();T.R={};r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)T.R[norm(x.name)]=d.id})}catch(e){}
@@ -83,7 +83,7 @@ async function gather(g,mon){
       const up=Object.entries(by).map(([ex,v])=>({ex,from:v[0],to:Math.max(...v)})).filter(x=>x.to>x.from).sort((p,q)=>(q.to-q.from)-(p.to-p.from));if(up[0])f.formUp=up[0]}}
   // 花マル（宿題）
   let hana=((st&&st.hana)||[]).filter(h=>inM(h.t));
-  try{const q=await FS().collection('hana').get();q.forEach(d=>{const h=d.data();if(!inM(h.t))return;if(!((uid&&h.uid===uid)||norm(h.mname)===norm(g.name)))return;if(!hana.some(x=>Math.abs(x.t-h.t)<60000))hana.push(h)})}catch(e){}
+  try{const q=await kqCol('hana');q.forEach(d=>{const h=d.data();if(!inM(h.t))return;if(!((uid&&h.uid===uid)||norm(h.mname)===norm(g.name)))return;if(!hana.some(x=>Math.abs(x.t-h.t)<60000))hana.push(h)})}catch(e){}
   f.hana=hana.length;f.hanaTxt=hana.map(h=>String(h.text||'').split(/\n/)[0].slice(0,40)).filter(Boolean).slice(0,3);
   // 🔐 担当トレーナーの記録簿（担当だけ読める）→ 良い文だけ
   try{const q=await FS().collection('ledger').where('gid','==',g.id).get();q.forEach(d=>{const x=d.data();if(!inM(x.t)||x.kind==='care'||x.kind==='body')return;f.memo.push(...posOnly(x.text))})}catch(e){}

@@ -14,11 +14,13 @@ window.kqFresh=k=>(k in L)&&(slot()===null||L[k]===slot());
 window.kqMark=k=>{L[k]=slot()};
 // 時間割で自動に読み直すものを登録する（fn は読みこめたら kqMark(k) を呼ぶ）
 window.kqAuto=(k,fn)=>{if(!R.some(x=>x.k===k))R.push({k,fn})};
-// 名簿（Firestore roles）は1回だけ読んで、アプリの中のみんなで使う（2026-11-28 MITSUさん「7か所別々読みを1か所に」）
-// 時間割どおりに読み直す。force=true（名簿を直す画面）の時は読み直して、みんなの分も新しくする。読めなかった時は覚えない
-let RS=null,RP=null;
-window.kqRoles=function(force){if(!force&&RS&&kqFresh('roles'))return Promise.resolve(RS);if(RP)return RP;
-  RP=firebase.firestore().collection('roles').get().then(s=>{RS=s;kqMark('roles');RP=null;return s},e=>{RP=null;throw e});return RP};
+// 名簿（Firestore roles）などの「全部を読む」ものは1回だけ読んで、アプリの中のみんなで使う（2026-11-28 MITSUさん「別々読みを1か所に」）
+// 時間割どおりに読み直す。force=true の時は読み直して、みんなの分も新しくする。読めなかった時は覚えない。書きこんだ時は kqDrop で忘れる
+const CS={},CP={};
+window.kqCol=function(c,force){const k='col_'+c;if(!force&&CS[c]&&kqFresh(k))return Promise.resolve(CS[c]);if(CP[c])return CP[c];
+  CP[c]=firebase.firestore().collection(c).get().then(s=>{CS[c]=s;kqMark(k);CP[c]=null;return s},e=>{CP[c]=null;throw e});return CP[c]};
+window.kqDrop=c=>{delete CS[c]};
+window.kqRoles=force=>kqCol('roles',force);
 function tick(){if(document.hidden)return;R.forEach(x=>{if(!kqFresh(x.k))try{x.fn()}catch(e){console.warn('auto',x.k,e)}})}
 setInterval(tick,60000);document.addEventListener('visibilitychange',tick);
 // ［🔄 最新にする］：全部をすぐ読み直す（10秒に1回まで）

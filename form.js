@@ -382,7 +382,7 @@ function bind(v,m){
     v.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const list=FS(m),f=list.find(x=>x.id===b.dataset.star);if(!f)return;const on=!f.model;list.forEach(x=>{if(gkey(x)===gkey(f))x.model=false});f.model=on;save();say(on?'⭐ お手本にしました':'お手本をはずしました');drawPage()});
     v.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const list=FS(m),i=list.findIndex(x=>x.id===b.dataset.del);if(i<0||!confirm(`${dstr(list[i].t)} の記録を消しますか？（写真・動画も消えます）`))return;const id=list[i].id;list.splice(i,1);idbDel('img:'+id);idbDel('vid:'+id);IMC.delete(id);save();drawPage()})}
   if(ADMIN&&window.AUTH&&AUTH.on&&AUTH.role==='trainer'&&!RS&&!RSload)loadRemote()}
-async function loadRemote(){RSload=true;try{const q=await firebase.firestore().collection('stats').get();const out=[];q.forEach(d=>{const x=d.data();if(x&&Array.isArray(x.forms)&&x.forms.length)out.push({uid:d.id,name:x.name||'ゲスト',forms:x.forms.map(expand).sort((a,b)=>a.t-b.t)})});
+async function loadRemote(){RSload=true;try{const q=await kqCol('stats');const out=[];q.forEach(d=>{const x=d.data();if(x&&Array.isArray(x.forms)&&x.forms.length)out.push({uid:d.id,name:x.name||'ゲスト',forms:x.forms.map(expand).sort((a,b)=>a.t-b.t)})});
   RS=out.sort((a,b)=>b.forms[b.forms.length-1].t-a.forms[a.forms.length-1].t)}catch(e){console.warn('forms',e);RS=[]}RSload=false;if(tab==='form'&&ST.step==='list'&&!ST.remote)drawPage()}
 
 // ---------- トレーナーへ届ける要約（写真なし）：index.html の stats 同期が使う ----------
