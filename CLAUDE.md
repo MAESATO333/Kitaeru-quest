@@ -350,7 +350,8 @@
 
 - 無料のSparkは1日 読み込み5万回・書き込み2万回・削除2万回まで。リセットは日本時間17時（夏時間の3月〜11月初めは16時）。
 - 毎日、リセットの30分前に Claude がプロジェクト「公式LINE 333YOGA・333GYM」で報告する（回数・上限の何%・リセットまでの見込み・多かった時間帯と原因の見当）。🟢50%未満／🟡50〜80%／🔴80%以上。🔴の時は原因と直し案（費用0）を添える。
-- 数字は司令塔が Cloud Monitoring から読む（megami-apps の `shireitou/src/fsusage.js`、画面 https://line-shireitou.goal0531.workers.dev/kq-usage ）。このアプリには何も足していない＝使用量をしらべるための読み込みは0回。
+- **いまのやり方＝毎日スクショ（0円、2026-11-28 MITSUさん決定）**：無料のSparkでは使用量の数字を自動で読めない（Googleが請求先の登録を求める）。16:27ごろ Claude がMITSUさんに Firebase の使用量の画面（https://console.firebase.google.com/project/kitaeru-quest/firestore/usage ）の写真をお願いし、写真から読んで報告する。
+- Blaze にした時だけ、司令塔が Cloud Monitoring から自動で読む（megami-apps の `shireitou/src/fsusage.js`、画面 https://line-shireitou.goal0531.workers.dev/kq-usage ）。このアプリには何も足していない＝使用量をしらべるための読み込みは0回。
 - **読み込みを足す・変える時は、次の日の報告で増えていないか確かめる。** 増えるつくり（ポーリング・全件読み）は「自動更新の時間割」のとおり足さない。
 - Blaze（有料・従量）は提案だけ。決めるのはMITSUさん（共通ルール5）。
 
