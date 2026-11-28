@@ -3105,6 +3105,7 @@ async function loadAdmin(force){const d=db();if(!d||!isTr())return;if(!force&&(b
   }catch(e){console.warn('bookings',e);BK=BK||[];window._bkErr=String(e&&e.code||e)}busy=0;lastLoad=Date.now();drawAdmin()}
 async function loadGuest(force){const d=db();if(!d||!window.AUTH||!AUTH.user||AUTH.role!=='member')return;if(!force&&(busy||GB&&(kqFresh('bk')||Date.now()-lastLoad<25000)))return;busy=1;await rmLoad();
   try{const q=await d.collection('bookings').where('uid','==',AUTH.user.uid).get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));GB=a;kqMark('bk')}catch(e){console.warn('bookings',e);GB=GB||[]}busy=0;lastLoad=Date.now();drawGuest()}
+window.kqMyBk=()=>GB;/* ゲスト本人の予約（読みこみずみの分だけ。hana.js が使う・読みこみは増やさない） */
 // 自動の読み直しは時間割（autoup.js）。予約を入力中は読み直さない
 kqAuto('bk',()=>{if(ADMIN&&window._bkD)return;if(ADMIN)loadAdmin();else loadGuest()});
 // 予約を変えた直後：司令塔が「333GYM予約 キタエル・クエスト」Googleカレンダーに書き直す（トレーナーの時だけ。2026-11-27 MITSUさん）
@@ -4051,6 +4052,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="recmsg.js"></script>
 <script src="hwmsg.js"></script>
 <script src="hw.js"></script>
+<script src="hana.js"></script>
 <script src="kqnews.js"></script>
 <script src="kokoro.js"></script>
 <script src="gsel.js"></script>
