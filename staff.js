@@ -68,7 +68,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    safe(async()=>{D.thanks=await all(db().collection('thanks').where('date','>=',addD(td,-400)))},'ありがとう'),
    safe(async()=>{D.now=await all(db().collection('staffNow'))},'いまのスタッフ'),
    safe(async()=>{D.shifts=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to))},'シフト'),
-   safe(async()=>{D.bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
+   safe(async()=>{D.bkAll=await all(db().collection('bookings').where('date','>=',from).where('date','<=',to));D.bk=D.bkAll.filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
    // 📅 社員それぞれのGoogleカレンダーの予定（司令塔がトレーナーかを確かめてから返す。キタエルには保存しない。2026-11-27 MITSUさん）
    (async()=>{try{const c=X.date||td,r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:addD(c,-14),to:addD(c,30)})});const j=await r.json().catch(()=>({}));D.gev=j.ok&&Array.isArray(j.items)?j.items:[];D.gevErr=j.failed&&j.failed.length?j.failed.join('、'):''}catch(e){console.warn('Googleカレンダー',e);D.gev=[]}})(),
    safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
@@ -120,6 +120,7 @@ function expRaw(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const got=tk.filter(t=>same(t.to,name)).length;x+=got*15;det.push(['🎁 ありがとうをもらった',got,'×15']);
   const gd=goals.reduce((a,g)=>a+(g.items||[]).filter(i=>i.done).length,0);x+=gd*30;det.push(['🎯 目標を達成',gd,'×30']);
   const ses=(same(name,TNm())?D.bkMine:D.bk).filter(b=>same(b.tr,name)&&bkDone(b)).length;x+=ses*10;det.push(['🏋 トレーニング・レッスン',ses,'×10']);
+  {const c=trCount(name,monOf(today()));const tk=c.n-(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(monOf(today()))&&bkDone(b)&&b.st!=='fu').length;x+=tk*TR_XP;det.push(['🏋 予定で入れたトレーニング（今月）',tk,'×'+TR_XP]);x+=c.g*GU_XP;det.push(['👥 担当したゲスト（今月・人数）',c.g,'×'+GU_XP])}
   const gt=D.gThanks.filter(t=>same(t.to,name)).length;x+=gt*20;det.push(['💌 ゲストからのありがとう',gt,'×20']);
   const gr=growthFor(name).length;x+=gr*10;det.push(['🌱 担当ゲストの成長（30日）',gr,'×10']);
   const sk=D.skills.find(z=>same(z.name,name));const sl=sk?Object.values(sk.lv||{}).reduce((a,n)=>a+(+n||0),0):0;x+=sl*50;det.push(['🌳 スキルの認定',sl,'×50']);
@@ -235,7 +236,9 @@ const st=document.createElement('style');st.textContent=`
 .ksall-c{border:1px solid #9c8aa8;min-height:120px}.ksall-h{background:#f3e9fa;text-align:center;font-weight:900;font-size:14px;color:#3c2350;padding:5px 2px;border-bottom:1px solid #9c8aa8}.ksall-h small{display:block;font-size:10.5px;font-weight:700;color:#6a5a75}
 .ksall ul{list-style:none;margin:0;padding:5px 6px;display:grid;gap:3px}.ksall li{font-size:12.5px;line-height:1.5;color:#24331a;display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0;min-height:24px}.ksall li b{font-weight:800;color:#3c2350;white-space:nowrap;flex:0 0 auto}.ksall li .tx{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.ksall li.mine .tx{text-decoration:underline dotted #c9b3db}.ksall li .pl{flex:0 0 auto}.ksall li small{flex:0 0 auto}.ksall li .tkx{flex:0 0 auto;margin-left:auto;width:22px;height:22px;padding:0;border:1px solid #d8c8e4;border-radius:50%;background:#fff;color:#8a6a9a;font-size:11px;line-height:20px;cursor:pointer}.ksall-h .ksadd{margin-left:6px;border:2px solid #8cc63f;background:#f3ffe0;color:#2c5a14;border-radius:10px;padding:0 7px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;vertical-align:1px}
 .ksall.big{grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr))}.ksall.big li{font-size:16px;min-height:30px}.ksall.big .ksall-h{font-size:17px;padding:8px 2px}.ksall.big .ksall-h small{font-size:12.5px}.ksall.big .pl{font-size:13px}.ksall.big li .tkx{width:28px;height:28px;font-size:13px;line-height:26px}
-.ksallp .ksall li{white-space:normal;align-items:flex-start}.ksallp .ksall li .tx{white-space:normal;overflow:visible}.ksall li.bk{color:#a8321c}.ksall li.g{color:#4a6a8a}.ksall li.none{color:#bbb;justify-content:center}.ksall .pl{display:inline-block;border:1px solid #c9b3db;border-radius:5px;padding:0 4px;font-size:11px;color:#5b2a75}
+.ksallp .ksall li{white-space:normal;align-items:flex-start}.ksallp .ksall li .tx{white-space:normal;overflow:visible}.ksall li.bk{color:#a8321c}.ksall li.g{color:#4a6a8a}.ksall li.none{color:#bbb;justify-content:center}.ksall li .pm{font-style:normal;margin-right:2px}.ksall li .mk{flex:0 0 auto;font-size:11px;font-weight:900;border-radius:6px;padding:0 4px;line-height:18px;color:#fff;background:#3f7d20}.ksall li .mk-late{background:#e8870e}.ksall li .mk-fu{background:#8a8f7a}.ksall li .mk-cxl{background:#c0392b}.ksall li .mk-cxlq{background:#fff;color:#c0392b;border:1px solid #c0392b}.ksall li.off .tx{text-decoration:line-through;color:#9a9a8a}
+.ksrk{border:2px solid #e3d4ee;border-radius:14px;background:#fff;padding:8px 10px;margin:10px 0}.ksrk h4{margin:0 0 6px;font-size:15px;color:#3c2350}.ksrk table{width:100%;border-collapse:collapse;font-size:13px}.ksrk th,.ksrk td{padding:4px 3px;border-bottom:1px solid #f0e6f6;text-align:center;white-space:nowrap}.ksrk td.n{text-align:left;font-weight:800}.ksrk tr.me td{background:#f3ffe0}.ksrk .bz{display:inline-block;min-width:44px;border-radius:8px;padding:0 4px;font-size:11.5px;font-weight:900;background:#f3e9fa;color:#5b2a75}.ksrk tr.r1 .bz{background:#fff2c2;color:#8a5a00}
+.ksleg{font-size:12px;color:#5d6a40;line-height:1.8;margin:6px 2px}.ksleg span{white-space:nowrap;margin-right:8px}.ksleg .mk{font-size:11px;border-radius:6px;padding:0 4px;color:#fff;background:#3f7d20;margin-right:2px}.ksleg .mk-late{background:#e8870e}.ksleg .mk-fu{background:#8a8f7a}.ksleg .mk-cxl{background:#c0392b}.ksmk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.ksmk button{border:2px solid #8e44ad;background:#fff;color:#5b2a75;border-radius:12px;padding:8px 10px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}.ksmk button.on{background:#8e44ad;color:#fff}.ksall .pl{display:inline-block;border:1px solid #c9b3db;border-radius:5px;padding:0 4px;font-size:11px;color:#5b2a75}
 .kqbox.kswide{max-width:1100px}.ksallp .ksall{grid-template-columns:repeat(4,1fr)}
 @media print{@page{size:A4 portrait;margin:10mm}html,body.kqprint{background:#fff!important}.ksallp h2{background:none!important;color:#000!important;box-shadow:none!important;border:none!important}body.kqprint .kqov{padding:0}body.kqprint .kqbox{max-height:none;overflow:visible;box-shadow:none;padding:0}.ksallp .ksall{grid-template-columns:repeat(4,1fr)!important;border-radius:0}.ksallp .ksall-c{min-height:300px}.ksallp li{font-size:10.5px!important}.ksallp .ksall-h{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;document.head.appendChild(st);
@@ -350,18 +353,23 @@ function shiftForm(k){const me0=TNm(),o=ov(`<h3>＋ シフトを入れる</h3><d
 
 // ---------- 📋 全体スケジュール（1日1枚・スタッフごとの列。MITSUさん 2026-11-24 の表の形）----------
 // 予定（ミーティング・休憩・チラシ営業・研修など）は shifts に kind:'task' で入れる（出勤シフトの時間には数えない）
-const TASKS=['ミーティング','研究所ミーティング','お客様連絡・返信','休憩','チラシ営業','営業訓練','営業フロー','クロージング練習','クロージング研修','身体仕組み・漢字','トレーニング（自分）','掃除','blog記事','イベント準備','移動・外出','その他'];
+const TASKS=['トレーニング','ミーティング','研究所ミーティング','お客様連絡・返信','休憩','チラシ営業','営業訓練','営業フロー','クロージング練習','クロージング研修','身体仕組み・漢字','トレーニング（自分）','掃除','blog記事','イベント準備','移動・外出','その他'];
 const PLACES=['','3B','第1','4F','オンライン','本社','外出'];
 const taskOf=(name,k)=>D.shifts.filter(s=>s.kind==='task'&&s.date===k&&same(s.name,name));
 const stShort=n=>{n=String(n||'');if(ONL(n))return 'オンライン';if(/3B/.test(n))return '3B';if(/第一|第1/.test(n))return '第1';if(/4F/.test(n))return '4F';return n.replace(/スタジオ/,'')};
 const endOf=(t,min)=>{const m=toMin(t)+(+min||60);return `${Math.floor(m/60)}:${P2(m%60)}`};
+// 2026-11-28 MITSUさん「加圧・YOGA・カパラバティ・食事セラピーにマーク」「入室・キャンセル・遅刻・欠席もマーク」
+const PM={lift:['💪','加圧トレ'],machine:['🏋️','マシントレーニング'],yoga:['🧘','YOGA'],kapala:['🌬','カパラバティ'],meal:['🥗','食事セラピー'],cardio:['🏃','有酸素']};
+const progKey=t=>{t=String(t||'');return /加圧/.test(t)?'lift':/マシン/.test(t)?'machine':/YOGA|ヨガ/i.test(t)?'yoga':/カパラ/.test(t)?'kapala':/食事/.test(t)?'meal':/有酸素/.test(t)?'cardio':''};
+const SM={rai:['🚪','入室','入室'],late:['⏰','遅刻','遅刻'],fu:['🚫','欠席','欠席'],cxl:['🙅','キャンセル','取消'],cxlq:['🙅','キャンセル申請中','申請']};
+const bkMk=b=>b.st==='rai'?(b.late?'late':'rai'):b.st==='fu'?'fu':b.st==='tori'?'cxl':b.st==='cxl'?'cxlq':'';
 function allItems(n,k){const it=[];
-  taskOf(n,k).forEach(t=>it.push({s:t.s||'',e:t.e||'',text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n),allDay:!t.s}));
-  bkOf(n,k).filter(b=>b.st!=='fu').forEach(b=>it.push({s:b.time,e:endOf(b.time,b.min),text:`${b.gname||''}さん`,pl:stShort(b.studio),bk:1,prog:b.prog,st:b.st}));
+  taskOf(n,k).forEach(t=>it.push({s:t.s||'',e:t.e||'',text:t.text||t.memo||'予定',pl:t.pl||'',id:t.id,task:1,mine:canEditName(n),allDay:!t.s,pk:t.prog||progKey(t.text),mk:t.mk||''}));
+  (D.bkAll||D.bk).filter(b=>b.date===k&&same(b.tr,n)).forEach(b=>it.push({s:b.time,e:endOf(b.time,b.min),text:`${b.gname||''}さん`,gname:b.gname||'',pl:stShort(b.studio),bk:1,id:b.id,prog:b.prog,pk:progKey(b.prog),st:b.st,mk:bkMk(b),mine:canEditName(n)}));
   // Googleカレンダーの予定：キタエルの予約・予定と同じ開始時刻のものは同じ予定なので出さない（二重にしない）
   const used=new Set(it.map(i=>toMin(i.s||'0:00')));
   const gids=new Set(taskOf(n,k).map(t=>t.gid).filter(Boolean));
-  gevOf(n,k).forEach(g=>{if(gids.has(g.id+':'+g.date)||(!g.allDay&&used.has(toMin(g.s)))||(g.allDay&&it.some(i=>i.allDay&&i.text===g.text)))return;it.push({s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:g.text,pl:'',g:1,allDay:g.allDay})});
+  gevOf(n,k).forEach(g=>{if(gids.has(g.id+':'+g.date)||(!g.allDay&&used.has(toMin(g.s)))||(g.allDay&&it.some(i=>i.allDay&&i.text===g.text)))return;it.push({s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:g.text,pl:'',g:1,allDay:g.allDay,pk:progKey(g.text)})});
   return it.sort((a,b)=>(a.allDay?-1:toMin(a.s))-(b.allDay?-1:toMin(b.s)))}
 const gevOf=(n,k)=>(D.gev||[]).filter(g=>g.date===k&&same(g.n,n));
 // 2026-11-28 MITSUさん「各項目が1行でおさまり、見た目がスッキリ」：時刻・名前・場所・✕を1行に。長い文は「…」で切り、押すと全文が出る（自分の予定は押すと直せる）
@@ -369,16 +377,18 @@ const VIT={};
 function allCol(n,k,forPrint){const sh=shiftOf(n,k),it=allItems(n,k);
   const head=sh.length?sh.map(x=>/off/.test(x.kind||'')?((KIND_S[x.kind]||KIND_S.off)[0]):`${x.s}〜${x.e}`).join('・'):'';
   const add=!forPrint&&canEditName(n)?`<button type="button" class="ksadd" data-tkaddn="${E(n)}" aria-label="${E(n)}さんの予定を入れる">＋${same(n,TNm())&&!isOwn()?' 自分の予定':''}</button>`:'';
-  const li=(i,ix)=>{const key=nz(n)+'#'+ix;VIT[key]=Object.assign({n,k},i);const tm=i.allDay?'終日':`${i.s}-${i.e}`;const kari=i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai';
-    const full=`${tm} ${i.text}${i.pl?' '+i.pl:''}${kari?'（仮）':''}`;
-    return `<li class="${i.bk?'bk':i.g?'g':''}${i.task&&i.mine?' mine':''}" title="${E(full)}"><b>${E(tm)}</b><span class="tx" data-tkv="${E(key)}">${i.bk&&!forPrint?'🏋':''}${i.g&&!forPrint?'📅':''}${E(i.text)}</span>${i.pl?`<span class="pl">${E(i.pl)}</span>`:''}${kari&&!forPrint?'<small>仮</small>':''}${i.task&&i.mine&&!forPrint?`<button type="button" class="tkx" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`};
+  const li=(i,ix)=>{const key=nz(n)+'#'+ix;VIT[key]=Object.assign({n,k},i);const tm=i.allDay?'終日':`${i.s}-${i.e}`;const kari=i.bk&&['kari','gok','hen'].includes(i.st);
+    const full=`${tm} ${i.pk&&PM[i.pk]?PM[i.pk][1]+' ':''}${i.text}${i.pl?' '+i.pl:''}${kari?'（仮）':''}${i.mk&&SM[i.mk]?' '+SM[i.mk][1]:''}`;
+    return `<li class="${i.bk?'bk':i.g?'g':''}${i.task&&i.mine?' mine':''}${['cxl','cxlq','fu'].includes(i.mk)?' off':''}" title="${E(full)}"><b>${E(tm)}</b><span class="tx" data-tkv="${E(key)}">${i.g&&!forPrint?'📅':''}${i.pk&&PM[i.pk]?`<i class="pm" title="${PM[i.pk][1]}">${PM[i.pk][0]}</i>`:''}${E(i.text)}</span>${i.mk&&SM[i.mk]?`<span class="mk mk-${i.mk}" title="${SM[i.mk][1]}">${SM[i.mk][2]}</span>`:''}${i.pl?`<span class="pl">${E(i.pl)}</span>`:''}${kari&&!forPrint?'<small>仮</small>':''}${i.task&&i.mine&&!forPrint?`<button type="button" class="tkx" data-tkdel="${i.id}" aria-label="この予定を消す">✕</button>`:''}</li>`};
   return `<div class="ksall-c"><div class="ksall-h">${E(n)}${add}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(li).join(''):'<li class="none">—</li>'}</ul></div>`}
 function vAll(){const td=today(),k=X.date||td;
   return `<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
    <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button><button type="button" class="ksbtn w sm" data-act="allbig" aria-pressed="${X.big?'true':'false'}">${X.big?'🔎 もとの大きさ':'🔍 拡大して見る'}</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button>':''}</div>
    <div class="ksall${X.big?' big':''}">${STAFF().map(n=>allCol(n,k)).join('')}</div>
+   <div class="ksleg">${Object.values(PM).map(([m,l])=>`<span>${m}${l}</span>`).join('')}<br>${['rai','late','fu','cxl'].map(k=>`<span><b class="mk mk-${k}">${SM[k][2]}</b>${SM[k][1]}</span>`).join('')}<span>📅Googleカレンダー</span></div>
+   ${rankBox()}
    ${D.gevErr?`<div class="ksnote" style="color:#a8321c">📅 ${E(D.gevErr)}さんのGoogleカレンダーが読めませんでした（係への共有を確かめてください）</div>`:''}
-   <div class="ksnote">🏋＝トレーニング予約（担当）から自動で入ります。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」か、自分の名前の横の［＋ 自分の予定］で（入れられるのは自分の列だけ）。自分の予定は文字を押すと直せます。長い文は「…」で切れるので、押すと全部見られます。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、オンライン＝LINE電話・Zoom。</div>`}
+   <div class="ksnote">赤い文字＝トレーニング予約（担当）から自動で入ります（押すと入室・遅刻・欠席・キャンセルのマークをつけられます）。📅＝社員それぞれのGoogleカレンダーから（見るだけ。代表者が［📥 取り込む］を押すと、キタエルの予定に移ります）。ミーティング・休憩・チラシ営業・研修などは「＋ 予定を入れる」か、自分の名前の横の［＋ 自分の予定］で（入れられるのは自分の列だけ）。自分の予定は文字を押すと直せます。長い文は「…」で切れるので、押すと全部見られます。場所：3B＝3Bスタジオ、第1＝第一スタジオ、4F＝4Fスタジオ、オンライン＝LINE電話・Zoom。</div>`}
 // 📥 社員それぞれのGoogleカレンダーの予定を、キタエルの「予定」（shifts kind:'task'）として、その人の列に移す（代表者だけ。2026-11-27 MITSUさん「全てキタエル・クエストに移動し、担当トレーナーに振り分けて」）
 //   だれの予定かは、どのカレンダーか（司令塔 /gcal ④の「名前,カレンダーID」）で決める。何回押しても同じ予定は2回入らない（gid＝Googleの予定ID:日付）。
 //   キタエルの予約・予定と同じ日・同じ開始時刻のものは入れない（二重にしない）。範囲は30日前〜120日先。
@@ -469,27 +479,53 @@ function taskForm(o0){o0=o0||{};const ed=o0.edit||null,me0=TNm(),k=ed?ed.date:(o
   <label>ゲストさまの名前（あれば。下の名前をカタカナで）<input id="tkg" list="tkgl" maxlength="20" placeholder="例：ナオコ"><datalist id="tkgl">${gl.map(g=>`<option value="${E(g)}">`).join('')}</datalist></label>
   <label>くわしく（なくてもOK）<input id="tkm" maxlength="60" placeholder="例：クロージング研修⑦／ビッグサイトへ"></label>`}
   <label>場所<select id="tkp">${PLACES.map(p=>`<option value="${E(p)}" ${ed&&(ed.pl||'')===p?'selected':''}>${p||'（なし）'}</option>`).join('')}</select></label>
+  <label>トレーニングの種類（マーク）<select id="tkk"><option value="">（なし）</option>${Object.entries(PM).map(([k,[m,l]])=>`<option value="${k}" ${ed&&(ed.prog||progKey(ed.text))===k?'selected':''}>${m} ${l}</option>`).join('')}</select></label>
+  <label>状態（マーク）<select id="tkmk"><option value="">（なし）</option>${['rai','late','fu','cxl'].map(k=>`<option value="${k}" ${ed&&ed.mk===k?'selected':''}>${SM[k][0]} ${SM[k][1]}</option>`).join('')}</select></label>
   <button type="button" class="ksbtn" id="tkok">${ed?'直して保存する':'保存する'}</button></div>`);
   o.querySelector('#tks').value=ed?pad(ed.s)||'09:00':'09:00';o.querySelector('#tke').value=ed?pad(ed.e)||'09:20':'09:20';
-  o.querySelector('#tkok').onclick=async()=>{const sel=o.querySelector('#tkn').value,d=o.querySelector('#tkd').value,s=o.querySelector('#tks').value,e=o.querySelector('#tke').value,pl=o.querySelector('#tkp').value;
+  o.querySelector('#tkok').onclick=async()=>{const sel=o.querySelector('#tkn').value,d=o.querySelector('#tkd').value,s=o.querySelector('#tks').value,e=o.querySelector('#tke').value,pl=o.querySelector('#tkp').value,prog=o.querySelector('#tkk').value,mk=o.querySelector('#tkmk').value;
     if(!d||!s||!e||toMin(e)<=toMin(s)){alert('時間を確かめてね（終了は開始よりあと）');return}
     let text;if(ed){text=o.querySelector('#tkt').value.trim();if(!text){alert('内容を入れてね');return}}
     else{const x=o.querySelector('#tkx').value,m=o.querySelector('#tkm').value.trim(),g=kata(o.querySelector('#tkg').value).replace(/[\s　]|さん$|様$/g,'');
       if(g&&!/^[ァ-ヶー・]+$/.test(g)){alert('ゲストさまの名前は、下の名前をカタカナで入れてね（ひらがなで打ってもOK）');return}
-      const base=x==='その他'&&m?m:(m?`${x}（${m}）`:x);text=g?`${g}さん ${base}`:base}
+      const base=x==='その他'&&m?m:(m?`${x}（${m}）`:(x==='その他'||x==='トレーニング')&&prog?PM[prog][1]:x);text=g?`${g}さん ${base}`:base}
     const names=ed?[ed.name]:(sel==='__all'?STAFF():[sel]);
     if(!isOwn()&&!names.every(n=>same(n,me0))){alert('入れられるのは自分の予定だけです');return}
     const b=o.querySelector('#tkok');b.disabled=true;b.textContent='保存しています…';
     const S1=s.replace(/^0/,''),E1=e.replace(/^0/,'');
-    try{if(ed){const ch={date:d,s:S1,e:E1,text,pl,t:Date.now()};if(ed.gid)ch.otext=text;// 取り込んだ予定は、直した文をもとの文にする（あとの名前直しで戻らないように）
+    try{if(ed){const ch={date:d,s:S1,e:E1,text,pl,prog,mk,t:Date.now()};if(ed.gid)ch.otext=text;// 取り込んだ予定は、直した文をもとの文にする（あとの名前直しで戻らないように）
       await db().doc('shifts/'+ed.id).update(ch);const z=D.shifts.find(x=>x.id===ed.id);if(z)Object.assign(z,ch)}
-      else for(const n of names){const x={name:n,date:d,s:S1,e:E1,kind:'task',text,pl,by:TNm(),byUid:uid(),t:Date.now()};const r=await db().collection('shifts').add(x);D.shifts.push(Object.assign({id:r.id},x))}
+      else for(const n of names){const x={name:n,date:d,s:S1,e:E1,kind:'task',text,pl,prog,mk,by:TNm(),byUid:uid(),t:Date.now()};const r=await db().collection('shifts').add(x);D.shifts.push(Object.assign({id:r.id},x))}
       o.remove();say(ed?'✏️ 予定を直しました':`📋 予定を入れました（${names.length}人）`);draw()}
     catch(err){alert('保存できませんでした：'+(err.code||err.message||err));b.disabled=false;b.textContent=ed?'直して保存する':'保存する'}}}
 // 予定の全文を見る（「…」で切れた時）。自分の予定なら直す画面へ
+// 🏆 トレ数番付（今月）：トレーニング1件ごと +10EXP、担当したゲスト1人ごと +30EXP（2026-11-28 MITSUさん「トレ数ランキングの番付」「ゲスト数にもEXP」）
+//   数えるもの：予約（来館・遅刻、または過ぎた本予約。欠席・キャンセルは数えない）＋ 予定（今日まで・欠席/キャンセルでない・種類マークか入室マークか「〇〇さん」があるもの）
+//   代表者は番付に入れない（ルール8）。読み込みは増やさない（すでに読んだ予約・予定で数える）
+const TR_XP=10,GU_XP=30,BANZ=['横綱','大関','関脇','小結'];
+const tkGuest=t=>{const m=String(t||'').match(/([^\s　（(]{1,12})[ 　]?(さん|様|さま)/);return m?nz(m[1]):''};
+function trCount(name,mon){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
+  const tk=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk)&&(t.prog||progKey(t.text)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(t.text||''))&&!/^(休|休憩)/.test(t.text||''));
+  const gs=new Set();bk.forEach(b=>{if(b.gname)gs.add(nz(b.gname))});tk.forEach(t=>{const g=tkGuest(t.text);if(g&&!gIsStaff(g))gs.add(g)});
+  const n=bk.length+tk.length;return {n,g:gs.size,x:n*TR_XP+gs.size*GU_XP}}
+function rankBox(){const mon=monOf(today()),rows=STAFF().map(n=>Object.assign({name:n},trCount(n,mon))).sort((a,b)=>b.n-a.n||b.x-a.x);
+  let r=0,prev=null;rows.forEach((z,i)=>{if(!prev||z.n!==prev.n||z.x!==prev.x)r=i+1;z.r=r;prev=z});
+  return `<div class="ksrk"><h4>🏆 今月のトレ数番付（${+mon.slice(5)}月）</h4><table><thead><tr><th>順位</th><th>番付</th><th style="text-align:left">トレーナー</th><th>トレ数</th><th>ゲスト数</th><th>EXP</th></tr></thead><tbody>${rows.map(z=>`<tr class="${z.r===1&&z.n?'r1':''}${same(z.name,TNm())?' me':''}"><td>${z.n?z.r+'位':'—'}</td><td><span class="bz">${z.n?(BANZ[z.r-1]||'前頭'+(z.r-4)):'—'}</span></td><td class="n">${E(z.name)}</td><td>${z.n}</td><td>${z.g}</td><td><b>${z.x}</b></td></tr>`).join('')}</tbody></table>
+   <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分で入れた予定は、種類マーク・入室マーク・「〇〇さん」があるものを数えます。このEXPはスタッフLvにも入ります。</div></div>`}
+// 予約の状態マーク（入室・遅刻・欠席・キャンセル）。予約の担当トレーナーと代表者が押せる。保存したら1件だけ画面を直す
+async function bkMark(i,mk,o){const b=(D.bkAll||[]).find(x=>x.id===i.id);if(!b)return;let ch;
+  if(mk==='rai')ch={st:'rai',late:false,inAt:b.inAt||Date.now(),inBy:TNm()};else if(mk==='late')ch={st:'rai',late:true,inAt:b.inAt||Date.now(),inBy:TNm()};
+  else if(mk==='fu'){if(!confirm(`${b.gname}さんを「欠席（来なかった）」にしますか？`))return;ch={st:'fu',late:false,fuBy:TNm()}}
+  else if(mk==='cxl'){const w=prompt('キャンセルの理由（ゲストにも届きます）','');if(w===null)return;if(!w.trim()){alert('理由を書いてください');return}ch={st:'tori',late:false,cwhy:w.trim(),cBy:TNm(),cAt:Date.now()}}
+  else if(mk==='back'){ch={st:'kaku',late:false}}else return;
+  try{await db().doc('bookings/'+b.id).update(ch);Object.assign(b,ch);D.bk=D.bkAll.filter(x=>!['tori','cxl'].includes(x.st));if(o)o.remove();say(`${b.gname}さん：${mk==='back'?'本予約にもどしました':SM[mk][1]}`);draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}
+// ゲストのコース（トレーナーだけが見られる guests の plan）
+const planOf=g=>{const x=(D.gs||[]).find(z=>nz(z.name)===nz(g));return x&&x.plan||null};
+const planTx=p=>p?[p.c,p.m?p.m+'か月':'',p.n?(+p.n===1?'初回':p.n+'回目の継続'):''].filter(Boolean).join('・'):'';
 function taskView(key){const i=VIT[key];if(!i)return;
   if(i.task&&i.mine){const z=D.shifts.find(x=>x.id===i.id);if(z)return taskForm({edit:z})}
-  const o=ov(`<h3>${E(i.n)}　${E(jpDay(i.k))}</h3><div class="ksf"><p style="font-size:16px;line-height:1.7;margin:4px 0"><b>${E(i.allDay?'終日':i.s+'〜'+i.e)}</b><br>${i.bk?'🏋 ':''}${i.g?'📅 ':''}${E(i.text)}${i.pl?`<br>場所：${E(i.pl)}`:''}${i.bk&&i.st&&i.st!=='kaku'&&i.st!=='rai'?'<br>（仮予約）':''}</p>${i.g?'<div class="ksnote">Googleカレンダーの予定です（直すのはGoogleカレンダーで）。</div>':i.bk?'<div class="ksnote">トレーニング予約から自動で入っています（直すのは［📅 トレーニング予約］で）。</div>':''}</div>`)}
+  const o=ov(`<h3>${E(i.n)}　${E(jpDay(i.k))}</h3><div class="ksf"><p style="font-size:16px;line-height:1.7;margin:4px 0"><b>${E(i.allDay?'終日':i.s+'〜'+i.e)}</b><br>${i.g?'📅 ':''}${i.pk&&PM[i.pk]?PM[i.pk][0]+' '+PM[i.pk][1]+'　':''}${E(i.text)}${i.mk&&SM[i.mk]?`<br>${SM[i.mk][0]} ${SM[i.mk][1]}`:''}${i.bk&&planTx(planOf(i.gname))?`<br>📝 コース：${E(planTx(planOf(i.gname)))}`:''}${i.pl?`<br>場所：${E(i.pl)}`:''}${i.bk&&['kari','gok','hen'].includes(i.st)?'<br>（仮予約）':''}</p>${i.bk&&i.mine&&['kaku','rai','fu','gok'].includes(i.st)?`<div class="ksnote">マークをつける（押すとすぐ保存します）</div><div class="ksmk">${['rai','late','fu','cxl'].map(k=>`<button type="button" data-bm="${k}" class="${i.mk===k?'on':''}">${SM[k][0]} ${SM[k][1]}</button>`).join('')}${i.st!=='kaku'?'<button type="button" data-bm="back">↩ 本予約にもどす</button>':''}</div>`:''}${i.g?'<div class="ksnote">Googleカレンダーの予定です（直すのはGoogleカレンダーで）。</div>':i.bk?'<div class="ksnote">トレーニング予約から自動で入っています（日時を直すのは［📅 トレーニング予約］で）。</div>':''}</div>`);
+  o.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>bkMark(i,b.dataset.bm,o))}
 async function taskCopy(){const k=X.date||today(),src=addD(k,-7);const mine=isOwn()?STAFF():[TNm()];const L=D.shifts.filter(s=>s.kind==='task'&&s.date===src&&mine.some(n=>same(n,s.name)));
   if(!L.length){alert(`${jpDay(src)} の予定がありません`);return}if(!confirm(`${jpDay(src)} の予定 ${L.length}件を ${jpDay(k)} にコピーしますか？`))return;
   try{for(const s of L){if(taskOf(s.name,k).some(x=>x.s===s.s&&x.text===s.text))continue;await db().collection('shifts').add({name:s.name,date:k,s:s.s,e:s.e,kind:'task',text:s.text||'',pl:s.pl||'',by:TNm(),byUid:uid(),t:Date.now()})}await load(1);say('📄 コピーしました');draw()}catch(e){alert('コピーできませんでした：'+(e.code||e.message||e))}}
