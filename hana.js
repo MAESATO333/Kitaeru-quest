@@ -90,26 +90,52 @@ function update(m){const H=st(m),now=new Date(),dk=ymd(now),TB=todayBk();let ch=
 function ceremonyDue(m){const B=myBk();if(!B)return null;const now=new Date(),ym=ymd(now).slice(0,7);if(st(m).c[ym])return null;
  const L=B.filter(r=>live(r)&&String(r.date).slice(0,7)===ym).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));if(!L.length)return null;
  const last=L[L.length-1];if(last.date!==ymd(now)||Date.now()<endOf(last))return null;
- if(L.some(r=>r.st==='fu'||r.late))return null;return {ym,n:L.length}}
+ if(L.some(r=>r.st==='fu'||r.late))return null;return {ym,n:L.length,d:last.date}}
 const BIGF=['🌹','🌷','🌻','🌸','🌼','💐','🌺','🪻','🤍','💛'];
 function bouquet(n){const k=[3,5,8,12][Math.max(0,Math.min(3,(n||1)-1))];let s='';for(let i=0;i<k;i++)s+=BIGF[(i*3+n)%BIGF.length];return s}
-function openCeremony(m,info,demo){const old=document.getElementById('kqcer');if(old)old.remove();const tr=coach(m)||'トレーナー',calm=storm();
- const o=document.createElement('div');o.id='kqcer';const HS=heroes(),SL=staff();
- const lines=[['v',`${m.name||''}、今月ほんとうにおつかれさま！ 一回も休まず、遅れずに来てくれたね！`],['s',`${m.name||''}さん、今月のトレーニング、すべて時間どおりにやりとげられました。心から拍手を送ります。`],['v','みんなでお祝いだ〜！ 花束、どーんと受けとって！'],['s','毎回の積み重ねが、からだと心をしっかり育てています。来月も一緒に楽しみましょう。']];
+// 賞状の記録（端末の m.hana.c に残し、stats/{uid} にも写す＝トレーナーも見られる・機種変更しても残る）
+const jd=d=>{const [y,mo,da]=String(d||'').split('-').map(Number);return y?`${y}年${mo}月${da}日`:''};
+function awards(m){const C=st(m).c;return Object.keys(C).sort().map(ym=>{const v=C[ym];return v&&typeof v==='object'?{ym,d:v.d||'',n:v.n||0,tr:v.tr||'',no:v.no||0}:{ym,d:'',n:0,tr:'',no:0}})}
+window.kqAwards=m=>{try{return awards(m).filter(a=>a.d).map(a=>({ym:a.ym,d:a.d,n:a.n,tr:a.tr,no:a.no}))}catch(e){return []}};
+function record(m,info){const H=st(m);if(H.c[info.ym]&&typeof H.c[info.ym]==='object')return H.c[info.ym];
+ const no=awards(m).filter(a=>a.d).length+1;H.c[info.ym]={t:Date.now(),d:info.d||ymd(new Date()),n:info.n||0,tr:coach(m)||'',no};try{save()}catch(e){};return H.c[info.ym]}
+function openCeremony(m,info,demo){const old=document.getElementById('kqcer');if(old)old.remove();const calm=storm();
+ const rec=info&&!demo?record(m,info):(info&&info.rec)||{d:ymd(new Date()),n:info&&info.n||0,tr:coach(m)||'',no:1};
+ const tr=rec.tr||coach(m)||'トレーナー',dt=jd(rec.d),mon=+String(info&&info.ym||rec.d||ymd(new Date())).slice(5,7);
+ const o=document.createElement('div');o.id='kqcer';const HS=heroes(),SL=staff(),mine=SL.find(c=>c.name===tr)||SL[0];
+ const img=c=>{try{return c?`<img src="${kqStaff.url(c.name)}" alt="${E(c.title||c.name)}" title="${E(c.title||'')}（${E(c.name)}）">`:''}catch(e){return ''}};
+ const lines=[['v',`${m.name||''}、${mon}月ほんとうにおつかれさま！ 一回も休まず、遅れずに来てくれたね！`],['s',`${m.name||''}さん、${mon}月のトレーニング、すべて時間どおりにやりとげられました。心から拍手を送ります。`],['v','みんなでお祝いだ〜！ 花束、どーんと受けとって！'],['s','毎回の積み重ねが、未来のからだをつくっています。来月もいっしょに楽しみましょう。']];
  o.innerHTML=`<div class="cerbox" role="dialog" aria-label="今月がんばりました式典"><button type="button" class="cerx" aria-label="とじる">×</button>
-  <div class="cerban">🎊 今月がんばりました式典！ 🎊</div>
-  <div class="cerstage"><div class="cercurtain l"></div><div class="cercurtain r"></div>
-   <div class="cerrow back">${SL.map(c=>{try{return `<img src="${kqStaff.url(c.name)}" alt="${E(c.title)}" title="${E(c.title)}（${E(c.name)}）">`}catch(e){return ''}}).join('')}</div>
-   <div class="cercenter"><div class="cerguest">🙌<b>${E(m.name||'')}さん</b></div><div class="cerbq"><span>${bouquet(4)}${bouquet(3)}</span><i>🎀</i></div><small>大きな花束の贈呈</small></div>
-   <div class="cerrow front">${HS.map(h=>`<canvas data-hnh="${h.key}" title="${E(h.name)}"></canvas>`).join('')}</div></div>
-  <div class="cercert"><b>賞状</b><p>${E(m.name||'')} 殿<br>あなたは${info&&info.ym?+info.ym.slice(5)+'月':'今月'}の${info&&info.n?info.n+'回の':''}トレーニングを、お休み・遅刻なく、最後までやりとげました。<br>その努力をたたえ、ここに大きな花束を贈ります。</p><small>333GYM　担当 ${E(tr)}・スタッフ勇者一同・お野菜十勇士一同</small></div>
-  <div class="cermsg">${lines.map(([k,t],i)=>{const x=k==='v'?(HS[(i*3)%Math.max(1,HS.length)]?{v:HS[(i*3)%HS.length]}:null):(SL[i%Math.max(1,SL.length)]?{s:SL[i%SL.length]}:null);return x?`<div class="cerl">${face(x)}<div><b>${E(who(x))}より</b>${E(t)}</div></div>`:''}).join('')}
+  <div class="cersign"><b>🏛 キタエル式典ホール</b><span>本日の式典</span></div>
+  <div class="cerhall">
+   <div class="cerflags">${Array.from({length:14},(_,i)=>`<i style="background:${['#f48fb1','#ffd54f','#9ccc65','#81d4fa','#ffab91'][i%5]}"></i>`).join('')}</div>
+   <div class="cerbanner">🎊 ${mon}月 がんばりました式典 🎊</div>
+   <div class="cerstage"><div class="cercurtain l"></div><div class="cercurtain r"></div>
+    <div class="cerlab">🛡 ステージ：スタッフ勇者のみなさん</div>
+    <div class="cerrow back">${SL.filter(c=>c!==mine).map(img).join('')}</div>
+    <div class="cercenter">
+     <div class="cerstand">💐<i></i></div>
+     <div class="cerguest"><div class="cerstar">⭐</div><div class="cerwho">🙌</div><b>${E(m.name||'')}さん</b><small>きょうの主役</small></div>
+     <div class="cergive"><div class="cerbq"><span>${bouquet(4)}</span><i>🎀</i></div><div class="certr">${img(mine)}<div class="cerpod">演台</div></div><small>担当 ${E(tr)}から<br>花束の贈呈</small></div>
+     <div class="cerstand">💐<i></i></div>
+    </div>
+    <div class="cersteps"><i></i><i></i></div>
+   </div>
+   <div class="cercarpet"></div>
+   <div class="cerseats"><div class="cerlab">🌱 応援席：お野菜十勇士のみんな</div><div class="cerrow front">${HS.map(h=>`<div class="cerseat"><canvas data-hnh="${h.key}" title="${E(h.name)}"></canvas><i></i></div>`).join('')}</div></div>
+  </div>
+  <ol class="cerprog"><li>開会のことば</li><li>花束の贈呈</li><li>賞状の授与</li><li>みんなでお祝い</li></ol>
+  <div class="cercert"><div class="cerno">第${rec.no||1}号</div><h4>賞　状</h4><p class="cernm">${E(m.name||'')} 殿</p>
+   <p>あなたは${dt?String(rec.d).slice(0,4)+'年':''}${mon}月の${rec.n?rec.n+'回の':''}トレーニングを、お休み・遅刻なく、最後までやりとげました。<br>その努力をたたえ、ここに大きな花束を贈ります。</p>
+   <p class="cerdt">${E(dt)}</p><p class="cerby">333GYM　担当 ${E(tr)}<br>スタッフ勇者一同・お野菜十勇士一同</p><span class="cerin">333<br>GYM</span></div>
+  <p class="cersaved">${demo&&!(info&&info.again)?'（見本の画面です。記録には残りません）':`この賞状は「🏆 わたしの賞状」に残ります。いつでも見返せます。`}</p>
+  <div class="cermsg">${lines.map(([k,t],i)=>{const x=k==='v'?(HS.length?{v:HS[(i*3)%HS.length]}:null):(SL.length?{s:SL[i%SL.length]}:null);return x?`<div class="cerl">${face(x)}<div><b>${E(who(x))}より</b>${E(t)}</div></div>`:''}).join('')}
    ${calm?'<p class="cerq">つらい気持ちの日は、ゆっくり見てくださいね。いつでもそばにいます。</p>':''}</div>
   <button type="button" class="btn-main cerok">ありがとう！</button></div>`;
  document.body.appendChild(o);o.querySelectorAll('canvas[data-hnh]').forEach(c=>{try{drawHero(c,HS.find(h=>h.key===c.dataset.hnh))}catch(e){}});
- const close=()=>{o.remove();if(!demo&&info){st(m).c[info.ym]=Date.now();try{save()}catch(e){}}};o.querySelector('.cerx').onclick=close;o.querySelector('.cerok').onclick=close;
- if(!calm){const c=document.createElement('div');c.className='cerconf';const P=[...'🎉🎊🌸💐✨🌼🥕🍅🎈'];c.innerHTML=Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;animation-delay:${(Math.random()*1.8).toFixed(2)}s">${P[i%P.length]}</i>`).join('');o.appendChild(c);setTimeout(()=>c.remove(),5600)}}
-window.kqCeremonyDemo=()=>{const m=typeof me==='function'?me():null;if(m)openCeremony(m,{ym:ymd(new Date()).slice(0,7),n:8},true)};
+ const close=()=>{o.remove();if(!demo){const k=document.getElementById('kqhana');if(k){k.remove();try{place()}catch(e){}}}};o.querySelector('.cerx').onclick=close;o.querySelector('.cerok').onclick=close;
+ if(!calm&&!(info&&info.again)){const c=document.createElement('div');c.className='cerconf';const P=[...'🎉🎊🌸💐✨🌼🥕🍅🎈'];c.innerHTML=Array.from({length:40},(_,i)=>`<i style="left:${Math.random()*100}%;animation-delay:${(Math.random()*1.8).toFixed(2)}s">${P[i%P.length]}</i>`).join('');o.appendChild(c);setTimeout(()=>c.remove(),5600)}}
+window.kqCeremonyDemo=()=>{const m=typeof me==='function'?me():null;if(m)openCeremony(m,{ym:ymd(new Date()).slice(0,7),n:8,rec:{d:ymd(new Date()),n:8,tr:coach(m)||'',no:1}},true)};
 
 // ---------------- 画面（冒険者画面の上の方に1枚のカード）----------------
 function css(){if(document.getElementById('hncss'))return;const s=document.createElement('style');s.id='hncss';s.textContent=`
@@ -121,14 +147,36 @@ function css(){if(document.getElementById('hncss'))return;const s=document.creat
 #kqcer{position:fixed;inset:0;z-index:9999;background:rgba(255,240,246,.92);overflow:auto;-webkit-overflow-scrolling:touch}
 .cerbox{max-width:640px;margin:14px auto;background:#fffdf7;border:3px solid #f0b6c9;border-radius:22px;padding:14px;position:relative;box-shadow:0 6px 24px rgba(200,80,120,.18)}
 .cerx{position:absolute;right:10px;top:8px;border:0;background:none;font-size:24px;color:#a77}
-.cerban{text-align:center;font-weight:900;font-size:20px;color:#fff;background:linear-gradient(90deg,#f48fb1,#ffb74d,#9ccc65);border-radius:999px;padding:8px 12px;margin:4px 26px 10px}
-.cerstage{position:relative;background:linear-gradient(#fff8e1,#fde7ef 60%,#e8f5d8);border:3px solid #f6c453;border-radius:16px;padding:10px 6px 8px;overflow:hidden}
-.cercurtain{position:absolute;top:0;width:18%;height:100%;background:repeating-linear-gradient(90deg,#f8bbd0 0 10px,#f48fb1 10px 20px);opacity:.75}.cercurtain.l{left:0;border-radius:0 0 40px 0}.cercurtain.r{right:0;border-radius:0 0 0 40px}
-.cerrow{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;position:relative}.cerrow img,.cerrow canvas{width:44px;height:52px;image-rendering:pixelated;object-fit:contain}
-.cerrow.front canvas{width:48px;height:56px}.cercenter{text-align:center;margin:6px 0;position:relative}.cerguest b{display:block;font-size:18px;color:#c0456e}
-.cerbq{display:inline-flex;flex-direction:column;align-items:center}.cerbq span{display:flex;flex-wrap:wrap;justify-content:center;max-width:190px;font-size:28px;line-height:1;letter-spacing:-6px;filter:drop-shadow(0 2px 2px rgba(200,80,120,.25))}.cerbq i{font-style:normal;font-size:34px;margin-top:-8px}.cercert{margin:12px 4px;border:3px double #d4a83a;border-radius:10px;background:#fffef5;padding:10px 12px;text-align:center}.cercert b{font-size:20px;letter-spacing:.4em;color:#8a6d1d}
-.cercert p{margin:6px 0;line-height:1.8;font-size:14px}.cercert small{color:#7a6a40}.cerl{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}.cerl b{display:block;font-size:12px;color:#8a7a80}
+.cersign{margin:0 34px 8px;text-align:center;background:#fff;border:3px solid #c9a227;border-radius:10px;padding:6px 8px;box-shadow:0 3px 0 #e0c46a}
+.cersign b{display:block;font-size:19px;color:#7a5a10;letter-spacing:.08em}.cersign span{font-size:12px;color:#9a8550}
+.cerhall{position:relative;background:linear-gradient(#fff6e0 0,#fff6e0 62%,#efe3cf 62%,#e8d8bf 100%);border:3px solid #e8c77a;border-radius:16px;padding:6px 6px 10px;overflow:hidden}
+.cerflags{display:flex;justify-content:space-around}.cerflags i{width:14px;height:18px;clip-path:polygon(0 0,100% 0,50% 100%);display:block}
+.cerbanner{margin:4px auto 6px;width:fit-content;max-width:92%;text-align:center;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(90deg,#f48fb1,#ffb74d,#9ccc65);border-radius:8px;padding:6px 14px;box-shadow:0 3px 0 #e0789c}
+.cerstage{position:relative;background:linear-gradient(#fffdf2,#fde7ef);border:4px solid #f6c453;border-radius:14px 14px 4px 4px;padding:6px 4px 0;box-shadow:0 6px 0 #e7b23f;margin:0 2px}
+.cercurtain{position:absolute;top:0;width:12%;height:100%;background:repeating-linear-gradient(90deg,#f8bbd0 0 8px,#f48fb1 8px 16px);opacity:.8;z-index:0}.cercurtain.l{left:0;border-radius:0 0 30px 0}.cercurtain.r{right:0;border-radius:0 0 0 30px}
+.cerlab{position:relative;z-index:1;text-align:center;font-size:12px;font-weight:800;color:#8a5a6a;margin:2px 0}
+.cerrow{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;position:relative;z-index:1}.cerrow img{width:40px;height:48px;image-rendering:pixelated;object-fit:contain}
+.cercenter{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:6px;margin:6px 0 0;padding:0 12%}
+.cerstand{font-size:26px;text-align:center;line-height:1}.cerstand i{display:block;width:4px;height:34px;background:#b98b4e;margin:0 auto}
+.cerguest{text-align:center;position:relative;padding:0 4px}.cerstar{font-size:14px}.cerwho{font-size:40px;line-height:1.1}.cerguest b{display:block;font-size:14px;color:#c0456e;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}.cerguest small{display:inline-block;font-size:11px;color:#fff;background:#f06292;border-radius:999px;padding:1px 8px}
+.cergive{text-align:center}.cergive small{display:block;font-size:11px;font-weight:800;color:#2f6b12;line-height:1.3}
+.cerbq{display:inline-flex;flex-direction:column;align-items:center}.cerbq span{display:flex;flex-wrap:wrap;justify-content:center;max-width:96px;font-size:17px;line-height:1;letter-spacing:-4px;filter:drop-shadow(0 2px 2px rgba(200,80,120,.25))}.cerbq i{font-style:normal;font-size:22px;margin-top:-6px}
+.certr{display:flex;align-items:flex-end;justify-content:center;gap:2px}.certr img{width:50px;height:60px;image-rendering:pixelated;object-fit:contain}
+.cerpod{width:34px;height:30px;background:linear-gradient(#a1724a,#7d5532);color:#fff;font-size:10px;line-height:30px;border-radius:4px 4px 0 0}
+.cersteps{position:relative;z-index:1;margin-top:4px}.cersteps i{display:block;height:6px;background:#f2d27a;margin:0 auto}.cersteps i:first-child{width:60%}.cersteps i:last-child{width:76%;background:#e7bd55}
+.cercarpet{width:34%;height:16px;margin:0 auto;background:linear-gradient(#f06292,#f8bbd0);clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}
+.cerseats{background:#fbeedd;border-top:2px dashed #d8b98a;margin-top:2px;padding-top:2px}
+.cerseat{display:flex;flex-direction:column;align-items:center}.cerseat canvas{width:40px;height:46px;image-rendering:pixelated}.cerseat i{display:block;width:40px;height:10px;background:#c0392b;border-radius:4px 4px 2px 2px;margin-top:-6px;box-shadow:0 3px 0 #8e2a20}
+.cerprog{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;margin:10px 0 4px;padding:6px 8px;background:#fff;border:1px solid #f3c6d6;border-radius:10px;font-size:12px;color:#7a5a66;list-style-position:inside}
+.cercert{position:relative;margin-top:10px;background:#fffef6;border:6px double #c9a227;border-radius:6px;padding:14px 16px 12px;text-align:center;color:#3a2f20;box-shadow:inset 0 0 0 3px #fff6d0}
+.cercert h4{margin:2px 0 6px;font-size:28px;letter-spacing:.4em;color:#7a5a10;font-family:'Hiragino Mincho ProN','Yu Mincho',serif}
+.cerno{position:absolute;left:10px;top:6px;font-size:11px;color:#9a8550}.cernm{font-size:19px;font-weight:800;margin:4px 0;text-align:left}
+.cercert p{margin:6px 0;line-height:1.85;font-size:14px;text-align:left}.cerdt{text-align:right!important;font-weight:800;color:#5a4410}.cerby{text-align:right!important;font-size:12px!important;color:#7a6a40}
+.cerin{position:absolute;right:12px;bottom:10px;width:40px;height:40px;border:2px solid #d9534f;border-radius:50%;color:#d9534f;font-size:10px;font-weight:900;line-height:1.1;display:flex;align-items:center;justify-content:center;transform:rotate(-12deg);opacity:.85}
+.cerby{padding-right:46px}.cersaved{font-size:12px;color:#6a8a3a;text-align:center;margin:6px 0}
+.cerl{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px}.cerl b{display:block;font-size:12px;color:#8a7a80}
 .cerq{font-size:13px;color:#4a7fc1}.cerok{width:100%;margin-top:10px}
+#kqhana .hnaw{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#kqhana .hnaw button{border:1px solid #e8c77a;background:#fffbe8;border-radius:999px;padding:4px 10px;font-size:13px;color:#7a5a10}
 .cerconf{position:fixed;inset:0;pointer-events:none;overflow:hidden}.cerconf i{position:absolute;top:-30px;font-style:normal;font-size:22px;animation:cerfall 3.8s linear forwards}
 @keyframes cerfall{to{transform:translateY(110vh) rotate(540deg)}}`;document.head.appendChild(s)}
 function place(){if(isAdm()||typeof tab==='undefined'||tab!=='hero')return;const m=typeof me==='function'?me():null;if(!m||m.tr)return;const v=document.getElementById('view');if(!v)return;
@@ -141,8 +189,11 @@ function place(){if(isAdm()||typeof tab==='undefined'||tab!=='hero')return;const
  else if(day.h&&tb)parts.push(`<div class="hnb"><span class="hnfl">🌱</span><div><small>トレーニングが終わったら、お花が一輪届きます（${E(String(new Date(endOf(tb)).getHours()))}:${p2(new Date(endOf(tb)).getMinutes())}ごろから）</small></div></div>`);
  if(wk){const nn=['小さな','すこし大きな','大きな','とっても大きな'][wk.n-1]||'小さな';
   parts.push(`<div class="hnb"><span class="hnbq">${bouquet(wk.n)}</span><div><small>💐 担当 ${E(wk.tr||'トレーナー')}より・今月${wk.n}つ目の花束</small>今週もトレーニングと宿題、よくがんばりました！ ${nn}花束を贈ります。${wk.n<4?'来週もトレーニングと宿題で、花束がもっと大きくなりますよ。':'今月はこれがいちばん大きな花束です！'}</div></div>`)}
+ const AW=awards(m).filter(a=>a.d),hasDay=parts.length>0;
+ if(AW.length)parts.push(`<div class="hnb"><span class="hnfl">🏆</span><div><small>わたしの賞状（${AW.length}枚）・押すと見返せます</small><div class="hnaw">${AW.slice().reverse().map(a=>`<button type="button" data-aw="${E(a.ym)}">${E(jd(a.d))}</button>`).join('')}</div></div></div>`);
  if(!parts.length)return;
- const d=document.createElement('section');d.id='kqhana';d.innerHTML=`<h3>🌸 今日の一句とお花</h3>${parts.join('')}`;
+ const d=document.createElement('section');d.id='kqhana';d.innerHTML=`<h3>${hasDay?'🌸 今日の一句とお花':'🏆 わたしの賞状'}</h3>${parts.join('')}`;
+ d.querySelectorAll('[data-aw]').forEach(b=>b.onclick=()=>{const a=AW.find(x=>x.ym===b.dataset.aw);if(a)openCeremony(me(),{ym:a.ym,n:a.n,rec:a,again:true},true)});
  const a=document.getElementById('kqsmsg')||document.getElementById('bmsg')||v.querySelector('.scene');a?a.after(d):v.prepend(d);
  d.querySelectorAll('canvas[data-hnh]').forEach(c=>{try{drawHero(c,heroes().find(h=>h.key===c.dataset.hnh))}catch(e){}});
  const cer=ceremonyDue(m);if(cer&&!document.getElementById('kqcer'))setTimeout(()=>{try{openCeremony(me(),cer,false)}catch(e){}},1200)}

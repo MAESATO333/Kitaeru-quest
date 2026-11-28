@@ -181,6 +181,8 @@ function detail(r){const L=[],s=statsOf(r.uid,r.name),lm=localOf(r.name);
   const fm=s&&(s.forms||[]).slice().sort((a,b)=>b.t-a.t)[0];
   if(fm){const RK=[['たね','🌰',0],['ふたば','🌱',60],['わかば','🌿',70],['つぼみ','🌷',80],['はな','🌸',90]],sc=fm.self!=null?fm.self:fm.bal,ri=sc==null?-1:RK.reduce((a,x,i)=>sc>=x[2]?i:a,0);
     L.push(['📹',`<b>フォーム美人</b> <small>${ago(fm.t)}</small> ${E(fm.ex||'')}${sc!=null?` ${Math.round(sc)}点`:''}${ri>=0?` ${RK[ri][1]}${RK[ri][0]}`:''}`])}
+  // 🏆 今月がんばりました式典の賞状（hana.js → stats.awards。読みこみは増やさない）
+  const aw=s&&Array.isArray(s.awards)?s.awards:[];if(aw.length){const la=aw.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)))[0];L.push(['🏆',`<b>がんばりました式典の賞状</b> ${aw.length}枚 <small>最新 ${E(String(la.d||'').replace(/-/g,'/'))}</small>`])}
   return L}
 function drawBoard(){const v=document.getElementById('view');if(!v)return;const td=today();
   let R=rows();const me0=TNm();if(BD.f==='mine')R=R.filter(r=>r.coach===me0);
