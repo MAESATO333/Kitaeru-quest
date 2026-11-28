@@ -3626,6 +3626,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const canOpen=g=>!!g;
  const canCoach=g=>!g.coach||g.coach===TN()||AUTH.owner;
  // 📝 コースと継続（2026-11-28 MITSUさん「加圧高額・加圧高額継続、2か月・4か月コースなど、どのコースか・何回目の継続かを記入」）
+ //   ⚠ コース名（加圧高額など）・継続回数は、ゲストに見える所に絶対に出さない・写さない（2026-11-28 MITSUさん「絶対に」）。トレーナーの画面だけ。
  //   guests/{id}.plan {c:コース名, m:期間(か月), n:何回目(1=初回), from:開始日, by, t}。guests はトレーナーだけが読める（ゲストには見えない）。書けるのは担当トレーナーと代表者
  const PLAN_C=['加圧高額','加圧高額継続','加圧','マシントレーニング','YOGA','カパラバティ','食事セラピー','回数券','体験'];
  const planTx=p=>p?[p.c,p.m?p.m+'か月コース':'',p.n?(+p.n===1?'初回':p.n+'回目の継続'):'',p.from?p.from.replace(/^\d{4}-0?(\d+)-0?(\d+)$/,'$1/$2〜'):''].filter(Boolean).join('・'):'';

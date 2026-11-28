@@ -396,7 +396,7 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
   btn.disabled=true;const lab=btn.textContent;btn.textContent='⏳ Googleカレンダーを読んでいます…';
   try{const t=await AUTH.user.getIdToken(),items=[],failed=new Set();
     for(let a=from;a<=to;a=addD(a,60)){const b=addD(a,59)<to?addD(a,59):to;const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,from:a,to:b})});const j=await r.json().catch(()=>({}));
-      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':'Googleカレンダーを読めませんでした')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
+      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':j.error==='quota'?'キタエルのデータベース（Firestore）の、今日の無料の読み込み回数が上限に達しています。毎日17時ごろに元に戻るので、そのあとにもう一度押してください。':j.error==='not_trainer'?'トレーナーとして確かめられませんでした。一度ログアウトして、ログインし直してください。':j.error==='login'?'Googleカレンダーの係の鍵が使えません（司令塔の /gcal の①を確かめてください）。':'Googleカレンダーを読めませんでした（'+(j.error||r.status)+'）')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
     const all=(q)=>q.get().then(s=>{const x=[];s.forEach(d=>x.push(d.data()));return x});
     const sh=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to)),bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(x=>!['tori','cxl'].includes(x.st));
     const have=new Set(sh.map(x=>x.gid).filter(Boolean)),todo=[];
@@ -519,7 +519,7 @@ async function bkMark(i,mk,o){const b=(D.bkAll||[]).find(x=>x.id===i.id);if(!b)r
   else if(mk==='cxl'){const w=prompt('キャンセルの理由（ゲストにも届きます）','');if(w===null)return;if(!w.trim()){alert('理由を書いてください');return}ch={st:'tori',late:false,cwhy:w.trim(),cBy:TNm(),cAt:Date.now()}}
   else if(mk==='back'){ch={st:'kaku',late:false}}else return;
   try{await db().doc('bookings/'+b.id).update(ch);Object.assign(b,ch);D.bk=D.bkAll.filter(x=>!['tori','cxl'].includes(x.st));if(o)o.remove();say(`${b.gname}さん：${mk==='back'?'本予約にもどしました':SM[mk][1]}`);draw()}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}
-// ゲストのコース（トレーナーだけが見られる guests の plan）
+// ゲストのコース（トレーナーだけが見られる guests の plan）。⚠ ゲストに見える所（ゲスト画面・メッセージ・通知・LINE・印刷・予定表の一覧）には絶対に出さない（2026-11-28 MITSUさん）
 const planOf=g=>{const x=(D.gs||[]).find(z=>nz(z.name)===nz(g));return x&&x.plan||null};
 const planTx=p=>p?[p.c,p.m?p.m+'か月':'',p.n?(+p.n===1?'初回':p.n+'回目の継続'):''].filter(Boolean).join('・'):'';
 function taskView(key){const i=VIT[key];if(!i)return;
