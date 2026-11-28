@@ -82,11 +82,19 @@ function close(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`$
 function undo(id){const h=T.mine.find(x=>x.id===id);if(!h)return;if(!confirm(`${h.gname}さんの宿題を取り消しますか？\nゲストの画面からも消えます。`))return;
  fs().collection('hw').doc(id).delete().then(()=>{T.mine=T.mine.filter(x=>x.id!==id);say('宿題を取り消しました');tDraw()}).catch(e=>alert('取り消せませんでした：'+(e.code||e.message)))}
 const stampBtns=r=>`<div class="kqsk">${Object.keys(SK).map(k=>`<button type="button" class="kqskb ${k}" data-kqst="${E(r.id)}" data-sk="${k}"><span>${SK[k][0]}</span><b>${SK[k][1].replace('たいへん','たいへん<wbr>')}</b><small>+${SK[k][2]}EXP</small></button>`).join('')}</div>`;
+// 前の「宿題を出す」の箱（index.html vGuild）から、項目をえらぶ所だけをとり出す。会員・テンプレート・送る宿題のリスト・まとめて送るは②④と重なるのでかくす
+function oldHw(v,d){const h=[...v.children].find(x=>x.tagName==='H2'&&!x.classList.contains('kqoldh')&&x.textContent.trim()==='宿題を出す');
+ if(h){h.classList.add('kqoldh');const c=h.nextElementSibling;if(c&&c.classList.contains('card')){
+   ['#hm','.hwfree','.hbox','#hgive'].forEach(q=>{const x=c.querySelector(q);if(!x)return;const y=q==='#hm'?x.closest('label')||x:x;y.hidden=true;y.style.display='none'});c.remove();return c}}
+ return d.querySelector('.kqdeepc')}
+window.kqHwAdd=t=>{if(!isTr())return false;const ta=document.getElementById('kqht');if(!ta)return false;const cur=ta.value.replace(/\s+$/,'');ta.value=cur?cur+'\n'+t:t;setTimeout(()=>say('②の宿題の文に足しました。送る時は④［宿題を送る］'),0);return true};
 function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;pDraw();
  let d=document.getElementById('kqhw');const anchor=document.getElementById('hwnotice');
  if(!d){if(!anchor)return;d=document.createElement('section');d.id='kqhw';d.className='kqhw';v.insertBefore(d,anchor)}
  const keep={g:(d.querySelector('#kqhg')||{}).value||'',t:(d.querySelector('#kqht')||{}).value||'',p:''};
  const W=T.rep.filter(myRep),O=T.rep.filter(r=>!myRep(r)),tpl=typeof HWTPL==='function'?HWTPL():[];
+ const tcats=typeof TPLCATS!=='undefined'?TPLCATS:[['all','すべて']],tcat=t=>typeof tplCat==='function'?tplCat(t):'all';if(!T.tc)T.tc='all';
+ const deep=oldHw(v,d);
  const fqBtns=[['','えらばない'],...FQ.map(x=>[x,x])].map(([v,l])=>`<button type="button" data-kqfq="${E(v)}" class="${T.fq===v?'on':''}">${E(l)}</button>`).join('');
  const sent=T.sent&&Date.now()-T.sent.at<30*60e3?T.sent:null;
  const dueBtns=[['','期限なし'],[3,'3日後'],[7,'1週間後'],[14,'2週間後']].map(([n,l])=>{const v=n===''?'':ymd(Date.now()+n*D);return `<button type="button" data-kqdue="${v}" class="${T.due===v?'on':''}">${l}</button>`}).join('');
@@ -101,8 +109,12 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
   <div class="card stack kqhwf">
    <label class="kqst"><span class="kqno">①</span><b>ゲストをえらぶ</b><select id="kqhg">${T.gu?guOpts(keep.g):'<option value="">読みこみ中…</option>'}</select></label>
    <div class="kqst"><span class="kqno">②</span><b>宿題の内容</b>
-    <select id="kqhtp"><option value="">＋ テンプレートを追加（何こでも・使わなくてもOK）</option>${tpl.map((t,i)=>`<option value="${i}"${String(i)===keep.p?' selected':''}>${E(t[0])}</option>`).join('')}</select>
-    <textarea id="kqht" rows="7" maxlength="3000" placeholder="例：お風呂上がりにストレッチ 10分&#10;スクワット 20回×3セット&#10;&#10;改行・絵文字もそのまま届きます。">${E(keep.t)}</textarea></div>
+    <div class="kqtpl"><small class="kqtph">テンプレートを押すと、下の文に足されます（何こでも・使わなくてもOK）</small>
+     <div class="tplf kqtf">${tcats.map(([k,l])=>`<button type="button" data-kqtf="${k}" class="${T.tc===k?'on':''}">${E(l)}</button>`).join('')}</div>
+     <div class="tplc kqtc">${tpl.map((t,i)=>{const c=tcat(t);return `<button type="button" data-kqtp="${i}" data-tc="${c}"${T.tc!=='all'&&T.tc!==c?' hidden':''}>${E(t[0])}${t[2]?' <small>保存</small>':''}</button>`}).join('')}</div></div>
+    <textarea id="kqht" rows="7" maxlength="3000" placeholder="例：お風呂上がりにストレッチ 10分&#10;スクワット 20回×3セット&#10;&#10;改行・絵文字もそのまま届きます。">${E(keep.t)}</textarea>
+    <div class="kqtsv"><input id="kqhtn" maxlength="30" placeholder="テンプレート名（例：⑥加圧ゲスト 肩）"><button type="button" class="kqundo" id="kqhtsave">いまの文をテンプレートに保存</button></div>
+    <details class="kqdeep"${T.deep?' open':''}><summary>📚 項目からえらんで足す（くわしい宿題）</summary><div class="kqdeepb"><p class="muted kqhwn">えらんで「追加」を押すと、上の②の文に足されます。送るのは下の④のボタンです。</p></div></details></div>
    <div class="kqst"><span class="kqno">③</span><b>期限（いつまで続けるか）</b><div class="kqdues">${dueBtns}<label class="kqdpick">日を選ぶ<input type="date" id="kqhd" min="${ymd(Date.now())}" value="${E(T.due)}"></label></div>
     <div class="kqduex">💡 <b>期限＝「この日まで続ける宿題」</b>という意味です。その日までは<b>何回やってもOK</b>。ゲストは1回やるたびに［✅ 1回やった！］を押し、そのたびにあなたに届きます。期限がすぎても自動では消えません（終わる時は下の「📋 わたしが出した宿題」で［終わりにする］）。</div>
     <b class="kqfqh">やる回数のめやす（えらぶと宿題のいちばん上に入ります）</b><div class="kqdues">${fqBtns}</div></div>
@@ -111,12 +123,19 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
    <small class="muted">送ると、ゲストに「📝 宿題が届きました」のメッセージも届きます。公式LINEとつないでいる人は、LINEのメニューが「新着あり」に変わります（LINEの通数は使いません）。</small>
   </div>
   <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(h=>h.st==='open').length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${h.st==='open'?'📝 出ています':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${h.st==='open'?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
-  <h2 class="kqold">📚 くわしい宿題（項目を組み合わせて作る）</h2>`;
- const tp=d.querySelector('#kqhtp');tp.onchange=()=>{const t=tpl[+tp.value];if(tp.value!==''&&t){const ta=d.querySelector('#kqht'),cur=ta.value.replace(/\s+$/,'');/* テンプレートは選ぶたびに下に追加（前の内容・手打ちは消さない） */ta.value=cur?cur+'\n\n'+t[1]:t[1];tp.value='';say(`「${t[0]}」を追加しました`)}};
+`;
+ // 2026-11-28 宿題の欄を1つに：前の「宿題を出す」（会員・テンプレート・項目・まとめて送る）は、トレーナーでログインしている時は出さず、
+ //   テンプレートのボタンは②の中に、項目からえらぶ所は②の「📚 くわしい宿題」の中に入れた（送るボタンは④の1つだけ）
+ if(deep){const slot=d.querySelector('.kqdeepb');slot.appendChild(deep);deep.classList.add('kqdeepc')}
+ d.querySelector('.kqdeep').ontoggle=e=>{T.deep=e.target.open};
+ d.querySelectorAll('[data-kqtf]').forEach(b=>b.onclick=()=>{T.tc=b.dataset.kqtf;d.querySelectorAll('[data-kqtf]').forEach(x=>x.classList.toggle('on',x===b));d.querySelectorAll('[data-kqtp]').forEach(x=>x.hidden=T.tc!=='all'&&x.dataset.tc!==T.tc)});
+ d.querySelectorAll('[data-kqtp]').forEach(b=>b.onclick=()=>{const t=tpl[+b.dataset.kqtp];if(!t)return;const ta=d.querySelector('#kqht'),cur=ta.value.replace(/\s+$/,'');/* テンプレートは選ぶたびに下に追加（前の内容・手打ちは消さない） */ta.value=cur?cur+'\n\n'+t[1]:t[1];d.querySelector('#kqhtn').value=t[2]?t[0]:'';say(`「${t[0]}」を足しました`)});
+ d.querySelector('#kqhtsave').onclick=()=>{const n=d.querySelector('#kqhtn').value.trim(),v=d.querySelector('#kqht').value.replace(/\s+$/,'');if(!n||!v.trim()){say('テンプレート名と内容を書いてください');return}
+  S.hwTpl=S.hwTpl||[];const i=S.hwTpl.findIndex(t=>t[0]===n);if(i>=0)S.hwTpl[i]=[n,v];else S.hwTpl.push([n,v]);save();say(`テンプレート「${n}」を保存しました（このスマホの中）`);tDraw()};
  d.querySelectorAll('[data-kqdue]').forEach(b=>b.onclick=()=>{T.due=b.dataset.kqdue;d.querySelector('#kqhd').value=T.due;d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x===b))});
  d.querySelectorAll('[data-kqfq]').forEach(b=>b.onclick=()=>{T.fq=b.dataset.kqfq;d.querySelectorAll('[data-kqfq]').forEach(x=>x.classList.toggle('on',x===b))});
  d.querySelector('#kqhd').onchange=e=>{T.due=e.target.value||'';d.querySelectorAll('[data-kqdue]').forEach(x=>x.classList.toggle('on',x.dataset.kqdue===T.due))};
- const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{const sh=sb.innerHTML;sb.disabled=true;sb.innerHTML='⏳ 送っています…';const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due,T.fq);sb.disabled=false;sb.innerHTML=sh;if(ok){d.querySelector('#kqht').value='';d.querySelector('#kqhtp').value='';T.due='';T.fq='';tDraw()}};
+ const sb=d.querySelector('#kqhsend');sb.onclick=async()=>{const sh=sb.innerHTML;sb.disabled=true;sb.innerHTML='⏳ 送っています…';const ok=await give(d.querySelector('#kqhg').value,d.querySelector('#kqht').value,T.due,T.fq);sb.disabled=false;sb.innerHTML=sh;if(ok){d.querySelector('#kqht').value='';T.due='';T.fq='';tDraw()}};
  d.querySelectorAll('[data-kqst]').forEach(b=>b.onclick=()=>{d.querySelectorAll(`[data-kqst="${b.dataset.kqst}"]`).forEach(x=>x.disabled=true);stamp(b.dataset.kqst,b.dataset.sk)});
  {const rl=d.querySelector('#kqrel');if(rl)rl.onclick=()=>{rl.disabled=true;rl.textContent='読みこみ中…';tLoad(true)}}
  d.querySelectorAll('[data-kqclose]').forEach(b=>b.onclick=()=>close(b.dataset.kqclose));
@@ -343,7 +362,11 @@ const css=document.createElement('style');css.textContent=`
 .kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
-.kqold{margin-top:22px}
+.kqold{margin-top:22px}h2.kqoldh{display:none!important}
+.kqtpl{display:grid;gap:6px}.kqtph{font-size:12px;color:#6b7a55}.kqtc button[hidden]{display:none!important}
+.kqtsv{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kqtsv input{flex:1 1 160px;min-width:0;font-size:16px}
+.kqdeep{margin-top:8px;border:2px dashed #b9dc84;border-radius:12px;padding:6px 10px;background:#fbfef6}.kqdeep>summary{cursor:pointer;font-weight:700;color:#2f5a14;padding:4px 0}
+.kqdeepc{box-shadow:none!important;border:0!important;padding:0!important;background:transparent!important}
 .kqduex{font-size:13px;line-height:1.6;background:#fffbea;border:1px solid #f2d36b;border-radius:10px;padding:6px 8px;color:#5a4200}.kqfqh{font-size:14px!important;padding-left:0!important;margin-top:4px}
 .kqsent{display:flex;flex-direction:column;gap:2px;background:#e8f7e0;border:3px solid #3d8b3d;border-radius:14px;padding:10px 12px;font-size:14px;color:#2f4a1e}.kqsent>b{font-size:18px;color:#2f6b2f}
 .kqnew{font-style:normal;background:#e8553c;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px}

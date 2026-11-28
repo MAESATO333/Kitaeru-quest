@@ -90,10 +90,13 @@ function apply(){if(busy)return;const v=document.getElementById('view');if(!v)re
  if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();const t0=document.getElementById('kqtoday');if(t0)t0.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
  busy=true;try{css();links(v);
   let g=document.getElementById('kqcat');if(!g){g=document.createElement('div');g.id='kqcat'}
-  // 置き場所：通知のカードのすぐ下（なければいちばん上）
-  const top=document.getElementById('kqpushtop');
-  if(top&&top.parentElement===v){if(g.previousSibling!==top||g.parentElement!==v)v.insertBefore(g,top.nextSibling)}
-  else if(v.firstChild!==g)v.insertBefore(g,v.firstChild);
+  // 置き場所：通知のカード（代表者は［トレーナーを登録する］も）→ 📅 今日のスケジュール → 分野のボタン の順。
+  // 2026-11-28 直し：前は「分野のボタンを通知のすぐ下へ」と「今日のスケジュールを分野のボタンの上へ」が毎回ぶつかり、
+  //   2つの箱が1秒に何十回も入れかわりつづけていた（押した瞬間に箱が動くので、スマホでボタンが反応しなかった）。
+  //   いまは決まった1つの並びにして、ちがう時だけ動かす。
+  const top=document.getElementById('kqpushtop');let anc=top&&top.parentElement===v?top:null;
+  const ot=document.getElementById('ownTrBtn');if(anc&&ot&&ot.parentElement===v&&anc.nextElementSibling===ot)anc=ot;
+  if(anc?anc.nextSibling!==g&&!(anc.nextSibling&&anc.nextSibling.id==='kqtoday'&&anc.nextSibling.nextSibling===g):v.firstChild!==g&&!(v.firstChild&&v.firstChild.id==='kqtoday'&&v.firstChild.nextSibling===g))v.insertBefore(g,anc?anc.nextSibling:v.firstChild);
   todayCard(v,g);
   const by={};let prev='';
   [...v.children].forEach(el=>{if(el===g)return;const c=catOf(el,prev);prev=el.tagName==='H2'||el.id?c:prev;el.dataset.kqcat=c;if(c)(by[c]=by[c]||[]).push(el);
@@ -104,7 +107,7 @@ function apply(){if(busy)return;const v=document.getElementById('view');if(!v)re
   const cur=CAT.find(x=>x[0]===CUR);
   const html=`<div class="kch">🗂 分野をえらんでください（押すと、その分野の項目が下に出ます）</div><div class="kcg">${list.map(([k,l,s])=>{const n=badge(by[k]||[]);return `<button type="button" class="kcb${k===CUR?' on':''}${k==='owner'?' own':''}" data-kqc="${k}" aria-pressed="${k===CUR}"><b>${l}</b><small>${s}</small>${n?`<i>${n}</i>`:''}</button>`}).join('')}</div>${cur?`<div class="kcbar"><b>${cur[1]}</b><button type="button" data-kqc="">▲ とじる</button></div>`:'<div class="kcnone">いまは分野をとじています。上のボタンから入ってください。🔍「機能をさがす」でも、すぐに見つかります。</div>'}`;
   if(g.dataset.h!==html){g.innerHTML=html;g.dataset.h=html}
- }finally{busy=false}}
+ }finally{busy=false;/* 自分で動かした分の知らせは捨てる（自分の動きでまた apply が走りつづけないように） */if(MO)MO.takeRecords()}}
 let tq=0;const later=()=>{if(tq)return;tq=requestAnimationFrame(()=>{tq=0;apply()})};
 document.addEventListener('click',e=>{if(e.target.closest('[data-kqtall]')){try{KQ_STAFF.openAll()}catch(x){}return}const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
  const l=e.target.closest('[data-kqcl]');if(!l)return;const w=l.dataset.kqcl;
@@ -114,7 +117,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-kqtall]')){try{
 const SIV=Element.prototype.scrollIntoView;
 Element.prototype.scrollIntoView=function(){try{if(on()){const v=document.getElementById('view');let el=this;while(el&&el.parentElement!==v)el=el.parentElement;
  if(el&&el.classList.contains('kqcat-off')&&el.dataset.kqcat){setCur(el.dataset.kqcat);apply()}}}catch(e){}return SIV.apply(this,arguments)};
-function watch(){const v=document.getElementById('view');if(!v)return setTimeout(watch,300);new MutationObserver(()=>{if(!busy)later()}).observe(v,{childList:true});later()}
+let MO=null;function watch(){const v=document.getElementById('view');if(!v)return setTimeout(watch,300);MO=new MutationObserver(()=>{if(!busy)later()});MO.observe(v,{childList:true});later()}
 window.addEventListener('kq-staff',()=>later());
 const _r=render;render=function(){const r=_r.apply(this,arguments);later();return r};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
