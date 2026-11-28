@@ -292,7 +292,7 @@ const AD={hs:null,docs:null,goals:{},t:0,busy:false,err:'',sel:'',q:'',more:(()=
 const cloud=()=>isTr();
 async function adLoad(force){if(AD.busy)return;if(!cloud()){AD.hs=S.members.filter(m=>!m.tr&&!m.left).map(m=>({key:'l:'+m.id,name:m.name,coach:(()=>{try{return coachOf(m)}catch(e){return ''}})(),local:m}));AD.docs=null;return}
   if(!force&&AD.docs&&Date.now()-AD.t<120000)return;AD.busy=true;AD.err='';
-  try{const db=FS();const [rs,gs,bs,gl]=await Promise.all([kqRoles().catch(()=>null),db.collection('guests').get().catch(()=>null),db.collection('body').get(),db.collection('bodyGoal').get().catch(()=>null)]);
+  try{const db=FS();const [rs,gs,bs,gl]=await Promise.all([kqRoles().catch(()=>null),kqCol('guests').catch(()=>null),db.collection('body').get(),db.collection('bodyGoal').get().catch(()=>null)]);
     const H=[],byN={};if(rs)rs.forEach(d=>{const x=d.data();if(x.role==='member'&&!d.id.startsWith('g_')){const h={key:'u:'+d.id,uid:d.id,name:x.name||x.email||'（名前なし）',coach:x.coach||''};H.push(h);byN[nz(h.name)]=h}});
     if(gs)gs.forEach(d=>{const x=d.data(),h=byN[nz(x.name)];if(h){h.rid=d.id;if(x.coach)h.coach=x.coach;return}const g={key:'r:'+d.id,rid:d.id,name:x.name||'（名前なし）',coach:x.coach||''};H.push(g);byN[nz(g.name)]=g});
     const docs=[];bs.forEach(d=>docs.push(Object.assign(recFromDoc(d.id,d.data()),{gname:d.data().gname||''})));

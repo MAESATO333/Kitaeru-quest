@@ -417,7 +417,7 @@ async function gMapLoad(){let map={};try{const d=await GNREF().get();map=(d.exis
   try{const o=await db().doc('kqcfg/gname').get();if(o.exists){map=Object.assign({},o.data().map||{},map);await GNREF().set({map,by:TNm(),byUid:uid(),t:Date.now()},{merge:true});await db().doc('kqcfg/gname').delete()}}catch(e){console.warn('gname move',e)}
   return map}
 async function gNameDialog(names,map,title,okLabel){
-  let gs=[];try{const r=await db().collection('guests').get();r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
+  let gs=[];try{const r=await kqCol('guests');r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
   return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、姓名のカタカナにしてください。<b>カタカナにするのはゲストだけ</b>です。社員・トレーナー・看護師は［社員］にチェックすると、普通の名前のまま残り、次からは出てきません（トレーナー名簿の名前は最初から出しません）。わからない時は空のままで大丈夫です。</div>
     <datalist id="gnl">${gs.map(g=>`<option value="${E(g)}">`).join('')}</datalist>
     <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<span style="display:flex;gap:6px;align-items:center"><input data-gn="${i}" list="gnl" maxlength="30" value="${E(map[n]&&map[n]!=='='?map[n]:'')}" placeholder="下の名前のカタカナ" style="flex:1"><span style="white-space:nowrap;font-size:12.5px"><input type="checkbox" data-gst="${i}" ${map[n]==='='?'checked':''}> 社員</span></span></label>`).join('')}
