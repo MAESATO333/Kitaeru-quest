@@ -535,7 +535,7 @@ body.trmode header{background:linear-gradient(180deg,#ffd27a,#ffe9b0)!important}
 .ypill.bk-kari{border:2px dashed #f5a524;color:#8a5200;background:#fffaf0}.ypill.bk-gok{border:2px solid #2b6cb0;color:#2b6cb0;background:#eef5fc}.ypill.bk-kaku{background:#6aa52b;color:#fff}.ypill.bk-hen{background:#8e3b6e;color:#fff}.ypill.bk-tori{background:#ddd;color:#555}.ypill.bk-rai{background:#2b6cb0;color:#fff}.ypill.bk-fu{background:#555;color:#fff}
 .yrow.bk-kari{border-style:dashed;border-color:#f5a524}.yrow.bk-gok{border-color:#2b6cb0;background:#f4f9fe}.yrow.bk-kaku{border-color:#6aa52b;background:#f3fae6}.yrow.bk-hen{border-color:#8e3b6e;background:#fbf2f8}.yrow.bk-tori{opacity:.6}
 .ypast{margin-top:8px}.ypast summary{font-weight:800;color:#6f7a5c;font-size:13px}
-.gyoy{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}.gyn{background:#fffaf0;border:3px solid #f5a524;border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.gyoy{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}.gyalert{background:#fff3e0;border:3px solid #e8780c;border-radius:14px;padding:8px 12px;font-weight:700;color:#8a3d00;font-size:15px;line-height:1.5}.gyalert small{display:block;font-weight:400;font-size:12px;color:#8a5a20}#gyneedbar{display:flex;align-items:center;gap:8px;background:#fff3e0;border:2px solid #e8780c;border-radius:12px;padding:8px 10px;margin:0 0 10px;color:#8a3d00;font-weight:700;font-size:14px}#gyneedbar span{flex:1}#gyneedbar button{font:inherit;font-size:13px;border:2px solid #e8780c;background:#fff;color:#8a3d00;border-radius:10px;padding:4px 10px}.gyn{background:#fffaf0;border:3px solid #f5a524;border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .gyh{font-weight:900;color:#e8452c;font-size:14px}.gyw{font-size:20px;font-weight:900;color:#33501a;line-height:1.35}.gyw small{display:block;font-size:13px;color:#6f7a5c;font-weight:700}.yok{background:#6aa52b!important;box-shadow:0 3px 0 #3f6d18!important;font-size:16px!important}
 .gyn textarea{width:100%;box-sizing:border-box;font:inherit;border:2px solid #d7e7b4;border-radius:10px;padding:6px;margin-bottom:6px}
 .gyl{background:#fff;border:3px solid #33501a;border-radius:16px;padding:10px 12px}.gyl h3{margin:0 0 6px;color:#33501a;font-size:16px}.gyl h4{margin:8px 0 4px;font-size:13px;color:#2b6cb0}.gyl ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.gyl li{display:flex;gap:8px;align-items:center;border:2px solid #d7e7b4;border-radius:12px;padding:6px 8px;font-size:14px}.gyl li small{color:#6f7a5c}.gyl li.bk-kaku{border-color:#6aa52b;background:#f3fae6}.gyl li.bk-gok{border-color:#2b6cb0}
@@ -1656,7 +1656,7 @@ function gain(m,stat,xp,text,extra={}){
   const before=levelOf(total(m)).lv, cb=classOf(m);
   m.stats[stat]+=xp;m.weekXp+=xp;
   /* 2026-11-27 記録の日時を選べる（kiroku.js）：extra.at＝選んだ日時（先の時間は今に直す） */const _T=(extra&&extra.at>0)?Math.min(extra.at,Date.now()):Date.now();if(_T<Date.now()-6e4&&window.kqBackfill)kqBackfill(m,_T,xp);
-  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?TN():undefined,to:extra.by?m.id:undefined,text,xp,stat,t:_T,cheers:[],pb:extra.pb});
+  S.feed.unshift({id:S.nextId++,who:extra.by||m.id,tn:extra.by?(extra.tn||TN()):undefined,to:extra.by?m.id:undefined,text,xp,stat,t:_T,cheers:[],pb:extra.pb});
   const after=levelOf(total(m)).lv, ca=classOf(m);
   save();
   if(m.id===S.current&&after>before){
@@ -1924,19 +1924,24 @@ function vLog(){
 
 function vFeed(){
   const m=me();
-  const v=visibleIds(),posts=S.feed.filter(p=>v.has(p.who==='trainer'?p.to:p.who)&&canSee(m,myKind(p.text||''))).slice(0,40);
+  /* 2026-11-28 トレーナーの確認（MITSUさん経由）：①自分は一覧に出さない（自分にはエールを送れないため）
+     ②トレーナーが押したスタンプ・称号などは「押された側（ゲスト）」の行として出し、押した側のトレーナーは顔ぶれに出さない */
+  const self=new Set([m.id]);if(window.AUTH&&AUTH.on&&AUTH.role==='trainer'){try{self.add(trId(TN()))}catch(e){}}
+  const pid=p=>p.who==='trainer'?p.to:p.who;
+  const trBy=p=>{const x=/^(.{1,12}?)(?:トレーナー)?さんから/.exec(p.text||'');return x?x[1]:(p.tn||'')};
+  const v=visibleIds(),posts=S.feed.filter(p=>{const id=pid(p);return id&&v.has(id)&&!self.has(id)&&byId(id)&&canSee(m,myKind(p.text||''))}).slice(0,40);
   $('#view').innerHTML=`<h2>キタ酒場（今日の顔ぶれ）</h2><p class="muted" style="margin-top:-6px">表示される仲間は毎日入れ替わります。エールを送ると、送った人も受け取った人も「根性」+2。</p>
-  <div class="stack">${posts.map(p=>{
-    const isT=p.who==='trainer', w=isT?null:byId(p.who), cheered=p.cheers.includes(m.id);
-    return `<div class="card post"><canvas class="av" data-av="${isT?'':p.who}"></canvas><div style="min-width:0">
-      <div class="who">${isT?'トレーナー '+(p.tn||TRAINERS[p.id%TRAINERS.length]):esc(w.name)} ${p.pb?'<span class="tag" style="background:var(--yellow)">自己ベスト</span>':''}</div>
-      <div class="what">${esc(ADMIN&&p.adm?p.adm:p.text)}${ADMIN&&p.src==='talk'?' <span class="tag" style="background:#d9cfee">🎙 Talkの女神（トレーナーだけに見えます）</span>':''}</div>
+  <div class="stack">${posts.length?posts.map(p=>{
+    const isT=p.who==='trainer', w=byId(pid(p)), cheered=p.cheers.includes(m.id), tb=isT?trBy(p):'';
+    return `<div class="card post"><canvas class="av" data-av="${pid(p)}"></canvas><div style="min-width:0">
+      <div class="who">${esc(w.name)} ${p.pb?'<span class="tag" style="background:var(--yellow)">自己ベスト</span>':''}</div>
+      <div class="what">${esc(ADMIN&&p.adm?p.adm:p.text)}${isT&&tb&&!/トレーナー|さんから/.test(p.text||'')?` <small class="muted">（👔 ${esc(tb)}トレーナーより）</small>`:''}${ADMIN&&p.src==='talk'?' <span class="tag" style="background:#d9cfee">🎙 Talkの女神（トレーナーだけに見えます）</span>':''}</div>
       <div class="meta"><span class="muted"><span class="tag" style="background:${STAT[p.stat].c}">${STAT[p.stat].name}+${p.xp}</span> ${ago(p.t)}</span>
-      <button type="button" class="cheer ${cheered?'done':''}" data-c="${p.id}" ${p.who===m.id?'disabled':''}>エール ${p.cheers.length}</button></div></div></div>`}).join('')}</div>`;
+      <button type="button" class="cheer ${cheered?'done':''}" data-c="${p.id}">エール ${p.cheers.length}</button></div></div></div>`}).join(''):'<p class="muted">今日の顔ぶれの記録は、まだありません。</p>'}</div>`;
   document.querySelectorAll('canvas[data-av]').forEach(c=>{const w=byId(c.dataset.av);if(w)drawSprite(c,w);else{c.width=1;c.height=1;const x=c.getContext('2d');x.fillStyle='#e8578a';x.fillRect(0,0,1,1)}});
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
-    const p=S.feed.find(x=>x.id==b.dataset.c);if(p.cheers.includes(m.id))return;
-    p.cheers.push(m.id);m.stats.grit+=2;const tgt=byId(p.to||p.who);if(tgt){tgt.stats.grit+=2}save();toast('エールを送りました！ 根性+2');vFeed()});
+    const p=S.feed.find(x=>x.id==b.dataset.c);if(!p||p.cheers.includes(m.id))return;const tid=pid(p);if(self.has(tid))return;
+    p.cheers.push(m.id);m.stats.grit+=2;const tgt=byId(tid);if(tgt){tgt.stats.grit+=2}save();toast('エールを送りました！ 根性+2');vFeed()});
 }
 
 function vRank(){
@@ -3238,7 +3243,7 @@ function form(){const A=document.getElementById('yform');if(!A)return;const ed=w
    <label>🏠 スタジオ<select id="ys">${SD.map(x=>`<option value="${x[0]}" ${x[0]===v.studio?'selected':''}>${x[0]}（${ONL(x[0])?'自宅から参加':x[1]+'面・同じ時間'+x[1]+'名まで'}）</option>`).join('')}</select></label>
    <div class="yg2"><label>日付<input type="date" id="yd" min="${today()}" value="${v.date}"></label><label>開始（手入力OK・例 17:05）<input type="time" id="yt" min="09:00" max="21:55" step="300" value="${E(v.time)}" required></label></div>
    <div class="ydw" id="ydw"></div>
-   <div class="yg2"><label>時間の長さ<select id="ym">${[...new Set([...Array.from({length:35},(_,i)=>10+i*5),+v.min||60])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===v.min?'selected':''}>${n}分</option>`).join('')}</select></label>
+   <div class="yg2"><label>時間の長さ<select id="ym">${[...new Set([...Array.from({length:10},(_,i)=>45+i*5),+v.min||60])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===v.min?'selected':''}>${n}分</option>`).join('')}</select></label>
     <label>トレーニング<select id="yp">${PRG.map(p=>`<option ${p===v.prog?'selected':''}>${p}</option>`).join('')}</select></label></div>
    <label>担当トレーナー<select id="yr">${TRAINERS.map(t=>`<option ${t===v.tr?'selected':''}>${t}</option>`).join('')}</select></label>
    <label>ゲストへのひとこと（なくてもOK）<input type="text" id="yo" maxlength="60" value="${E(v.memo)}" placeholder="例：動きやすい服でお越しください"></label>
@@ -3259,12 +3264,13 @@ function panelG(){if(ADMIN||tab!=='hero')return;if(!window.AUTH||!AUTH.user||AUT
 function drawGuest(){const s=document.getElementById('gyoy');if(!s||!GB)return;const t0=today(),mine=GB.filter(r=>r.date>=t0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)),
    wait=mine.filter(r=>r.st==='kari'),gw=mine.filter(r=>r.st==='gok'),fx=mine.filter(r=>r.st==='kaku'),oth=mine.filter(r=>['hen','cxl','tori'].includes(r.st));
   const noNext=RMC.next&&!mine.some(r=>LIVE.includes(r.st));
+  window.KQ_NEED=wait.length;try{kqNeedBar()}catch(e){}
   if(!mine.length&&!noNext){s.innerHTML='';s.hidden=true;return}s.hidden=false;
   if(!mine.length){s.innerHTML=nxReq();bindNxReq(s);return}
   try{const k='kq-rm-'+today();if(mine.some(remindOn)&&!localStorage.getItem(k)){localStorage.setItem(k,'1');setTimeout(()=>say('🔔 トレーニングのお知らせが届いています'),500)}}catch(e){}
   const line=r=>`<b>${jp(r.date,r.time)}〜${end(r.time,r.min)}</b><br><small>🏠 ${E(r.studio)}・${E(r.prog)}・担当 ${E(r.tr)}</small>`;
   const RM=mine.filter(remindOn);
-  s.innerHTML=`${RM.map(r=>`<div class="gyrm"><div class="gyh">🔔 トレーニングのお知らせ</div><p>${E(rmText(r))}</p><small>担当：${E(r.tr)}トレーナー</small>${aiLine(r)}${r.aiG?'':`<button type="button" class="yb yaib" data-aig="${r.id}">💗 愛だね！を返す</button>`}<small class="gyno">来られなくなったら、下の「キャンセル申請」か「日時を変えたい」で早めにお知らせください 🙏</small></div>`).join('')}${wait.map(r=>`<div class="gyn"><div class="gyh">🔔 予約の確認をお願いします</div><div class="gyw">${jp(r.date,r.time)}〜${end(r.time,r.min)}<small>🏠 ${E(r.studio)}　${E(r.prog)}　担当：${E(r.tr)}${r.memo?'<br>ひとこと：'+E(r.memo):''}${r.why?'<br>変更の理由：'+E(r.why):''}${r.nwhy?'<br>トレーナーより：'+E(r.nwhy):''}</small></div>
+  s.innerHTML=`${wait.length?`<div class="gyalert">🔔 対応が必要な予約があります（${wait.length}件）<small>下の［✅ 承認する］か［日時を変えてほしい］を押してください</small></div>`:''}${RM.map(r=>`<div class="gyrm"><div class="gyh">🔔 トレーニングのお知らせ</div><p>${E(rmText(r))}</p><small>担当：${E(r.tr)}トレーナー</small>${aiLine(r)}${r.aiG?'':`<button type="button" class="yb yaib" data-aig="${r.id}">💗 愛だね！を返す</button>`}<small class="gyno">来られなくなったら、下の「キャンセル申請」か「日時を変えたい」で早めにお知らせください 🙏</small></div>`).join('')}${wait.map(r=>`<div class="gyn"><div class="gyh">🔔 予約の確認をお願いします</div><div class="gyw">${jp(r.date,r.time)}〜${end(r.time,r.min)}<small>🏠 ${E(r.studio)}　${E(r.prog)}　担当：${E(r.tr)}${r.memo?'<br>ひとこと：'+E(r.memo):''}${r.why?'<br>変更の理由：'+E(r.why):''}${r.nwhy?'<br>トレーナーより：'+E(r.nwhy):''}</small></div>
      <div class="yrow3"><button type="button" class="yb yok" data-gok="${r.id}">✅ 承認する</button><button type="button" class="yb w" data-gch="${r.id}">日時を変えてほしい</button></div><div data-gcf="${r.id}" hidden></div>
      <small class="muted">1件ずつ「承認する」を押してください。そのあとトレーナーが最終承認すると「本予約」になります。</small></div>`).join('')}
    <div class="gyl"><h3>📅 わたしの予約</h3>
@@ -3302,7 +3308,16 @@ function bindNxReq(s){const o=s.querySelector('#nxo');if(o)o.onclick=()=>{nxOpen
     const it={uid,gname,dir:'g2t',from:gname,fromUid:uid,owner:false,tr:to,kind:'msg',text:`📅 次回の予約の希望：${jp(date,time)}ごろ${memo?'\n'+memo:''}`,t:Date.now(),readG:0,readT:{}};
     b.disabled=true;try{const rr=await db().collection('gMsgs').add(it);/* 担当トレーナーのスマホ通知にも */try{if(window.kqLineNotify)kqLineNotify(rr.id)}catch(e){}nxOpen=0;say(`💌 ${to==='all'?'トレーナー':to+'トレーナー'}に希望を送りました。予約が届いたら「承認」してください`);drawGuest()}catch(e){alert('送れませんでした：'+(e.code||e));b.disabled=false}}}
 window.bkRefresh=()=>{if(ADMIN)loadAdmin(1);else loadGuest(1)};
-const _rY=render;render=function(){const r=_rY.apply(this,arguments);try{panelA();panelG()}catch(e){console.warn(e)}return r};
+/* 2026-11-28 トレーナーの確認（MITSUさん経由）：ゲストが承認・日時の返事をする予約（仮予約）が残っている時は、
+   冒険者画面のいちばん上に予約のカードを出し、ほかの画面の上にも「対応が必要な予約があります」を出す。
+   ほかのカード（宿題・QRなど）があとから上に入っても、予約のカードを上にもどす（画面は動かさない＝並べるだけ） */
+function kqNeedTop(){if(ADMIN||tab!=='hero'||!(window.KQ_NEED>0))return;const v=document.getElementById('view'),g=document.getElementById('gyoy');if(v&&g&&g.parentNode===v&&v.firstElementChild!==g)v.insertBefore(g,v.firstChild)}
+function kqNeedBar(){if(ADMIN)return;const v=document.getElementById('view');if(!v)return;let b=document.getElementById('gyneedbar');
+  const on=window.KQ_NEED>0&&tab!=='hero'&&window.AUTH&&AUTH.role==='member';if(!on){if(b)b.remove();kqNeedTop();return}
+  if(!b){b=document.createElement('div');b.id='gyneedbar'}b.innerHTML=`<span>🔔 対応が必要な予約があります（${window.KQ_NEED}件）</span><button type="button">見る ›</button>`;
+  if(v.firstElementChild!==b)v.insertBefore(b,v.firstChild);b.querySelector('button').onclick=()=>{tab='hero';render();const g=document.getElementById('gyoy');if(g)g.scrollIntoView({block:'start'})}}
+try{new MutationObserver(()=>{try{kqNeedTop();if(tab!=='hero'&&window.KQ_NEED>0&&!document.getElementById('gyneedbar'))kqNeedBar()}catch(e){}}).observe(document.getElementById('view'),{childList:true})}catch(e){}
+const _rY=render;render=function(){const r=_rY.apply(this,arguments);try{panelA();panelG();kqNeedBar()}catch(e){console.warn(e)}return r};
 let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='trainer'||AUTH.role==='member')&&AUTH.user){clearInterval(w);try{render()}catch(e){}}if(tries>40)clearInterval(w)},500);
 })();
 </script><script src="cinema.js"></script>
@@ -4060,5 +4075,6 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="kensaku.js"></script>
 <script src="bunya.js"></script>
 <script src="pgnow.js"></script>
+<script src="minna.js"></script>
 </body>
 </html>

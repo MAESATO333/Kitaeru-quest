@@ -288,7 +288,7 @@ async function gLoad(force){if(G.busy||(!force&&(kqFresh('hwG')||Date.now()-G.at
  catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw()}
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
 function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;const A=awarded();const nw=G.R.filter(r=>r.st==='stamped'&&!A.includes(r.id));if(!nw.length)return;let xp=0;
- nw.forEach(r=>{A.push(r.id);const s=skOf(r),x=Math.min(100,+r.xp||s[2]);xp+=x;try{gain(m,'grit',x,`${r.stT||'トレーナー'}さんから宿題「${line1(r.text).slice(0,40)}」に${s[0]}「${s[1]}」スタンプ！`,{by:'trainer'})}catch(e){console.warn(e)}});
+ nw.forEach(r=>{A.push(r.id);const s=skOf(r),x=Math.min(100,+r.xp||s[2]);xp+=x;try{gain(m,'grit',x,`${r.stT||'トレーナー'}さんから宿題「${line1(r.text).slice(0,40)}」に${s[0]}「${s[1]}」スタンプ！`,{by:'trainer',tn:r.stT||'トレーナー'})}catch(e){console.warn(e)}});
  setAw(A);try{save()}catch(e){}const s=skOf(nw[0]);cheer('stamp',{s:s[1]+(nw.length>1?`ほか${nw.length-1}こ`:''),e:s[0],xp,tn:nw[0].stT||'',h:(G.L||[]).find(x=>x.id===nw[0].hid)||{text:nw[0].text}})}
 function recType(t){const m=typeof me==='function'?me():null,ok=k=>typeof canSee!=='function'||canSee(m,k);t=String(t||'');
  const k=/食事|お食事|水分|ごはん/.test(t)?'meal':/YOGA|ヨガ|アーサナ/i.test(t)?'yoga':/カパラ|呼吸/.test(t)?'kapala':/マシン/.test(t)?'machine':'lift';return ok(k)?k:'lift'}

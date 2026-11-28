@@ -24,7 +24,10 @@ function myWeek(m){
 let BOARD=null,BWK=null,BAT=0,loading=false;
 async function loadBoard(force){
   if(!live()||loading)return;const wk=weekNo();if(!force&&BWK===wk&&kqFresh('rank'))return;
-  loading=true;try{const q=await db().collection('rankWk').where('wk','==',wk).get();const b={};q.forEach(d=>{const x=d.data();if(typeof x.xp==='number')b[d.id]=x.xp});BOARD=b;BWK=wk;BAT=Date.now();kqMark('rank')}
+  loading=true;
+  // 2026-11-28 まず「みんなの番付」の集計（rankAgg、1回1ドキュメント・minna.js）を使う。読めない時だけ前の rankWk を読む
+  try{if(window.kqAggLoad){const a=await kqAggLoad(force);if(a&&Object.keys(a).length){const b={};Object.keys(a).forEach(k=>{const x=a[k];if(x&&!x.tr&&typeof x.x==='number')b[k]=x.x});BOARD=b;BWK=wk;BAT=Date.now();kqMark('rank');loading=false;return}}}catch(e){console.warn('rankAgg',e)}
+  try{const q=await db().collection('rankWk').where('wk','==',wk).get();const b={};q.forEach(d=>{const x=d.data();if(typeof x.xp==='number')b[d.id]=x.xp});BOARD=b;BWK=wk;BAT=Date.now();kqMark('rank')}
   catch(e){console.warn('rankWk',e);BOARD=null}loading=false;
 }
 let pushT=0,lastXp=-1;

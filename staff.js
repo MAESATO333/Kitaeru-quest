@@ -93,7 +93,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    isOwn()?safe(async()=>{D.one=await all(db().collection('s1on1'))},'1on1メモ'):null
   ]);
   await xbaseEnsure();
-  D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0;kqMark('staff')}
+  D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0;kqMark('staff');/* 管理ページ上の「今日のスケジュール」を描き直す（bunya.js） */try{window.dispatchEvent(new Event('kq-staff'))}catch(e){}}
 
 // ---------- 計算 ----------
 const wid=(k,u)=>`${k}_${u||uid()}`;
@@ -1040,7 +1040,11 @@ setTimeout(()=>{if(!isTr())return;load().then(()=>{let seen=0;try{seen=+(localSt
   try{localStorage.setItem('kq-tkseen',String(ev[0][0].t))}catch(e){}const [l,t]=ev[0];say(`🔥 ${l.by}さんが「${t.x}」を${+l.pct>=100?'完了！':l.pct+'％まで進めました！'}${ev.length>1?`（ほか${ev.length-1}件）`:''}　スタッフルーム→📋タスクで応援しよう`)}).catch(()=>{})},9000);
 // ---------- 声だけモードなど外から使う API ----------
 const ready=async()=>{if(!isTr())throw new Error('トレーナーでログインしてください');await load()};
-window.KQ_STAFF={open,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){return null}},tasks:()=>(D.tasks||[]).slice(),ready:()=>load(),talkApp:TALK_APP,
+// 2026-11-28 MITSUさん「今日のスケジュールを分野ボタンの上に」：管理ページ（bunya.js）に出す今日の予定。すでに読んだ予約・予定だけを使う（読みこみなし）。見るだけ（直すのは📋 全体で）
+const todayBox=()=>{if(!isTr())return null;if(!D.at)return {wait:1};const k=today(),names=STAFF().filter(n=>allItems(n,k).length||shiftOf(n,k).length);
+  return {k,day:jpDay(k)+(isClosed(k)?'（定休日）':''),n:names.length,err:D.err||'',html:names.length?`<div class="ksall">${names.map(n=>allCol(n,k,true)).join('')}</div>`:''}};
+const openAll=()=>{X.view='all';X.date=null;open('sched')};
+window.KQ_STAFF={open,todayBox,openAll,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){return null}},tasks:()=>(D.tasks||[]).slice(),ready:()=>load(),talkApp:TALK_APP,
   status:async()=>{await ready();const k=today(),w=myWork(k),s=stOf(w),se=sessMin(TNm(),[k]),b=bkOf(TNm(),k).filter(x=>!['fu','rai'].includes(x.st)&&at(k,x.time||'0:00')>now());
     return `${TNm()}さん、${ST_L[s][0]}。`+(w&&w.in?`出勤は${hm(w.in)}${w.out?`、退勤は${hm(w.out)}`:''}、今日の勤務は${Math.floor(workMin(w)/60)}時間${Math.round(workMin(w)%60)}分です。`:'')+(b.length?`次のトレーニング・レッスンは${b[0].time}、${b[0].gname||''}さんです。`:'')+(se.n?`今日はここまで${se.n}回担当しました。`:'')},
   clockIn:async(place,mood)=>{await ready();return clockIn(place||'studio',mood||null)},
