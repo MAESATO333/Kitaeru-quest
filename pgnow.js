@@ -5,6 +5,9 @@
 // ① 自分のトレーニングを記録したあと、記録をどこで見られるか分からない
 //    → ［記録］ページの見出しのすぐ下に［📒 これまでの記録を見る］（押した所のすぐ下に開く）。
 //      記録したあと（冒険者ページにもどった時）は、帯に「✅ 記録しました」と［📒 記録を見る］を出す。
+// ⑤ 2026-11-28 MITSUさん「赤丸修正して」：帯だけでは、まだ切り替わったか分からない
+//    → 下のメニュー（とマイページボタン）を本人が押した時だけ、そのページの中身の先頭（見出しの帯）まで移動し、
+//      見出しの帯を光らせる。本人が押した時の移動なのでルール3に反しない（勝手には動かさない）。冒険者はいちばん上のまま。
 // 読みこみなし（端末の中の記録 S.feed を出すだけ）・AIなし・費用0。
 (function(){
 if(typeof render!=='function')return;
@@ -43,7 +46,7 @@ function bar(){const hd=document.querySelector('.app>header');if(!hd)return;let 
  const showRec=rec&&Date.now()-rec.t<3*60e3&&tab!=='log';
  d.innerHTML=`<div class="pgn1"><span class="pgl">いま表示中</span><b>${E(ic)} ${E(n)}</b>${sub?`<small>${E(sub)}</small>`:''}</div>`+
   (showRec?`<div class="pgrec"><span>✅ 記録しました！ 記録した内容は［記録］ページの「📒 これまでの記録」でいつでも見られます。</span><button type="button" id="pgrecgo">📒 記録を見る</button></div>`:'')+
-  (tab!=='hero'&&tab!=='guild'?'<div class="pgdown">▼ このページの中身は、下に続いています</div>':'');
+  '';
  const g=d.querySelector('#pgrecgo');if(g)g.onclick=()=>{rec=null;window.kqRecOpen=1;tab='log';render();window.scrollTo(0,0)};
  const k=tab+'|'+n;if(last&&last!==k){d.classList.remove('pgfl');void d.offsetWidth;d.classList.add('pgfl')}last=k}
 // ---- ① ［記録］ページに「📒 これまでの記録」 ----
@@ -65,7 +68,22 @@ function recPanel(){if(typeof tab==='undefined'||tab!=='log')return;const v=docu
 // 記録ページで記録した時だけ覚える（冒険者ページにもどった時の案内用）
 if(typeof gain==='function'){const _g=gain;gain=function(m,st,xp,text){try{if(typeof tab!=='undefined'&&tab==='log')rec={t:Date.now(),text:String(text||'')}}catch(e){}return _g.apply(this,arguments)}}
 if(typeof vLog==='function'){const _v=vLog;vLog=function(){const r=_v.apply(this,arguments);try{recPanel()}catch(e){console.warn('pgnow',e)}return r}}
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{bar();recPanel()}catch(e){console.warn('pgnow',e)}return r};
+// ---- ⑤ メニューを押した時だけ、ページの中身の先頭へ ----
+let jump=0;// 1＝本人がメニューを押した直後
+document.addEventListener('click',e=>{if(e.target.closest('#tabs button[data-t], #tabs2 button[data-t2], #myBtn'))jump=Date.now()},true);
+function head(){const v=document.getElementById('view');if(!v)return null;let h=document.getElementById('pghead');
+ if(!h){h=document.createElement('div');h.id='pghead';h.setAttribute('role','heading');h.setAttribute('aria-level','1')}
+ const [ic,n,sub,col]=info();if(!n||tab==='hero'){h.remove();return null}
+ h.style.setProperty('--pc',col);
+ h.innerHTML=`<div class="pgh1"><b>${E(ic)} ${E(n)}</b>${sub?`<small>${E(sub)}</small>`:''}</div><button type="button" class="pgtop" id="pgtop">▲ 上のお知らせ・検索</button>`;
+ if(v.firstElementChild!==h)v.prepend(h);
+ h.querySelector('#pgtop').onclick=()=>window.scrollTo(0,0);// 押した時だけ上へ
+ return h}
+function go(){const t=jump;jump=0;if(!t||Date.now()-t>1500)return;const h=document.getElementById('pghead');if(!h||tab==='hero')return;
+ const to=()=>{const y=h.getBoundingClientRect().top+window.scrollY-6;window.scrollTo(0,Math.max(0,y))};
+ to();requestAnimationFrame(to);setTimeout(to,120);// 上にカードがあとから入っても見出しが先頭に来るように（押した直後だけ）
+ h.classList.remove('pgfl');void h.offsetWidth;h.classList.add('pgfl')}
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{bar();recPanel();head()}catch(e){console.warn('pgnow',e)}if(jump)setTimeout(()=>{try{go()}catch(e){}},0);return r};
 const css=document.createElement('style');css.textContent=`
 #pgnow{--pc:#4f7d2a;margin:6px 10px 4px;border-radius:14px;background:#fff;border:3px solid var(--pc);box-shadow:0 2px 0 var(--pc);padding:6px 10px;color:#2f3a1e}
 #pgnow[hidden]{display:none}
@@ -77,7 +95,12 @@ const css=document.createElement('style');css.textContent=`
 #pgnow .pgrec span{flex:1 1 200px}#pgnow .pgrec button{border:2px solid #3d8b3d;background:#3d8b3d;color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px}
 #pgnow.pgfl{animation:pgfl 1.2s ease-out}
 @keyframes pgfl{0%{background:color-mix(in srgb,var(--pc) 35%,#fff)}100%{background:#fff}}
-@media (prefers-reduced-motion:reduce){#pgnow.pgfl{animation:none}}
+@media (prefers-reduced-motion:reduce){#pgnow.pgfl,#pghead.pgfl{animation:none}}
+#pghead{--pc:#4f7d2a;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;border-radius:14px;background:#fff;border:3px solid var(--pc);border-left-width:10px;padding:8px 10px;color:#2f3a1e;scroll-margin-top:6px}
+#pghead .pgh1{flex:1 1 180px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#pghead b{font-size:22px;font-weight:900;color:var(--pc)}#pghead small{font-size:12.5px;color:#5b6650;font-weight:700}
+#pghead .pgtop{flex:none;border:2px solid var(--pc);background:#fff;color:var(--pc);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:800}
+#pghead.pgfl{animation:pgfl 1.4s ease-out}
 .pgrecs{margin:0 0 12px;border:2px solid #3f9a3a;border-radius:14px;background:#f6fbf3}
 .pgrecs summary{cursor:pointer;font-weight:800;font-size:16px;padding:10px 12px;color:#2f6b2f}.pgrecs summary small{font-weight:700;color:#5b6650}
 .pgrecs .pgrb{padding:0 10px 10px}.pgrecs .pgrn{font-size:12px;color:#5b6650;margin:0 2px 6px}
