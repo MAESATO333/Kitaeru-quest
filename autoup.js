@@ -21,6 +21,8 @@ window.kqCol=function(c,force){const k='col_'+c;if(!force&&CS[c]&&kqFresh(k))ret
   CP[c]=firebase.firestore().collection(c).get().then(s=>{CS[c]=s;kqMark(k);CP[c]=null;return s},e=>{CP[c]=null;throw e});return CP[c]};
 window.kqDrop=c=>{delete CS[c]};
 window.kqRoles=force=>kqCol('roles',force);
+// ゲストの名前（2026-11-29 MITSUさん）：下の名前のカタカナ。同じ名前の人は「T・ユウコ」。ひらがな→カタカナ・空白とさんをとる・頭文字を大文字に
+window.kqKanaName=t=>String(t||'').replace(/[\s　]|さん$|様$|さま$/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60)).replace(/[Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/^([a-zA-Z])[.･・．]/,(m,c)=>c.toUpperCase()+'・');
 function tick(){if(document.hidden)return;R.forEach(x=>{if(!kqFresh(x.k))try{x.fn()}catch(e){console.warn('auto',x.k,e)}})}
 setInterval(tick,60000);document.addEventListener('visibilitychange',tick);
 // ［🔄 最新にする］：全部をすぐ読み直す（10秒に1回まで）
