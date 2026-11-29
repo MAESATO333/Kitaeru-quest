@@ -293,7 +293,7 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
  if(T.err){inner.innerHTML=`<p class="gcerr">${E(T.err)}</p><button type="button" class="gcb" data-gr>もう一度読む</button>`;inner.querySelector('[data-gr]').onclick=()=>load(1);return}
  if(!T.L){inner.innerHTML='';return}
  const has=T.L.filter(x=>T.ch[x.uid]);
- let h=`<p class="gcnote">キャラが見えるのは、<b>ゲスト本人</b>（冒険者画面の島の上）と<b>トレーナー</b>だけです。ほかのゲストには見えません。ゲストのアプリに届くのは<b>絵（画像）だけ</b>で、設定の中身（髪型・持ち物・トレーニングの種類・担当など）は届きません。</p>
+ let h=`<p class="gcnote">キャラが見えるのは、<b>ゲスト本人</b>（冒険者画面の島の上）と<b>トレーナー</b>だけです。ほかのゲストには見えません。ゲストのアプリに届くのは<b>絵（画像）だけ</b>で、トレーナーが集めた特徴のメモ（性格・状況など）は届きません。</p>
  <h3>キャラが入っているゲスト（${has.length}人）</h3>`;
  h+=has.length?`<div class="gcg">${has.map(x=>`<div class="gcc1"><img class="gcimg" alt="" src="${E(T.ch[x.uid].s0)}"><b>${E(x.name)}さん</b>${isOwn()?`<button type="button" class="gcx" data-gx="${E(x.uid)}">外す</button>`:''}</div>`).join('')}</div>`:'<p class="muted">まだいません。</p>';
  if(!isOwn()){h+='<p class="gcnote">🔒 キャラの設定を入れる・外すのは<b>代表者だけ</b>です。</p>';if(T.msg)h+=`<p class="gcmsg">${E(T.msg)}</p>`;inner.innerHTML=h;return}
