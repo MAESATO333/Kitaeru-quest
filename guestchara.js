@@ -302,12 +302,15 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
   const nOk=T.imp.filter(x=>x.uid).length;
   h+=`<p class="gcnote">${T.imp.length}人分を読みこみました。<b>緑</b>＝名前が同じ、<b>黄色</b>＝たぶん同じ（たしかめてください）、<b>白</b>＝まだ選んでいません。アプリに登録していない人は「えらんでください」のままでOKです（保存しません）。</p>
   <div class="gcl">${T.imp.map((x,i)=>`<div class="gcr ${x.uid?(x.st==='ok'?'ok':'chk'):''}">${cv(x.p)}<div class="gcrn"><b>${E(x.n)}さん</b><small>${E(x.tr)}${x.tr?'トレーナー担当':''}</small><select data-gs="${i}">${opt(x.uid)}</select></div></div>`).join('')}</div>
-  <button type="button" class="gcb gcsave" data-gv>✅ えらんだ ${nOk}人に保存する</button>`}
+  <button type="button" class="gcb gcsave" data-gv>✅ えらんだ ${nOk}人に保存する</button>
+  <p class="gcnote">まだアプリに登録していない人も、<b>先に名簿を作れます</b>。「👥 担当ゲスト」に、カタカナの名前・担当トレーナー・キャラが入ります（トレーナーだけが見られる所。ゲストには見えません）。登録した後に、ゲスト名簿の［🔗 先に作った名簿とつなぐ］でつなぎます。</p>
+  <button type="button" class="gcb gcsave" data-gp>📒 ${T.imp.length}人の名簿を先に作る</button>`}
  if(T.msg)h+=`<p class="gcmsg">${E(T.msg)}</p>`;
  h+='</details>';
  inner.innerHTML=h;paintAll(inner);
  inner.querySelectorAll('[data-gx]').forEach(b=>b.onclick=async()=>{const u=b.dataset.gx,x=T.L.find(y=>y.uid===u);if(!confirm(`${x?x.name:''}さんのキャラを外しますか？（もとの冒険者の姿にもどります）`))return;b.disabled=true;
   try{await fs().doc('iwaiMe/'+u).set({ch:firebase.firestore.FieldValue.delete(),chBy:firebase.firestore.FieldValue.delete(),chT:Date.now()},{merge:true});delete T.ch[u];toast('外しました');draw()}catch(e){b.disabled=false;alert('外せませんでした：'+(e.code==='permission-denied'?RULE:(e.code||e.message)))}});
+ const gp=inner.querySelector('[data-gp]');if(gp)gp.onclick=()=>preMake(gp);
  const gi=inner.querySelector('[data-gi]');if(gi)gi.onclick=()=>{const a=parse(inner.querySelector('.gct').value);if(!a||!a.length){alert('読みこめませんでした。KQCHARA1 から始まる文を、最後まで全部貼ってください');return}T.imp=a;T.msg='';draw()};
  inner.querySelectorAll('[data-gs]').forEach(s=>s.onchange=()=>{const x=T.imp[+s.dataset.gs];x.uid=s.value;x.st=s.value?'ok':'';const r=s.closest('.gcr');if(r){r.classList.toggle('ok',!!s.value);r.classList.remove('chk')}const n=T.imp.filter(y=>y.uid).length,b=inner.querySelector('[data-gv]');if(b)b.textContent=`✅ えらんだ ${n}人に保存する`});
  const gv=inner.querySelector('[data-gv]');if(gv)gv.onclick=async()=>{const sv=T.imp.filter(x=>x.uid);if(!sv.length){alert('アプリのゲストを1人以上えらんでください');return}
@@ -317,6 +320,40 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
   T.msg=`✅ ${ok}人に保存しました。`+(ng?`　${ng}人は保存できませんでした（${er}）`:'')+'　ゲストが次にアプリを開くと、冒険者画面のキャラが変わります。';
   if(!ng)T.imp=null;draw()};
 }
+// ---------- 2026-11-29 MITSUさん「今の段階で、こちら側でゲストの名簿を作りたい」 ----------
+// 先に作る名簿＝担当ゲスト一覧 guests/pre_{担当}_{名前}（トレーナーだけが読める）{name:カタカナ, coach:担当, pre:1, p:キャラの設定, by, t}
+// ゲストが登録したら、ゲスト名簿の［🔗 つなぐ］で roles.name をカタカナに・iwaiMe.ch に絵だけを入れ、guests に uid を残す
+const fullTr=t=>{t=nz(t);const L=(typeof TRAINERS!=='undefined'?TRAINERS:[]);return L.find(x=>nz(x)===t)||L.find(x=>nz(x).startsWith(t))||String(t)};
+const preId=x=>('pre_'+nz(x.tr)+'_'+nz(x.n)).replace(/[\/.#$\[\]]/g,'_').slice(0,120);
+async function preMake(btn){const L=T.imp||[];if(!L.length)return;
+ if(!confirm(`${L.length}人の名簿を、担当ゲスト一覧に先に作ります。よろしいですか？（同じ人は上書き・2回は入りません）`))return;
+ btn.disabled=true;btn.textContent='⏳ 作っています…';let ok=0,ng=0,er='';
+ for(const x of L){try{await fs().doc('guests/'+preId(x)).set({name:x.n,coach:fullTr(x.tr),pre:1,p:x.p,by:String(AUTH.name||'').slice(0,30),t:Date.now()},{merge:true});ok++}catch(e){ng++;er=e.code==='permission-denied'?'担当がちがう人は、その担当のトレーナーか代表者が作ってください':(e.code||e.message)}}
+ if(window.kqDrop)kqDrop('guests');T.msg=`📒 ${ok}人の名簿を先に作りました。「👥 担当ゲスト」に出ます。`+(ng?`　${ng}人は作れませんでした（${er}）`:'');draw()}
+async function preList(){const s=await kqCol('guests');const L=[];s.forEach(d=>{const v=d.data();if(v&&v.pre)L.push(Object.assign({id:d.id},v))});return L}
+function preGuess(name,free){const a=nz(name);if(!a)return'';const k=t=>nz(t).replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+ const ex=free.filter(x=>k(x.name)===k(a));if(ex.length===1)return ex[0].id;const pt=free.filter(x=>k(a).endsWith(k(x.name).replace(/^[A-Z]・/,'')));return pt.length===1?pt[0].id:''}
+async function preLink(uid,pre,old){
+ await fs().doc('roles/'+uid).update(Object.assign({name:pre.name},pre.coach?{coach:pre.coach}:{}));
+ if(pre.p&&typeof pre.p==='object'&&Object.keys(pre.p).length)await fs().doc('iwaiMe/'+uid).set({ch:bake(clean(pre.p)),chT:Date.now(),chBy:firebase.firestore.FieldValue.delete()},{merge:true});
+ await fs().doc('guests/'+pre.id).set({uid,lt:Date.now()},{merge:true});
+ // 登録した時に自動で作られた担当ゲスト（guests/u_{本人ID}、名前・担当だけ）は、先に作った名簿と2重になるので消す（ほかの中身がある・消せない時はそのまま）
+ try{const u=await fs().doc('guests/u_'+uid).get();if(u.exists&&Object.keys(u.data()||{}).every(k=>['name','coach','by','t'].includes(k)))await fs().doc('guests/u_'+uid).delete()}catch(e){} // コース・記録などが入っている時は消さない
+ if(window.kqDrop){kqDrop('roles');kqDrop('guests')}}
+window.kqPreLinkUI=async function(p,mem,done){if(!isTr())return;const boxes=[...p.querySelectorAll('[data-plk]')];if(!boxes.length)return;
+ let L;try{L=await preList()}catch(e){return}if(!L.length)return;
+ const free=L.filter(x=>!x.uid);
+ boxes.forEach(b=>{const uid=b.dataset.plk,lk=L.find(x=>x.uid===uid);
+  if(lk){b.innerHTML=`<small class="plok">🔗 先に作った名簿「${E(lk.name)}」（担当 ${E(lk.coach||'')}）とつながっています</small>`;return}
+  if(!free.length){b.innerHTML='';return}
+  const m=mem.find(y=>y._id===uid)||{},sg=preGuess(m.name,free);
+  const opt=`<option value="">— 先に作った名簿からえらぶ —</option>`+free.slice().sort((x,y)=>(x.coach+x.name).localeCompare(y.coach+y.name,'ja')).map(x=>`<option value="${E(x.id)}"${x.id===sg?' selected':''}>${E(x.name)}（担当 ${E(x.coach||'')}）</option>`).join('');
+  b.innerHTML=`<div class="plkw"><b>🔗 先に作った名簿とつなぐ</b><select class="plks">${opt}</select><button type="button" class="plkb">つなぐ</button><small>つなぐと、アプリの名前がカタカナになり、キャラ（絵だけ）が入ります。</small></div>`;
+  const sel=b.querySelector(".plks"),bt=b.querySelector(".plkb");
+  bt.onclick=async()=>{const pre=free.find(x=>x.id===sel.value);if(!pre){alert('先に作った名簿から、同じ人をえらんでください');return}
+   if(!confirm(`${m.name||'この人'}さんを、先に作った名簿「${pre.name}」（担当 ${pre.coach||''}）とつなぎます。アプリの名前は「${pre.name}」になります。よろしいですか？`))return;
+   bt.disabled=true;bt.textContent='⏳ つないでいます…';
+   try{await preLink(uid,pre);m.name=pre.name;toast(`🔗 ${pre.name}さんとつなぎました`);if(done)done()}catch(e){bt.disabled=false;bt.textContent='つなぐ';alert('つなげませんでした：'+(e.code==='permission-denied'?'担当がちがう名簿です。その担当のトレーナーか代表者がつないでください':(e.code||e.message)))}}})};
 function place(){if(!isTr()||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('gchara');if(d&&v.contains(d))return;
  d=document.createElement('details');d.id='gchara';d.className='acct gchara';d.innerHTML='<summary><b>🎨 ゲストのキャラ（アバター）</b> <small>本人とトレーナーだけに見えます</small></summary><div class="gcin"></div>';
  const a=document.getElementById('iwcal');a?a.after(d):v.appendChild(d);if(T.open)d.open=true;d.addEventListener('toggle',()=>{T.open=d.open;if(d.open)load(0)});if(T.L&&d.open)draw()}
@@ -335,7 +372,8 @@ function css(){if(document.getElementById('gccss'))return;const s=document.creat
 .gchara .gcr canvas{width:56px;height:56px;flex:0 0 56px;background:linear-gradient(180deg,#e6f4b0,#fff8d8);border-radius:8px}
 .gchara .gcrn{flex:1;min-width:0;display:grid;gap:2px}.gchara .gcrn small{font-size:11px;color:#6b7a55}
 .gchara .gcrn select{font:inherit;font-size:16px;max-width:100%;border:1.5px solid #b9dc84;border-radius:8px;padding:4px;background:#fff}
-.gchara .gcsave{width:100%;font-weight:800}`;document.head.appendChild(s)}
+.gchara .gcsave{width:100%;font-weight:800}
+.plk .plkw{display:grid;gap:6px;margin:6px 0;padding:8px;border:2px dashed #b9dc84;border-radius:10px;background:#f7fcef;font-size:13px}.plk select{font:inherit;font-size:16px;max-width:100%;border:1.5px solid #b9dc84;border-radius:8px;padding:6px;background:#fff}.plk button{font:inherit;font-size:15px;border:2px solid #6aa82a;background:#eefbd9;border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:700}.plk small{color:#4a5a3a;line-height:1.6}.plk .plok{display:block;margin:4px 0;color:#2f6d2a;font-weight:700}`;document.head.appendChild(s)}
 css();
 if(window.KQ_MYCH_RAW)window.kqCharaMe(window.KQ_MYCH_RAW);
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{place()}catch(e){console.warn('gchara',e)}return r};
