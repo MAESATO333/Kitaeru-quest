@@ -508,8 +508,10 @@ function taskForm(o0){o0=o0||{};const ed=o0.edit||null,me0=TNm(),k=ed?ed.date:(o
 //   代表者は番付に入れない（ルール8）。読み込みは増やさない（すでに読んだ予約・予定で数える）
 const TR_XP=10,GU_XP=30,BANZ=['横綱','大関','関脇','小結'];
 const tkGuest=t=>{const m=String(t||'').match(/([^\s　（(]{1,12})[ 　]?(さん|様|さま)/);return m?nz(m[1]):''};
-function trCount(name,mon){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
+function trItems(name,mon){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
   const tk=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk)&&(t.prog||progKey(t.text)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(t.text||''))&&!/^(休|休憩)/.test(t.text||''));
+  return {bk,tk}}
+function trCount(name,mon){const {bk,tk}=trItems(name,mon);
   const gs=new Set();bk.forEach(b=>{if(b.gname)gs.add(nz(b.gname))});tk.forEach(t=>{const g=tkGuest(t.text);if(g&&!gIsStaff(g))gs.add(g)});
   const n=bk.length+tk.length;return {n,g:gs.size,x:n*TR_XP+gs.size*GU_XP}}
 // 🏅 活動のEXP：写真館 +50（1日3回まで）・掲示板 +30（20字以上か写真つき、1日3回まで）・blog +100（本文100字以上、1日1回まで）
@@ -523,6 +525,31 @@ function rankBox(){const mon=monOf(today()),rows=STAFF().map(n=>Object.assign({n
   let r=0,prev=null;rows.forEach((z,i)=>{if(!prev||z.n!==prev.n||z.x!==prev.x)r=i+1;z.r=r;prev=z});
   return `<div class="ksrk"><h4>🏆 今月のトレ数番付（${+mon.slice(5)}月）</h4><table><thead><tr><th>順位</th><th>番付</th><th style="text-align:left">トレーナー</th><th>トレ数</th><th>ゲスト数</th><th>EXP</th></tr></thead><tbody>${rows.map(z=>`<tr class="${z.r===1&&z.n?'r1':''}${same(z.name,TNm())?' me':''}"><td>${z.n?z.r+'位':'—'}</td><td><span class="bz">${z.n?(BANZ[z.r-1]||'前頭'+(z.r-4)):'—'}</span></td><td class="n">${E(z.name)}</td><td>${z.n}</td><td>${z.g}</td><td><b>${z.x}</b></td></tr>`).join('')}</tbody></table>
    <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分で入れた予定は、種類マーク・入室マーク・「〇〇さん」があるものを数えます。毎月1日から数えなおします（スタッフLvには、前からの予約1件 +10EXP が入ります）。</div></div>`}
+// 📊 トレーナー成績（2026-11-29 MITSUさん「各トレーナーの担当ゲストは何人か？トレーニングした時間は何時間か？回数は？全体のそれぞれの項目の比率は？」）
+//   担当ゲスト＝担当ゲスト一覧（guests）の担当（同じ名前は1人）。時間・回数＝トレ数番付と同じ数え方（予約の来館・遅刻・過ぎた本予約＋トレーニングの予定）の今月／先月。
+//   比率＝トレーナー全員の合計に対する割合。代表者は別の行で、合計・比率に入れない（ルール8）。
+//   読みこみは増やさない（スタッフルームが前から読んでいる予約・予定・担当ゲストで数える）。トレーナーだけ（ゲストには出さない）。コース名は使わない。
+const tkMin=t=>{const a=toMin(t.s),b=toMin(t.e);return a!=null&&b!=null&&b>a?Math.min(b-a,240):60};
+const gsOf=name=>{const s=new Set();(D.gs||[]).forEach(g=>{if(g&&g.name&&same(g.coach,name)&&!g.leftAt&&!g.left)s.add(nz(g.name))});return s.size};
+function seiRow(name,mon){const {bk,tk}=trItems(name,mon);return {name,g:gsOf(name),n:bk.length+tk.length,m:bk.reduce((a,b)=>a+(+b.min||60),0)+tk.reduce((a,t)=>a+tkMin(t),0)}}
+const SEIK={g:['👥 担当ゲスト','人'],m:['⏱ トレーニング時間','時間'],n:['🏋 トレーニング回数','回']};
+function seiBox(mon,k){k=SEIK[k]?k:'n';const rows=STAFF().map(n=>seiRow(n,mon)).sort((a,b)=>b[k]-a[k]||b.n-a.n);
+  const tot={g:0,m:0,n:0};rows.forEach(z=>{tot.g+=z.g;tot.m+=z.m;tot.n+=z.n});
+  const pc=(v,t)=>t?Math.round(v/t*1000)/10:0,val=(z,x)=>x==='m'?hrs(z.m):String(z[x]);
+  const cell=(z,x)=>`<td><b>${val(z,x)}</b><small>${pc(z[x],tot[x])}%</small></td>`;
+  const own=seiRow(OWNER_NM,mon),ownOn=own.g||own.n;
+  const mx=Math.max(1,...rows.map(z=>z[k]));
+  const bars=rows.map(z=>{const p=pc(z[k],tot[k]);return `<li><span class="n">${E(z.name)}</span><span class="bw"><i style="width:${z[k]?Math.max(2,z[k]/mx*100):0}%"></i></span><span class="v">${val(z,k)}${SEIK[k][1]==='時間'?'h':SEIK[k][1]}・${p}%</span></li>`}).join('');
+  return `<div class="kqsei-sw" role="group" aria-label="期間">${['cur','prev'].map((w,i)=>{const m2=i?addMon(monOf(today()),-1):monOf(today());return `<button type="button" data-kqsei-m="${w}" aria-pressed="${m2===mon}" class="${m2===mon?'on':''}">${i?'先月':'今月'}（${+m2.slice(5)}月）</button>`}).join('')}</div>
+<div class="kqsei-t"><table><thead><tr><th style="text-align:left">トレーナー</th><th>👥 担当<br>ゲスト</th><th>⏱ 時間</th><th>🏋 回数</th></tr></thead><tbody>
+${rows.map(z=>`<tr class="${same(z.name,TNm())?'me':''}"><td class="n">${E(z.name)}</td>${cell(z,'g')}${cell(z,'m')}${cell(z,'n')}</tr>`).join('')}
+<tr class="tot"><td class="n">合計<small>（${rows.length}人）</small></td><td><b>${tot.g}</b><small>100%</small></td><td><b>${hrs(tot.m)}</b><small>100%</small></td><td><b>${tot.n}</b><small>100%</small></td></tr>
+</tbody></table></div>
+${ownOn?`<div class="kqsei-own">👑 代表者 ${E(OWNER_NM)}：担当ゲスト ${own.g}人・${hrs(own.m)}時間・${own.n}回<small>（代表者はトレーナーとは別。合計と比率には入れていません）</small></div>`:''}
+<h4>📊 グラフ：${SEIK[k][0]}の比率</h4>
+<div class="kqsei-sw" role="group" aria-label="グラフの項目">${Object.keys(SEIK).map(x=>`<button type="button" data-kqsei-k="${x}" aria-pressed="${x===k}" class="${x===k?'on':''}">${SEIK[x][0]}</button>`).join('')}</div>
+<ul class="kqsei-g">${bars}</ul>
+<div class="ksnote">時間は「時間」（小数1けた、1.5＝1時間30分）。下の小さい数字＝トレーナー全員の合計に対する割合。<br>担当ゲスト＝「👥 担当ゲスト」の一覧の今の人数（同じ名前は1人）。時間・回数＝${+mon.slice(5)}月のトレーニング（予約の来館・遅刻、過ぎた本予約、トレーニングの予定。欠席・キャンセルは数えません）。トレ数番付と同じ数え方です。</div>`}
 // 予約の状態マーク（入室・遅刻・欠席・キャンセル）。予約の担当トレーナーと代表者が押せる。保存したら1件だけ画面を直す
 async function bkMark(i,mk,o){const b=(D.bkAll||[]).find(x=>x.id===i.id);if(!b)return;let ch;
   if(mk==='rai')ch={st:'rai',late:false,inAt:b.inAt||Date.now(),inBy:TNm()};else if(mk==='late')ch={st:'rai',late:true,inAt:b.inAt||Date.now(),inBy:TNm()};
@@ -1044,7 +1071,7 @@ const ready=async()=>{if(!isTr())throw new Error('トレーナーでログイン
 const todayBox=()=>{if(!isTr())return null;if(!D.at)return {wait:1};const k=today(),names=STAFF().filter(n=>allItems(n,k).length||shiftOf(n,k).length);
   return {k,day:jpDay(k)+(isClosed(k)?'（定休日）':''),n:names.length,err:D.err||'',html:names.length?`<div class="ksall">${names.map(n=>allCol(n,k,true)).join('')}</div>`:''}};
 const openAll=()=>{X.view='all';X.date=null;open('sched')};
-window.KQ_STAFF={open,todayBox,openAll,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){return null}},tasks:()=>(D.tasks||[]).slice(),ready:()=>load(),talkApp:TALK_APP,
+window.KQ_STAFF={open,todayBox,seiseki:(w,k)=>{if(!isTr())return null;if(!D.at)return {wait:1};const m=w==='prev'?addMon(monOf(today()),-1):monOf(today());return {html:seiBox(m,k),err:D.err}},openAll,coach:()=>{try{return D.at?tkCoach(TNm()):null}catch(e){return null}},tasks:()=>(D.tasks||[]).slice(),ready:()=>load(),talkApp:TALK_APP,
   status:async()=>{await ready();const k=today(),w=myWork(k),s=stOf(w),se=sessMin(TNm(),[k]),b=bkOf(TNm(),k).filter(x=>!['fu','rai'].includes(x.st)&&at(k,x.time||'0:00')>now());
     return `${TNm()}さん、${ST_L[s][0]}。`+(w&&w.in?`出勤は${hm(w.in)}${w.out?`、退勤は${hm(w.out)}`:''}、今日の勤務は${Math.floor(workMin(w)/60)}時間${Math.round(workMin(w)%60)}分です。`:'')+(b.length?`次のトレーニング・レッスンは${b[0].time}、${b[0].gname||''}さんです。`:'')+(se.n?`今日はここまで${se.n}回担当しました。`:'')},
   clockIn:async(place,mood)=>{await ready();return clockIn(place||'studio',mood||null)},
