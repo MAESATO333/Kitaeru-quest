@@ -244,25 +244,39 @@ window.kqCharaClean=clean;
 
 // ---------- ゲスト：冒険者画面のキャラを、自分のアバターにする ----------
 // iwai.js が iwaiMe/{本人ID} を読んだ時に window.KQ_MYCH を入れる（読みこみは増えない）
+// 2026-11-29 MITSUさん「中身が見えないようにしたい。絶対に」：ゲストが読める iwaiMe.ch には「絵（PNG画像）」だけを置く。
+// 髪型・持ち物・トレーニングの種類などの設定の記号、担当・保存した人の名前は入れない。ゲストの端末は画像を貼るだけ（設定は持たない）。
+const STG=[0,1,3,4,10,14,15,16,18,19]; // paint() の装備が変わる段階
+const PNG=/^data:image\/png;base64,[A-Za-z0-9+\/=]{20,12000}$/;
+function isImg(ch){return !!(ch&&typeof ch==='object'&&PNG.test(String(ch.s0||'')))}
+function bake(p){const o={};STG.forEach(st=>{const c=document.createElement('canvas');KQPX.paint(c,p,st);o['s'+st]=c.toDataURL('image/png')});
+ if(p.side){const c=document.createElement('canvas');if(p.side==='bike')KQPX.paintBike(c,'#2f6a4a');else KQPX.paintSide(c,p.side);o.sd=c.toDataURL('image/png')}return o}
+window.kqCharaBake=bake;
+function imgs(ch){const o={st:{},sd:null};STG.forEach(st=>{const v=ch['s'+st];if(PNG.test(String(v||''))){const i=new Image();i.src=v;o.st[st]=i}});
+ if(PNG.test(String(ch.sd||''))){const i=new Image();i.src=ch.sd;o.sd=i}return o}
+function pick(I,st){let b=null;STG.forEach(k=>{if(k<=st&&I.st[k])b=I.st[k]});return b||I.st[0]}
+function redraw(){try{if(window.KQ_MYCH&&tab==='hero'){const c=document.getElementById('sp'),m=typeof me==='function'?me():null;if(c&&m)drawScene(c,m)}}catch(e){}}
 const _sp=window.drawSprite;
 window.drawSprite=function(cv,m){
- const ch=window.KQ_MYCH;
- if(ch&&m&&m.id==='me'&&isG()){try{const st=stageFor(m.look,levelOf(total(m)).lv);KQPX.paint(cv,ch,Math.min(20,st));return}catch(e){console.warn('gchara',e)}}
+ const I=window.KQ_MYCH;
+ if(I&&m&&m.id==='me'&&isG()){try{const im=pick(I,Math.min(20,stageFor(m.look,levelOf(total(m)).lv)));if(im){cv.width=30;cv.height=30;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,30,30);
+   if(im.complete&&im.naturalWidth)c.drawImage(im,0,0);else im.onload=redraw;return}}catch(e){console.warn('gchara',e)}}
  return _sp.apply(this,arguments)};
 const _sc=window.drawScene;
 window.drawScene=function(cv,m){const r=_sc.apply(this,arguments);
- const ch=window.KQ_MYCH;
- if(ch&&ch.side&&m&&m.id==='me'&&isG()){try{const s=document.createElement('canvas');if(ch.side==='bike')KQPX.paintBike(s,'#2f6a4a');else KQPX.paintSide(s,ch.side);const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(s,196,74,78,54)}catch(e){console.warn('gchara',e)}}
+ const I=window.KQ_MYCH;
+ if(I&&I.sd&&m&&m.id==='me'&&isG()){try{if(I.sd.complete&&I.sd.naturalWidth){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(I.sd,196,74,78,54)}else I.sd.onload=redraw}catch(e){console.warn('gchara',e)}}
  return r};
-window.kqCharaMe=function(ch){window.KQ_MYCH=ch&&typeof ch==='object'&&Object.keys(ch).length?clean(ch):null;
- try{if(window.KQ_MYCH&&tab==='hero'){const c=document.getElementById('sp'),m=typeof me==='function'?me():null;if(c&&m)drawScene(c,m)}}catch(e){}};
+// 前の形（設定の記号）は、ゲストの画面では使わない（トレーナーが管理ページをひらいた時に絵だけの形へ直す）
+window.kqCharaMe=function(ch){window.KQ_MYCH=isImg(ch)?imgs(ch):null;redraw()};
 
 // ---------- トレーナー：管理ページ［★ 管理］→ 👥 ゲストの見守り →「🎨 ゲストのキャラ」 ----------
 const T={L:null,ch:{},busy:0,err:'',imp:null,msg:'',open:false}; // open＝画面を描き直しても、ひらいたままにする
 async function load(force){if(T.busy)return;if(T.L&&!force)return draw();T.busy=1;T.err='';draw();
  try{const [r,w]=await Promise.all([kqRoles(),fs().collection('iwaiMe').get()]);
   const L=[];r.forEach(x=>{const v=x.data();if(x.id.startsWith('g_')||v.role!=='member')return;L.push({uid:x.id,name:v.name||'（名前なし）'})});
-  L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.L=L;T.ch={};w.forEach(x=>{const v=x.data();if(v&&v.ch&&typeof v.ch==='object')T.ch[x.id]=v.ch})}
+  L.sort((a,b)=>a.name.localeCompare(b.name,'ja'));T.L=L;T.ch={};const old=[];w.forEach(x=>{const v=x.data();if(v&&v.ch&&typeof v.ch==='object'){if(isImg(v.ch))T.ch[x.id]=v.ch;else old.push([x.id,v.ch])}else if(v&&v.chBy)old.push([x.id,null])});
+  for(const [u,c] of old){try{const d={chBy:firebase.firestore.FieldValue.delete()};if(c){const b=bake(clean(c));d.ch=b;T.ch[u]=b}await fs().doc('iwaiMe/'+u).set(d,{merge:true})}catch(e){console.warn('gchara old',e)}}}
  catch(e){console.warn('gchara',e);T.err=e&&e.code==='permission-denied'?RULE:'読みこめませんでした。電波のよい所でもう一度ひらいてください'}
  T.busy=0;draw()}
 // 貼ったデータの名前と、アプリに登録したゲストの名前をくらべる（同じ名前 → 決まり。姓か名だけ同じ人が1人だけ → 「たしかめて」）
@@ -277,9 +291,9 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
  if(T.err){inner.innerHTML=`<p class="gcerr">${E(T.err)}</p><button type="button" class="gcb" data-gr>もう一度読む</button>`;inner.querySelector('[data-gr]').onclick=()=>load(1);return}
  if(!T.L){inner.innerHTML='';return}
  const has=T.L.filter(x=>T.ch[x.uid]);
- let h=`<p class="gcnote">キャラが見えるのは、<b>ゲスト本人</b>（冒険者画面の島の上）と<b>トレーナー</b>だけです。ほかのゲストには見えません。</p>
+ let h=`<p class="gcnote">キャラが見えるのは、<b>ゲスト本人</b>（冒険者画面の島の上）と<b>トレーナー</b>だけです。ほかのゲストには見えません。ゲストのアプリに届くのは<b>絵（画像）だけ</b>で、設定の中身（髪型・持ち物・トレーニングの種類・担当など）は届きません。</p>
  <h3>キャラが入っているゲスト（${has.length}人）</h3>`;
- h+=has.length?`<div class="gcg">${has.map(x=>`<div class="gcc1">${cv(T.ch[x.uid])}<b>${E(x.name)}さん</b><button type="button" class="gcx" data-gx="${E(x.uid)}">外す</button></div>`).join('')}</div>`:'<p class="muted">まだいません。</p>';
+ h+=has.length?`<div class="gcg">${has.map(x=>`<div class="gcc1"><img class="gcimg" alt="" src="${E(T.ch[x.uid].s0)}"><b>${E(x.name)}さん</b><button type="button" class="gcx" data-gx="${E(x.uid)}">外す</button></div>`).join('')}</div>`:'<p class="muted">まだいません。</p>';
  h+=`<details class="gcimp"${T.imp?' open':''}><summary><b>📥 キャラのデータをまとめて入れる</b></summary>
  <p class="gcnote">① Claudeが作った「キャラのデータ」（<code>KQCHARA1</code> から始まる文）を、下の欄に全部貼る → ②［読みこむ］→ ③ 1人ずつ「アプリのゲスト」を確かめる → ④［保存する］</p>
  <textarea class="gct" rows="3" placeholder="KQCHARA1[...] を貼ってください" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -293,13 +307,13 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
  h+='</details>';
  inner.innerHTML=h;paintAll(inner);
  inner.querySelectorAll('[data-gx]').forEach(b=>b.onclick=async()=>{const u=b.dataset.gx,x=T.L.find(y=>y.uid===u);if(!confirm(`${x?x.name:''}さんのキャラを外しますか？（もとの冒険者の姿にもどります）`))return;b.disabled=true;
-  try{await fs().doc('iwaiMe/'+u).set({ch:firebase.firestore.FieldValue.delete(),chT:Date.now()},{merge:true});delete T.ch[u];toast('外しました');draw()}catch(e){b.disabled=false;alert('外せませんでした：'+(e.code==='permission-denied'?RULE:(e.code||e.message)))}});
+  try{await fs().doc('iwaiMe/'+u).set({ch:firebase.firestore.FieldValue.delete(),chBy:firebase.firestore.FieldValue.delete(),chT:Date.now()},{merge:true});delete T.ch[u];toast('外しました');draw()}catch(e){b.disabled=false;alert('外せませんでした：'+(e.code==='permission-denied'?RULE:(e.code||e.message)))}});
  const gi=inner.querySelector('[data-gi]');if(gi)gi.onclick=()=>{const a=parse(inner.querySelector('.gct').value);if(!a||!a.length){alert('読みこめませんでした。KQCHARA1 から始まる文を、最後まで全部貼ってください');return}T.imp=a;T.msg='';draw()};
  inner.querySelectorAll('[data-gs]').forEach(s=>s.onchange=()=>{const x=T.imp[+s.dataset.gs];x.uid=s.value;x.st=s.value?'ok':'';const r=s.closest('.gcr');if(r){r.classList.toggle('ok',!!s.value);r.classList.remove('chk')}const n=T.imp.filter(y=>y.uid).length,b=inner.querySelector('[data-gv]');if(b)b.textContent=`✅ えらんだ ${n}人に保存する`});
  const gv=inner.querySelector('[data-gv]');if(gv)gv.onclick=async()=>{const sv=T.imp.filter(x=>x.uid);if(!sv.length){alert('アプリのゲストを1人以上えらんでください');return}
   const dup=sv.map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)!==i);if(dup.length){alert('同じゲストが2回えらばれています。えらび直してください');return}
   if(!confirm(`${sv.length}人のゲストにキャラを保存します。よろしいですか？`))return;gv.disabled=true;gv.textContent='⏳ 保存しています…';
-  let ok=0,ng=0,er='';for(const x of sv){try{await fs().doc('iwaiMe/'+x.uid).set({ch:x.p,chT:Date.now(),chBy:String(AUTH.name||'').slice(0,30)},{merge:true});T.ch[x.uid]=x.p;ok++}catch(e){ng++;er=e.code==='permission-denied'?RULE:(e.code||e.message)}}
+  let ok=0,ng=0,er='';for(const x of sv){try{await fs().doc('iwaiMe/'+x.uid).set({ch:bake(x.p),chT:Date.now(),chBy:firebase.firestore.FieldValue.delete()},{merge:true});T.ch[x.uid]=bake(x.p);ok++}catch(e){ng++;er=e.code==='permission-denied'?RULE:(e.code||e.message)}}
   T.msg=`✅ ${ok}人に保存しました。`+(ng?`　${ng}人は保存できませんでした（${er}）`:'')+'　ゲストが次にアプリを開くと、冒険者画面のキャラが変わります。';
   if(!ng)T.imp=null;draw()};
 }
@@ -311,7 +325,7 @@ function css(){if(document.getElementById('gccss'))return;const s=document.creat
 .gchara .gcnote{font-size:13px;line-height:1.7;color:#4a5a3a;margin:6px 0}.gchara .gcerr{color:#b3261e;font-size:14px}.gchara .gcmsg{font-size:14px;color:#2f6d2a;font-weight:700;line-height:1.6}
 .gchara .gcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .gchara .gcc1{background:linear-gradient(180deg,#e6f4b0,#fff8d8);border:2px solid #b9dc84;border-radius:12px;padding:6px;text-align:center;display:grid;gap:3px;justify-items:center}
-.gchara .gcc1 b{font-size:12px;line-height:1.3;word-break:break-all}.gchara canvas{image-rendering:pixelated;width:66px;height:66px}
+.gchara .gcc1 b{font-size:12px;line-height:1.3;word-break:break-all}.gchara canvas,.gchara .gcimg{image-rendering:pixelated;width:66px;height:66px}
 .gchara .gcx{font:inherit;font-size:12px;border:1.5px solid #e0b4b4;background:#fff;color:#a33;border-radius:999px;padding:2px 10px;cursor:pointer}
 .gchara .gcimp{margin-top:12px;border-top:2px dashed #cfe3a8;padding-top:8px}.gchara .gcimp>summary{cursor:pointer;font-size:15px;color:#2f5a14;padding:4px 0}
 .gchara .gct{font:inherit;font-size:16px;width:100%;box-sizing:border-box;border:2px solid #b9dc84;border-radius:10px;padding:8px;margin:6px 0}
