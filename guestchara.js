@@ -233,6 +233,8 @@ const fs=()=>firebase.firestore();
 const isAdm=()=>typeof ADMIN!=='undefined'&&ADMIN;
 const isG=()=>fb()&&!isAdm()&&AUTH.role==='member';
 const isTr=()=>fb()&&isAdm()&&AUTH.role==='trainer';
+// 2026-11-29 MITSUさん「キャラの設定を入れるなら、僕の方でやりたい」：キャラの読みこみ・保存・外す・名簿の先作りは代表者だけ
+const isOwn=()=>isTr()&&!!AUTH.owner;
 const nz=x=>String(x||'').replace(/[\s　]/g,'');
 const RULE='Firebaseのルール（iwaiMe）の貼りかえが必要かもしれません（代表者にお知らせください）';
 
@@ -293,7 +295,8 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
  const has=T.L.filter(x=>T.ch[x.uid]);
  let h=`<p class="gcnote">キャラが見えるのは、<b>ゲスト本人</b>（冒険者画面の島の上）と<b>トレーナー</b>だけです。ほかのゲストには見えません。ゲストのアプリに届くのは<b>絵（画像）だけ</b>で、設定の中身（髪型・持ち物・トレーニングの種類・担当など）は届きません。</p>
  <h3>キャラが入っているゲスト（${has.length}人）</h3>`;
- h+=has.length?`<div class="gcg">${has.map(x=>`<div class="gcc1"><img class="gcimg" alt="" src="${E(T.ch[x.uid].s0)}"><b>${E(x.name)}さん</b><button type="button" class="gcx" data-gx="${E(x.uid)}">外す</button></div>`).join('')}</div>`:'<p class="muted">まだいません。</p>';
+ h+=has.length?`<div class="gcg">${has.map(x=>`<div class="gcc1"><img class="gcimg" alt="" src="${E(T.ch[x.uid].s0)}"><b>${E(x.name)}さん</b>${isOwn()?`<button type="button" class="gcx" data-gx="${E(x.uid)}">外す</button>`:''}</div>`).join('')}</div>`:'<p class="muted">まだいません。</p>';
+ if(!isOwn()){h+='<p class="gcnote">🔒 キャラの設定を入れる・外すのは<b>代表者だけ</b>です。</p>';if(T.msg)h+=`<p class="gcmsg">${E(T.msg)}</p>`;inner.innerHTML=h;return}
  h+=`<details class="gcimp"${T.imp?' open':''}><summary><b>📥 キャラのデータをまとめて入れる</b></summary>
  <p class="gcnote">① Claudeが作った「キャラのデータ」（<code>KQCHARA1</code> から始まる文）を、下の欄に全部貼る → ②［読みこむ］→ ③ 1人ずつ「アプリのゲスト」を確かめる → ④［保存する］</p>
  <textarea class="gct" rows="3" placeholder="KQCHARA1[...] を貼ってください" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -308,12 +311,12 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
  if(T.msg)h+=`<p class="gcmsg">${E(T.msg)}</p>`;
  h+='</details>';
  inner.innerHTML=h;paintAll(inner);
- inner.querySelectorAll('[data-gx]').forEach(b=>b.onclick=async()=>{const u=b.dataset.gx,x=T.L.find(y=>y.uid===u);if(!confirm(`${x?x.name:''}さんのキャラを外しますか？（もとの冒険者の姿にもどります）`))return;b.disabled=true;
+ inner.querySelectorAll('[data-gx]').forEach(b=>b.onclick=async()=>{if(!isOwn())return;const u=b.dataset.gx,x=T.L.find(y=>y.uid===u);if(!confirm(`${x?x.name:''}さんのキャラを外しますか？（もとの冒険者の姿にもどります）`))return;b.disabled=true;
   try{await fs().doc('iwaiMe/'+u).set({ch:firebase.firestore.FieldValue.delete(),chBy:firebase.firestore.FieldValue.delete(),chT:Date.now()},{merge:true});delete T.ch[u];toast('外しました');draw()}catch(e){b.disabled=false;alert('外せませんでした：'+(e.code==='permission-denied'?RULE:(e.code||e.message)))}});
  const gp=inner.querySelector('[data-gp]');if(gp)gp.onclick=()=>preMake(gp);
  const gi=inner.querySelector('[data-gi]');if(gi)gi.onclick=()=>{const a=parse(inner.querySelector('.gct').value);if(!a||!a.length){alert('読みこめませんでした。KQCHARA1 から始まる文を、最後まで全部貼ってください');return}T.imp=a;T.msg='';draw()};
  inner.querySelectorAll('[data-gs]').forEach(s=>s.onchange=()=>{const x=T.imp[+s.dataset.gs];x.uid=s.value;x.st=s.value?'ok':'';const r=s.closest('.gcr');if(r){r.classList.toggle('ok',!!s.value);r.classList.remove('chk')}const n=T.imp.filter(y=>y.uid).length,b=inner.querySelector('[data-gv]');if(b)b.textContent=`✅ えらんだ ${n}人に保存する`});
- const gv=inner.querySelector('[data-gv]');if(gv)gv.onclick=async()=>{const sv=T.imp.filter(x=>x.uid);if(!sv.length){alert('アプリのゲストを1人以上えらんでください');return}
+ const gv=inner.querySelector('[data-gv]');if(gv)gv.onclick=async()=>{if(!isOwn())return;const sv=T.imp.filter(x=>x.uid);if(!sv.length){alert('アプリのゲストを1人以上えらんでください');return}
   const dup=sv.map(x=>x.uid).filter((u,i,a)=>a.indexOf(u)!==i);if(dup.length){alert('同じゲストが2回えらばれています。えらび直してください');return}
   if(!confirm(`${sv.length}人のゲストにキャラを保存します。よろしいですか？`))return;gv.disabled=true;gv.textContent='⏳ 保存しています…';
   let ok=0,ng=0,er='';for(const x of sv){try{await fs().doc('iwaiMe/'+x.uid).set({ch:bake(x.p),chT:Date.now(),chBy:firebase.firestore.FieldValue.delete()},{merge:true});T.ch[x.uid]=bake(x.p);ok++}catch(e){ng++;er=e.code==='permission-denied'?RULE:(e.code||e.message)}}
@@ -321,16 +324,16 @@ function draw(){const box=document.getElementById('gchara');if(!box)return;const
   if(!ng)T.imp=null;draw()};
 }
 // ---------- 2026-11-29 MITSUさん「今の段階で、こちら側でゲストの名簿を作りたい」 ----------
-// 先に作る名簿＝担当ゲスト一覧 guests/pre_{担当}_{名前}（トレーナーだけが読める）{name:カタカナ, coach:担当, pre:1, p:キャラの設定, by, t}
+// 先に作る名簿＝担当ゲスト一覧（トレーナーが「＋ ゲストを登録する」で名前だけ入れたものも、つなぐ候補に出す） guests/pre_{担当}_{名前}（トレーナーだけが読める）{name:カタカナ, coach:担当, pre:1, p:キャラの設定, by, t}
 // ゲストが登録したら、ゲスト名簿の［🔗 つなぐ］で roles.name をカタカナに・iwaiMe.ch に絵だけを入れ、guests に uid を残す
 const fullTr=t=>{t=nz(t);const L=(typeof TRAINERS!=='undefined'?TRAINERS:[]);return L.find(x=>nz(x)===t)||L.find(x=>nz(x).startsWith(t))||String(t)};
 const preId=x=>('pre_'+nz(x.tr)+'_'+nz(x.n)).replace(/[\/.#$\[\]]/g,'_').slice(0,120);
-async function preMake(btn){const L=T.imp||[];if(!L.length)return;
+async function preMake(btn){if(!isOwn())return;const L=T.imp||[];if(!L.length)return;
  if(!confirm(`${L.length}人の名簿を、担当ゲスト一覧に先に作ります。よろしいですか？（同じ人は上書き・2回は入りません）`))return;
  btn.disabled=true;btn.textContent='⏳ 作っています…';let ok=0,ng=0,er='';
  for(const x of L){try{await fs().doc('guests/'+preId(x)).set({name:x.n,coach:fullTr(x.tr),pre:1,p:x.p,by:String(AUTH.name||'').slice(0,30),t:Date.now()},{merge:true});ok++}catch(e){ng++;er=e.code==='permission-denied'?'担当がちがう人は、その担当のトレーナーか代表者が作ってください':(e.code||e.message)}}
  if(window.kqDrop)kqDrop('guests');T.msg=`📒 ${ok}人の名簿を先に作りました。「👥 担当ゲスト」に出ます。`+(ng?`　${ng}人は作れませんでした（${er}）`:'');draw()}
-async function preList(){const s=await kqCol('guests');const L=[];s.forEach(d=>{const v=d.data();if(v&&v.pre)L.push(Object.assign({id:d.id},v))});return L}
+async function preList(){const s=await kqCol('guests');const L=[];s.forEach(d=>{const v=d.data();if(v&&v.name&&!d.id.startsWith('u_'))L.push(Object.assign({id:d.id},v))});return L}
 function preGuess(name,free){const a=nz(name);if(!a)return'';const k=t=>nz(t).replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
  const ex=free.filter(x=>k(x.name)===k(a));if(ex.length===1)return ex[0].id;const pt=free.filter(x=>k(a).endsWith(k(x.name).replace(/^[A-Z]・/,'')));return pt.length===1?pt[0].id:''}
 async function preLink(uid,pre,old){
@@ -344,14 +347,14 @@ window.kqPreLinkUI=async function(p,mem,done){if(!isTr())return;const boxes=[...
  let L;try{L=await preList()}catch(e){return}if(!L.length)return;
  const free=L.filter(x=>!x.uid);
  boxes.forEach(b=>{const uid=b.dataset.plk,lk=L.find(x=>x.uid===uid);
-  if(lk){b.innerHTML=`<small class="plok">🔗 先に作った名簿「${E(lk.name)}」（担当 ${E(lk.coach||'')}）とつながっています</small>`;return}
+  if(lk){b.innerHTML=`<small class="plok">🔗 担当ゲストの名簿「${E(lk.name)}」（担当 ${E(lk.coach||'')}）とつながっています</small>`;return}
   if(!free.length){b.innerHTML='';return}
   const m=mem.find(y=>y._id===uid)||{},sg=preGuess(m.name,free);
-  const opt=`<option value="">— 先に作った名簿からえらぶ —</option>`+free.slice().sort((x,y)=>(x.coach+x.name).localeCompare(y.coach+y.name,'ja')).map(x=>`<option value="${E(x.id)}"${x.id===sg?' selected':''}>${E(x.name)}（担当 ${E(x.coach||'')}）</option>`).join('');
-  b.innerHTML=`<div class="plkw"><b>🔗 先に作った名簿とつなぐ</b><select class="plks">${opt}</select><button type="button" class="plkb">つなぐ</button><small>つなぐと、アプリの名前がカタカナになり、キャラ（絵だけ）が入ります。</small></div>`;
+  const opt=`<option value="">— 担当ゲストの名簿からえらぶ —</option>`+free.slice().sort((x,y)=>(x.coach+x.name).localeCompare(y.coach+y.name,'ja')).map(x=>`<option value="${E(x.id)}"${x.id===sg?' selected':''}>${E(x.name)}（担当 ${E(x.coach||'')}）</option>`).join('');
+  b.innerHTML=`<div class="plkw"><b>🔗 担当ゲストの名簿とつなぐ</b><select class="plks">${opt}</select><button type="button" class="plkb">つなぐ</button><small>つなぐと、アプリの名前が名簿の名前（カタカナ）になります（キャラがある人はキャラも入ります）。</small></div>`;
   const sel=b.querySelector(".plks"),bt=b.querySelector(".plkb");
-  bt.onclick=async()=>{const pre=free.find(x=>x.id===sel.value);if(!pre){alert('先に作った名簿から、同じ人をえらんでください');return}
-   if(!confirm(`${m.name||'この人'}さんを、先に作った名簿「${pre.name}」（担当 ${pre.coach||''}）とつなぎます。アプリの名前は「${pre.name}」になります。よろしいですか？`))return;
+  bt.onclick=async()=>{const pre=free.find(x=>x.id===sel.value);if(!pre){alert('担当ゲストの名簿から、同じ人をえらんでください');return}
+   if(!confirm(`${m.name||'この人'}さんを、担当ゲストの名簿「${pre.name}」（担当 ${pre.coach||''}）とつなぎます。アプリの名前は「${pre.name}」になります。よろしいですか？`))return;
    bt.disabled=true;bt.textContent='⏳ つないでいます…';
    try{await preLink(uid,pre);m.name=pre.name;toast(`🔗 ${pre.name}さんとつなぎました`);if(done)done()}catch(e){bt.disabled=false;bt.textContent='つなぐ';alert('つなげませんでした：'+(e.code==='permission-denied'?'担当がちがう名簿です。その担当のトレーナーか代表者がつないでください':(e.code||e.message)))}}})};
 function place(){if(!isTr()||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('gchara');if(d&&v.contains(d))return;

@@ -71,7 +71,7 @@ if(typeof vLog==='function'){const _v=vLog;vLog=function(){const r=_v.apply(this
 // ---- ⑤ メニューを押した時だけ、ページの中身の先頭へ ----
 let jump=0;// 1＝本人がメニューを押した直後
 // アプリの版（sw.js の CACHE の番号と同じにする）。見出しの右下に小さく出す＝新しい版が届いているか、だれでも見て分かる。
-const VER='295';window.KQ_VER=VER;
+const VER='296';window.KQ_VER=VER;
 // アプリに戻った時（30分に1回まで）に、新しい版があるかだけ確かめる（sw.js を1回見るだけ。Firestoreの読みこみは0）。
 // 新しい版があれば、前からある仕組み（index.html の controllerchange）で開き直して新しい版になる。
 let swChk=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!('serviceWorker' in navigator)||Date.now()-swChk<30*60e3)return;swChk=Date.now();
