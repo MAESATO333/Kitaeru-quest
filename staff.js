@@ -407,7 +407,7 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     for(const g of items){const n=staff.find(z=>same(z,g.n))||g.n,gid=g.id+':'+g.date;if(have.has(gid))continue;
       if(!g.allDay&&(sh.some(x=>x.date===g.date&&same(x.name,n)&&x.s&&toMin(x.s)===toMin(g.s))||bk.some(x=>x.date===g.date&&same(x.tr,n)&&toMin(x.time||'0:00')===toMin(g.s))))continue;
       have.add(gid);todo.push({name:n,date:g.date,s:g.allDay?'':g.s,e:g.allDay?'':g.e,kind:'task',text:g.text,otext:g.text,pl:'',gid,by:TNm(),byUid:uid(),t:Date.now()})}
-    // ゲストの名前あわせ（2026-11-27 MITSUさん：キタエルのゲスト名は「下の名前のカタカナ」、同じ名前の人がいる時だけ「姓名のカタカナ」）
+    // ゲストの名前あわせ（2026-11-27 MITSUさん：キタエルのゲスト名は「下の名前のカタカナ」、同じ名前の人がいる時だけ「名字の頭文字・名前」＝例 T・ユウコ（2026-11-29 MITSUさん）。前は姓名のカタカナ）
     //   カレンダーの「深澤絵さん」のような漢字の名前は自動では読めないので、1回だけ代表者がキタエルのゲストをえらぶ。えらんだ対応は kqcfg/gname に残し、次からは自動。
     const gm=await gNameMap(todo);if(gm===null)return;
     todo.forEach(x=>{x.text=gApply(x.text,gm)});
@@ -429,7 +429,7 @@ const G_STAFF_NICK=['ゆきい','ゆきぃ','ゆっきー','ミツ','みつ','�
 function gIsStaff(n){const x=nz(n);if(!x)return false;if(G_STAFF_NICK.includes(x))return true;
   return [...STAFF(),typeof SITE_ADMIN!=='undefined'?SITE_ADMIN:''].map(nz).filter(Boolean).some(t=>t===x||(x.length>=2&&t.endsWith(x)))}
 function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]&&map[n]!=='='&&!gIsStaff(n)?map[n]+'さん':all)}
-// ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ姓名のカタカナ）
+// ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ「名字の頭文字・名前」＝T・ユウコ、2026-11-29 MITSUさん）
 //   漢字の読みは自動では決められないので、代表者が1回だけ入れる（ひらがなで打ってもカタカナに直す）。対応は shifts/_gname {map} に残し、次からは自動。
 //   空のままの名前は置きかえない。「3B」などの場所や「体験」は名前の外なのでそのまま残る。
 const kata=t=>String(t||'').trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
@@ -440,7 +440,7 @@ async function gMapLoad(){let map={};try{const d=await GNREF().get();map=(d.exis
   return map}
 async function gNameDialog(names,map,title,okLabel){
   let gs=[];try{const r=await kqCol('guests');r.forEach(d=>{const x=d.data();if(x.name)gs.push(x.name)})}catch(e){}gs=[...new Set(gs)].sort((a,b)=>a.localeCompare(b,'ja'));
-  return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、姓名のカタカナにしてください。<b>カタカナにするのはゲストだけ</b>です。社員・トレーナー・看護師は［社員］にチェックすると、普通の名前のまま残り、次からは出てきません（トレーナー名簿の名前は最初から出しません）。わからない時は空のままで大丈夫です。</div>
+  return await new Promise(res=>{const o=ov(`<h3>${title}</h3><div class="ksnote">カレンダーの名前（漢字）を、キタエルのゲスト名にそろえます。<b>下の名前をカタカナで</b>入れてください（ひらがなで打ってもカタカナになります。キタエルのゲストからも選べます）。同じ下の名前の人がいる時だけ、名字の頭文字をつけてください（例：T・ユウコ）。<b>カタカナにするのはゲストだけ</b>です。社員・トレーナー・看護師は［社員］にチェックすると、普通の名前のまま残り、次からは出てきません（トレーナー名簿の名前は最初から出しません）。わからない時は空のままで大丈夫です。</div>
     <datalist id="gnl">${gs.map(g=>`<option value="${E(g)}">`).join('')}</datalist>
     <div class="ksf">${names.map((n,i)=>`<label>${E(n)}さん<span style="display:flex;gap:6px;align-items:center"><input data-gn="${i}" list="gnl" maxlength="30" value="${E(map[n]&&map[n]!=='='?map[n]:'')}" placeholder="下の名前のカタカナ" style="flex:1"><span style="white-space:nowrap;font-size:12.5px"><input type="checkbox" data-gst="${i}" ${map[n]==='='?'checked':''}> 社員</span></span></label>`).join('')}
     <details><summary style="font-size:12.5px;cursor:pointer">まとめて貼る（1行に「漢字の名前=カタカナ」）</summary><textarea id="gnpaste" rows="5" placeholder="春木麻美子=マミコ"></textarea><button type="button" class="ksbtn w sm" id="gnapply">↑ 欄に入れる</button></details>
@@ -449,7 +449,7 @@ async function gNameDialog(names,map,title,okLabel){
     o.querySelector('#gnapply').onclick=()=>{o.querySelector('#gnpaste').value.split(/\n/).forEach(l=>{const m=l.split(/[=＝,，\t]/);if(m.length<2)return;const k=m[0].replace(/(さん|様|さま)$/,'').trim(),ix=names.indexOf(k);if(ix>=0)o.querySelector(`[data-gn="${ix}"]`).value=kata(m[1])})};
     o.querySelector('#gnok').onclick=async()=>{const m2=Object.assign({},map);o.querySelectorAll('[data-gn]').forEach(el=>{const i=+el.dataset.gn,st=o.querySelector(`[data-gst="${i}"]`);m2[names[i]]=st&&st.checked?'=':kata(el.value)});
       const by={};names.forEach(n=>{const v=m2[n];if(v&&v!=='=')(by[v]=by[v]||[]).push(n)});const dup=Object.entries(by).filter(([,v])=>v.length>1);
-      if(dup.length&&!confirm('同じカタカナの名前になる人がいます：\n'+dup.map(([k,v])=>k+'（'+v.join('・')+'）').join('\n')+'\n同じ人なら［OK］。別の人なら［キャンセル］して、姓名のカタカナにしてください。'))return;
+      if(dup.length&&!confirm('同じカタカナの名前になる人がいます：\n'+dup.map(([k,v])=>k+'（'+v.join('・')+'）').join('\n')+'\n同じ人なら［OK］。別の人なら［キャンセル］して、名字の頭文字をつけた形（例：T・ユウコ）にしてください。'))return;
       const b=o.querySelector('#gnok');b.disabled=true;
       try{await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
       o.remove();res(m2)}})}
@@ -490,8 +490,8 @@ function taskForm(o0){o0=o0||{};const ed=o0.edit||null,me0=TNm(),k=ed?ed.date:(o
   o.querySelector('#tkok').onclick=async()=>{const sel=o.querySelector('#tkn').value,d=o.querySelector('#tkd').value,s=o.querySelector('#tks').value,e=o.querySelector('#tke').value,pl=o.querySelector('#tkp').value,prog=o.querySelector('#tkk').value,mk=o.querySelector('#tkmk').value;
     if(!d||!s||!e||toMin(e)<=toMin(s)){alert('時間を確かめてね（終了は開始よりあと）');return}
     let text;if(ed){text=o.querySelector('#tkt').value.trim();if(!text){alert('内容を入れてね');return}}
-    else{const x=o.querySelector('#tkx').value,m=o.querySelector('#tkm').value.trim(),g=kata(o.querySelector('#tkg').value).replace(/[\s　]|さん$|様$/g,'');
-      if(g&&!/^[ァ-ヶー・]+$/.test(g)){alert('ゲストさまの名前は、下の名前をカタカナで入れてね（ひらがなで打ってもOK）');return}
+    else{const x=o.querySelector('#tkx').value,m=o.querySelector('#tkm').value.trim(),g=kata(o.querySelector('#tkg').value.replace(/[\s　]|さん$|様$|さま$/g,'')).replace(/[Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/^([a-zA-Z])[.･・．]/,(m,c)=>c.toUpperCase()+'・');
+      if(g&&!/^([A-Z]・)?[ァ-ヶー・]+$/.test(g)){alert('ゲストさまの名前は、下の名前をカタカナで入れてね（ひらがなで打ってもOK）。同じ名前の人は「T・ユウコ」のように名字の頭文字をつけてね');return}
       const base=x==='その他'&&m?m:(m?`${x}（${m}）`:(x==='その他'||x==='トレーニング')&&prog?PM[prog][1]:x);text=g?`${g}さん ${base}`:base}
     const names=ed?[ed.name]:(sel==='__all'?STAFF():[sel]);
     if(!isOwn()&&!names.every(n=>same(n,me0))){alert('入れられるのは自分の予定だけです');return}
