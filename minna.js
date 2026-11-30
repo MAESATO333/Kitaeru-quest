@@ -91,12 +91,32 @@ const _vRank=vRank;vRank=function(){
   return r;
 };
 
+// ---- ボスの画面：ジム全員の今週EXPでダメージを数える（2026-11-30 MITSUさん「ジム全員の今週のEXPと出ているが、自分のEXPだけ」）----
+// 前は端末の中のデータ（自分＋見本）だけで数えていた。番付と同じ集計（rankAgg の1ドキュメント）を使う＝読みこみは増えない。
+// HPはジムの人数に合わせる（1人あたり BOSS_PER EXP、最低 BOSS_MIN）。見本の75000のままだと、本物の人数ではほぼ減らないため。
+const BOSS_PER=300,BOSS_MIN=3000;
+window.kqBossInfo=()=>{if(!live())return null;const u=rows();if(!u)return null;const L=Object.keys(u).map(id=>Object.assign({id},u[id]));const dmg=L.reduce((a,x)=>a+Math.max(0,+x.x||0),0),max=Math.max(BOSS_MIN,L.length*BOSS_PER);return {L,dmg,max,hp:Math.max(0,max-dmg)}};
+if(typeof vBoss==='function'){const _vBoss=vBoss;vBoss=function(){
+  const r=_vBoss.apply(this,arguments);if(!live())return r;
+  try{const v=document.getElementById('view'),box=v.querySelector('.card.boss');if(!box)return r;const hpEl=box.querySelector('.hp i'),txt=hpEl&&hpEl.parentNode.nextElementSibling,ct=box.querySelector('.contrib'),lab=ct&&ct.previousElementSibling,note=box.nextElementSibling;
+    const I=kqBossInfo();
+    if(!I){if(FAIL){if(txt)txt.textContent='⚠ いまは、みんなのEXPを読みこめませんでした（'+FAIL+'）。［🔄 最新にする］でもう一度読みます。'}else{if(txt)txt.textContent='みんなのEXPを読みこんでいます…';load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='boss')render()})}return r}
+    const ratio=I.hp/I.max,me0=uid();if(hpEl)hpEl.style.width=(ratio*100)+'%';
+    if(txt)txt.innerHTML=ratio>0?`残りHP ${I.hp.toLocaleString()}／${I.max.toLocaleString()}（${Math.round(ratio*100)}%）<br>みんなの今週EXP 合計 <b>${I.dmg.toLocaleString()}</b>`:`討伐成功！ ジムのみんなの今週EXP ${I.dmg.toLocaleString()} で、ボスをたおしました！`;
+    const S2=I.L.filter(x=>(+x.x||0)>0).sort((a,b)=>(b.x||0)-(a.x||0));let sh=S2.slice(0,10);const mi=S2.find(x=>x.id===me0);if(mi&&!sh.includes(mi))sh.push(mi);const mx=Math.max(1,...sh.map(x=>+x.x||0));
+    if(lab)lab.textContent=`ジムのみんなの活躍（今週EXPの多い順・${S2.length}人）`;
+    if(ct)ct.innerHTML=sh.length?sh.map(x=>`<div><span>${E(x.n)}${x.id===me0?'（あなた）':''}</span><s style="width:${(+x.x||0)/mx*100}%"></s><span class="muted" style="text-align:right">${Math.round(+x.x||0).toLocaleString()}</span></div>`).join(''):'<div class="muted">今週はまだだれも記録していません。最初の一撃をいれよう！</div>';
+    if(note&&note.classList.contains('muted'))note.textContent=`アプリに登録したジムのみんな（ゲストとトレーナー）の今週のEXP合計が、ボスへのダメージになります（番付と同じ数字）。ボスのHPはジムの人数×${BOSS_PER}。毎週土曜の朝4時に新しいボスになります。`;
+    const bc=document.getElementById('bc');if(bc&&typeof drawBoss==='function')drawBoss(bc,ratio);
+  }catch(e){console.warn('minna boss',e)}
+  return r}}
+
 // ---- 記録した時：週のはじめの数字を先に決めてから、自分の1行を書きなおす ----
 const _gain=gain;gain=function(m){if(live()&&isMine(m))try{wx(m)}catch(e){}const r=_gain.apply(this,arguments);if(live()&&isMine(m))try{push()}catch(e){}return r};
 
 // ログインした人は、本当の日付の週で数える（お試しの「来週にしてみる」でずらした分はもどす）
-function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();load(1).then(()=>{if(typeof tab!=='undefined'&&tab==='rank')render()})}
+function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();load(1).then(()=>{if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'))render()})}
 let tries=0;const bt=setInterval(()=>{tries++;if(live()&&AUTH.name!=null){clearInterval(bt);try{boot()}catch(e){console.warn(e)}}else if(tries>40)clearInterval(bt)},1500);
-kqAuto('minna',()=>load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='rank')render()}));
+kqAuto('minna',()=>load(0).then(()=>{if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'))render()}));
 window.kqAggLoad=load;window.kqAggRows=rows;
 })();
