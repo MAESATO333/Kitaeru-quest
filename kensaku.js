@@ -43,6 +43,7 @@ const G=[
 ];
 const A=[
  ['📅 トレーニング予約','よやく 予約 仮予約 本予約','guild','トレーニング予約'],
+ ['💪 自分のトレーニングを記録（トレーナー本人）','自分 じぶん トレーニング 記録 練習 exp 自重 パワーマックス','guild','自分のトレーニング'],
  ['📅 今日のスケジュール（トレーナーの今日の予定）','今日 スケジュール 予定 シフト トレーナー きょう','guild','今日のスケジュール'],
  ['🚪 今日の入室','入室 来館 チェックイン','guild','今日の入室'],
  ['🏋 本番トレーニング・レッスンを記録','記録 本番 代わり かわり 一緒 誘導 加圧 ヨガ カパラバティ','guild','本番トレーニング・レッスンを記録'],
@@ -87,7 +88,7 @@ const A=[
  ['📝 blog','ブログ blog','blog','blog'],
 ];
 const LIST=()=>(typeof ADMIN!=='undefined'&&ADMIN?A:G);
-const HSEL='#view h2,#view h3,#view summary';
+const HSEL='#view h2,#view h3,#view summary,#view .mtqh';
 const headTxt=e=>e.textContent.trim().replace(/\s+/g,' ');
 function find(q){const n=nz(q);if(!n)return [];const out=[],seen=new Set();
  LIST().forEach(x=>{if(nz(x[0]+' '+x[1]).includes(n)){out.push({l:x[0],t:x[2],h:x[3],x:x[4]});seen.add(nz(x[3]||x[0]))}});
@@ -112,5 +113,6 @@ function mount(){if(document.getElementById('kqfind'))return;const h=document.qu
  q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&R.length){e.preventDefault();pick(0)}if(e.key==='Escape'){q.value='';draw()}});
  const pick=i=>{const r=R[i];if(!r)return;q.value='';draw();q.blur();go(r)};
  ul.addEventListener('click',e=>{const b=e.target.closest('[data-kqf]');if(b)pick(+b.dataset.kqf)})}
+window.kqFind={go,G,A,nz};/* 2026-11-30 📖 説明書・地図（setsumei.js）も同じ一覧・同じ移り方を使う */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();

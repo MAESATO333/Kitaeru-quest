@@ -343,17 +343,19 @@ async function record(m0){const m=m0||myM();if(!m){speak('記録する人が見�
   if(k==='quick'){for(;;){speak('種目と、重さ、回数、セット数を、続けて話してください。');await afterSpeak();const t=(await listen()).split('|')[0];if(!t){speak('聞きとれませんでした。');await afterSpeak();return}
       const q=parseLift(t,m);if(!q.ex){speak(`「${t}」。種目が分かりませんでした。もう一度どうぞ。`);await afterSpeak();if(!await yes('もう一度話しますか？'))return;continue}
       const kg=q.kg!=null?q.kg:await number('重さ（キロ）',20,{step:5,unit:'キロ',max:500});if(kg==null)return;const rep=q.rep!=null?q.rep:await number('回数',10,{step:5,unit:'回'});if(rep==null)return;const set=q.set!=null?q.set:await number('セット数',3,{step:1,unit:'セット',max:20});if(set==null)return;
-      const bw=typeof BW!=='undefined'&&BW.has(q.ex),v=((kg||0)+(bw?30:0))*rep*set,xp=Math.min(150,Math.max(5,Math.round(v/30)));
+      const bw=typeof BW!=='undefined'&&BW.has(q.ex),v=((kg||0)+(bw?30:0))*rep*set,xp=Math.min(150,Math.max(5,Math.round(v/30))),qm=window.kqLift?kqLift.calc({ex:q.ex,kg,rep,set,mode:'rep'}).msg:`${kg}kg × ${rep}回 × ${set}セット`;
       if(!await yes(`${other?m.name+'さん、':''}${q.ex}、${kg}キロ、${rep}回、${set}セット。力プラス${xp}で記録しますか？`))return;
-      done('str',xp,`${q.mc?'🏋️ マシントレ：':''}${q.ex} ${kg}kg × ${rep}回 × ${set}セット（🔊音声で記録${other&&isTr()?'・'+TN():''}）`);await afterSpeak();if(!await yes('続けて、もう1つ記録しますか？'))return}}
+      done('str',xp,`${q.mc?'🏋️ マシントレ：':''}${q.ex} ${qm}（🔊音声で記録${other&&isTr()?'・'+TN():''}）`);await afterSpeak();if(!await yes('続けて、もう1つ記録しますか？'))return}}
   if(k==='lift'||k==='machine'){const G=k==='machine'?MACHALL():EXGALL();
     const g=await choose6('部位をえらぶ',G,x=>({l:x[0],sub:x[1].length+'種'}),{voiceAll:x=>x[0]});if(!g)return;
     const ex=await choose6(g[0]+'の種目',g[1],x=>x,{voiceAll:x=>x});if(!ex)return;
-    const bw=typeof BW!=='undefined'&&BW.has(ex);const kg=bw?0:await number('重さ（キロ）',20,{step:5,unit:'キロ',max:500});if(kg==null)return;
-    const rep=await number('回数',10,{step:5,unit:'回'});if(rep==null)return;const set=await number('セット数',3,{step:1,unit:'セット',max:20});if(set==null)return;
-    const v=((kg||0)+(bw?30:0))*rep*set,xp=Math.min(150,Math.max(5,Math.round(v/30)));
-    if(!await yes(`${ex}、${bw?'自重':kg+'キロ'}、${rep}回、${set}セット。力プラス${xp}で記録しますか？`))return;
-    done('str',xp,`${k==='machine'?'🏋️ マシントレ：':''}${ex} ${kg}kg × ${rep}回 × ${set}セット（🔊音声で記録）`)}
+    // 2026-11-30 自重はおもりなし・パワーマックスは負荷と秒数・プランクなどは秒数（index.html liftCalc と同じ計算）
+    const bw=typeof BW!=='undefined'&&BW.has(ex),LB=window.kqLift?kqLift.labels(ex,''):{sec:false,kg:''},ld=/負荷/.test(LB.kg||'');
+    const kg=bw?0:await number(ld?'負荷（マシンの数字）':'重さ（キロ）',ld?5:20,ld?{step:1,unit:'',max:50}:{step:5,unit:'キロ',max:500});if(kg==null)return;
+    const rep=LB.sec?await number('秒数',30,{step:5,unit:'秒',max:600}):await number('回数',10,{step:5,unit:'回'});if(rep==null)return;const set=await number('セット数',3,{step:1,unit:'セット',max:20});if(set==null)return;
+    const c=window.kqLift?kqLift.calc({ex,kg,rep:LB.sec?0:rep,sec:LB.sec?rep:0,set}):{xp:Math.min(150,Math.max(5,Math.round(((kg||0)+(bw?30:0))*rep*set/30))),msg:`${kg}kg × ${rep}回 × ${set}セット`},xp=c.xp;
+    if(!await yes(`${ex}、${ld?'負荷'+kg:bw?'自重':kg+'キロ'}、${rep}${LB.sec?'秒':'回'}、${set}セット。力プラス${xp}で記録しますか？`))return;
+    done('str',xp,`${k==='machine'?'🏋️ マシントレ：':''}${ex} ${c.msg}（🔊音声で記録）`)}
   else if(k==='kapala'){const KP=(typeof KAPALA!=='undefined'?KAPALA:['カパラバティ']);const ex=KP.length>1?await choose6('種目をえらぶ',KP,x=>x,{voiceAll:x=>x}):KP[0];if(!ex)return;
     const r=await number('回数',60,{step:10,unit:'回'});if(r==null)return;const n=await number('ラウンド',3,{step:1,unit:'ラウンド',max:20});if(n==null)return;
     const xp=Math.min(120,Math.max(5,Math.round(r*n/3)));if(!await yes(`${ex}、${r}回を${n}ラウンド。持久プラス${xp}で記録しますか？`))return;

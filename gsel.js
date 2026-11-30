@@ -150,9 +150,11 @@ function stag(){if(!isTr()||typeof tab==='undefined'||tab!=='guild'){/* ゲス�
 // 2026-11-28 MITSUさん：本番トレーニング・レッスンは、基本はトレーナーが記録する。宿題・自主トレは本人が記録するので、ここでは本番だけ
 const DKT=[['lift','加圧トレ','str'],['machine','マシントレ','str'],['yoga','YOGA','end'],['kapala','カパラバティ・呼吸法','end']];
 const dkList=t=>{try{return t==='lift'?EXGALL().flatMap(g=>g[1]):t==='machine'?MACHALL().flatMap(g=>g[1]):t==='yoga'?Object.keys(FOODS).filter(k=>FOODS[k].cat==='yoga').map(k=>FOODS[k].name):t==='cardio'?CARDIO.slice():t==='kapala'?KAPALA.slice():[]}catch(e){return []}};
-const DK={t:'lift'};
+const DK={t:'lift',lm:''};
 function dkCalc(d){const n=id=>Math.max(0,+((d.querySelector('#'+id)||{}).value)||0),t=DK.t,ex=(d.querySelector('#dkx')||{}).value||'';
- if(t==='lift'||t==='machine'){const bw=typeof BW!=='undefined'&&BW.has(ex),v=(n('dkkg')+(bw?30:0))*n('dkr')*n('dks');return {xp:Math.min(150,Math.max(5,Math.round(v/30))),msg:`${n('dkkg')}kg × ${n('dkr')}回 × ${n('dks')}セット`}}
+ if(t==='lift'||t==='machine'){/* 2026-11-30 自重・秒数・パワーマックスの負荷（index.html liftCalc と同じ計算） */const sec=window.kqLift?kqLift.labels(ex,DK.lm).sec:false;
+  if(window.kqLift){const c=kqLift.calc({ex,kg:n('dkkg'),rep:sec?0:n('dkr'),sec:sec?n('dkr'):0,set:n('dks'),mode:DK.lm});return {xp:c.xp,msg:c.msg}}
+  const bw=typeof BW!=='undefined'&&BW.has(ex),v=(n('dkkg')+(bw?30:0))*n('dkr')*n('dks');return {xp:Math.min(150,Math.max(5,Math.round(v/30))),msg:`${n('dkkg')}kg × ${n('dkr')}回 × ${n('dks')}セット`}}
  if(t==='kapala'){const c=n('dkr')*Math.max(1,n('dks'));return {xp:Math.min(120,Math.max(5,Math.round(c/3))),msg:`${n('dkr')}回×${Math.max(1,n('dks'))}ラウンド`}}
  const m=n('dkm');if(t==='yoga')return {xp:Math.min(120,Math.max(5,m*2)),msg:`${m}分`};if(t==='cardio')return {xp:Math.min(240,Math.max(5,m*2)),msg:`${m}分`};return {xp:Math.min(60,Math.max(5,m)),msg:`${m}分`}}
 function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const ny=document.getElementById('nyu');if(!ny)return;let d=document.getElementById('kqdaiko');
@@ -166,7 +168,7 @@ function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const n
    <label>ゲスト<select id="dkg"></select></label>
    <label>種類<select id="dkt">${DKT.map(([k,l])=>`<option value="${k}" ${k===DK.t?'selected':''}>${l}</option>`).join('')}</select></label>
    <label>種目<input id="dkx" list="dkxl" maxlength="40" placeholder="例：スクワット（リストから えらぶか、手で入力）" autocomplete="off"><datalist id="dkxl">${L.map(x=>`<option value="${E(x)}">`).join('')}</datalist></label>
-   ${lf?`<div class="dkr3"><label>重さ kg<input id="dkkg" type="number" inputmode="decimal" min="0" value="0"></label><label>回数<input id="dkr" type="number" inputmode="numeric" min="0" value="10"></label><label>セット<input id="dks" type="number" inputmode="numeric" min="0" value="3"></label></div>`
+   ${lf?`<div class="lmode" id="dklm"><button type="button" data-dlm="rep">🔢 回数で</button><button type="button" data-dlm="sec">⏱ 秒数で</button></div><div class="lnote" id="dknote" hidden></div><div class="dkr3"><label><span id="dkkgl">重さ kg</span><input id="dkkg" type="number" inputmode="decimal" min="0" value="0"></label><label><span id="dkrl">回数</span><input id="dkr" type="number" inputmode="numeric" min="0" value="10"></label><label>セット<input id="dks" type="number" inputmode="numeric" min="0" value="3"></label></div>`
     :kp?`<div class="dkr3"><label>回数<input id="dkr" type="number" inputmode="numeric" min="0" value="60"></label><label>ラウンド<input id="dks" type="number" inputmode="numeric" min="1" value="3"></label></div>`
     :`<label>時間（分）<input id="dkm" type="number" inputmode="numeric" min="0" value="20"></label>`}
    <label>メモ（セットごとに重さ・回数がちがう時など。なくてもOK）<input id="dkmemo" maxlength="80" placeholder="例：40kg10回 → 35kg12回 → 30kg15回"></label>
@@ -175,7 +177,11 @@ function dk(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;const n
    <button type="button" class="nygo" id="dkgo" style="width:100%">📩 本番の記録をゲストに入れる</button></div>`;
   fill('dkg');const g=d.querySelector('#dkg');g.onchange=()=>{T.sel=g.value};
   const pv=()=>{const c=dkCalc(d);d.querySelector('#dkpv').innerHTML=`→ ゲストに <b>+${c.xp} EXP</b>（${E(c.msg)}）`};d.querySelectorAll('input').forEach(i=>i.addEventListener('input',pv));
-  d.querySelector('#dkx').addEventListener('change',()=>{const x=d.querySelector('#dkx').value,k=d.querySelector('#dkkg');if(k&&typeof BW!=='undefined'&&BW.has(x))k.value=0;pv()});pv();
+  // 2026-11-30 種目に合わせて欄の名前を変える（自重＝おもり、パワーマックス＝負荷と秒数）
+  const lab=()=>{if(!lf||!window.kqLift)return;const L=kqLift.labels(d.querySelector('#dkx').value,DK.lm);d.querySelector('#dkkgl').textContent=L.kg;d.querySelector('#dkrl').textContent=L.rep;const nt=d.querySelector('#dknote');nt.innerHTML=L.note;nt.hidden=!L.note;d.querySelectorAll('[data-dlm]').forEach(b=>b.classList.toggle('on',(b.dataset.dlm==='sec')===L.sec))};
+  const swap=f=>{const r=d.querySelector('#dkrl'),was=r?r.textContent:'';f();lab();if(r&&r.textContent!==was)d.querySelector('#dkr').value=r.textContent==='秒数'?30:10;pv()};
+  d.querySelectorAll('[data-dlm]').forEach(b=>b.onclick=()=>swap(()=>{DK.lm=b.dataset.dlm}));
+  d.querySelector('#dkx').addEventListener('change',()=>{const x=d.querySelector('#dkx').value,k=d.querySelector('#dkkg');swap(()=>{DK.lm='';if(k&&typeof BW!=='undefined'&&BW.has(x))k.value=0;if(k&&window.kqLift&&LIFT_LOAD.has(x))k.value=5})});lab();pv();
   d.querySelector('#dkt').onchange=e=>{DK.t=e.target.value;const keep=g.value;draw();const g2=d.querySelector('#dkg');if(keep)g2.value=keep};
   d.querySelector('#dkgo').onclick=async()=>{const gg=pickG(d.querySelector('#dkg'));if(!gg)return;const ex=d.querySelector('#dkx').value.trim();if(!ex){say('種目を入れてください');d.querySelector('#dkx').focus();return}
    const c=dkCalc(d),memo=d.querySelector('#dkmemo').value.trim(),av=d.querySelector('#dkat').value,at=av?Math.min(Date.now(),new Date(av).getTime()||Date.now()):Date.now();
