@@ -1,5 +1,5 @@
 // キタエル・クエスト：アプリ本体をキャッシュしてオフラインでも起動できるようにする
-const CACHE='kitaeru-v308';
+const CACHE='kitaeru-v309';
 const SHELL=['./','index.html','autoup.js','cinema.js','quest10.js','aicap.js','meal.js','rank.js','okaeri.js','kiroku.js','form.js','body.js','iwai.js','guestchara.js','report.js','board.js','staff.js','kaigi.js','voice.js','staffchar.js','recmsg.js','hwmsg.js','hw.js','hanataba.js','hana.js','kqnews.js','kokoro.js','gsel.js','kensaku.js','bunya.js','pgnow.js','minna.js','keiji.js','snap.js','lib/qrcode.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&!k.startsWith('kq-voice')).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
