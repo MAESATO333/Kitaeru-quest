@@ -2379,11 +2379,22 @@ const boot=window.__FB_BOOT||(()=>load(`/__/firebase/${V}/firebase-app-compat.js
 function applyRole(){const tr=AUTH.role==='trainer';/* トレーナーがホーム画面のアイコンから開いたら、最初の1回は管理ページへ */if(tr&&!ADMIN&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/[?&]from=line/.test(location.search))){/* 公式LINEの「キタエル・クエスト」から来たトレーナー（司令塔の役割が社員・看護師でも、ここの名簿でトレーナーなら）も管理ページへ 2026-11-27 團野さん */let f='';try{f=sessionStorage.getItem('kq-tr-go')||''}catch(e){}if(!f){try{sessionStorage.setItem('kq-tr-go','1')}catch(e){}location.replace('/admin');return}}if(ADMIN&&!tr){alert('ここはトレーナー専用の管理ページです。ゲストの画面にもどります。');location.replace(window.KQ_GUEST_URL);return}document.body.classList.add('signed');document.body.classList.toggle('member',!tr);if(tr&&AUTH.name){/* 2026-11-30 開き直したら自分のページにもどす（見本のゲストのままにしない） */try{const t=trMember(TN()),c=byId(S.current);if(!c||!c.tr){S.current=t.id;S.prevCur=null;save()}}catch(e){console.warn(e)}}if(!tr){S.trainerMode=false;S.kensa=false;S.current='me';const me0=S.members.find(x=>x.id==='me');if(me0&&AUTH.name)me0.name=AUTH.name;if(tab==='guild')tab='hero';save()}render()}
 // 登録の申請（Googleで入ったが、まだ登録されていない人）
 let reqWatch=null;
+// 🧪 テスト期間（kqcfg/join.open）なら、承認なしで本人を会員にする。true＝できた／false＝テスト期間でない／それ以外＝失敗の理由（エラー）
+// 2026-11-30 美香さんのテスト用（Yahooのメール）：前に出した申しこみが残っていると「承認まち」のままだったので、申しこみがあっても会員にして申しこみを消す
+async function testJoin(db,u,x){let open=false;try{const jc=await db.doc('kqcfg/join').get();open=!!(jc.exists&&jc.data().open===true)}catch(e){return e}if(!open)return false;
+  const email=(u.email||'').toLowerCase(),name=(String(x.name||'').trim()||String(u.displayName||'').trim()||email.split('@')[0]||'ゲスト').slice(0,20);if(name.replace(/[\s　]/g,'')===SITE_ADMIN)return false;
+  const b=x.birth||((/生年月日：(\d{4}-\d\d-\d\d)/.exec(x.msg||'')||[])[1])||'',coach=x.coach&&x.coach!==SITE_ADMIN?String(x.coach).slice(0,20):'';
+  const r0=Object.assign({role:'member',email,name,via:'test',t:Date.now()},/^(19|20)\d\d-\d\d-\d\d$/.test(b)?{birth:b}:{});
+  try{try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}}catch(e){console.warn('test join',e);return e}
+  try{await db.doc('requests/'+u.uid).delete()}catch(e){console.warn('test join: request delete',e)}return true}
 async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.body.classList.remove('authwait');$g('gform').classList.add('reqmode');box.hidden=false;msg('');
   const rq=db.doc('requests/'+u.uid);let has=false;try{const d=await rq.get();has=d.exists}catch(e){console.warn(e)}
   const out=`<button type="button" class="gl" id="rqout">別のアカウントで入る（ログアウト）</button>`;
   if(has){let x={};try{x=(await rq.get()).data()||{}}catch(e){}const ok=x.ok||{},HKN='團野有花',c=x.coach||'';
-    box.innerHTML=`<div class="rqok">📨 入会の申しこみを受けつけました！<br><b>${esc(u.email||'')}</b><br>2人が「承認」すると正式に入会です。<div class="rqst"><div>${ok[c]?'✅':'⏳'} 担当トレーナー：${esc(c||'ジムで決めます')}</div><div>${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'✅':'⏳'} 健康管理室：團野有花</div></div>承認されると、この画面から自動で入れます。<br>（受付でひと声かけてもらうと早いです）</div><button type="button" class="gl" id="rqre">承認の状態を見なおす</button>${out}`;$g('rqre').onclick=()=>showReq(u,db,auth)}
+    // 🧪 テスト期間なら、残っている申しこみから承認なしで会員にする（下の名簿の見はりで、そのまま入れる）
+    const tj=await testJoin(db,u,x);
+    if(tj===true)box.innerHTML=`<div class="rqok">🎉 テスト期間なので、承認なしで登録できました！<br>このまま入ります…</div>${out}`;
+    else box.innerHTML=`${tj&&tj!==false?`<div class="gm">🧪 テスト期間ですが、自動の登録ができませんでした［${esc(tj.code||tj.message||'')}］。この画面を受付かトレーナーに見せてください。</div>`:''}<div class="rqok">📨 入会の申しこみを受けつけました！<br><b>${esc(u.email||'')}</b><br>2人が「承認」すると正式に入会です。<div class="rqst"><div>${ok[c]?'✅':'⏳'} 担当トレーナー：${esc(c||'ジムで決めます')}</div><div>${ok[HKN]&&(c!==HKN||Object.keys(ok).length>1)?'✅':'⏳'} 健康管理室：團野有花</div></div>承認されると、この画面から自動で入れます。<br>（受付でひと声かけてもらうと早いです）</div><button type="button" class="gl" id="rqre">承認の状態を見なおす</button>${out}`;const rr=$g('rqre');if(rr)rr.onclick=()=>showReq(u,db,auth)}
   else{box.innerHTML=`<div class="rqh">ようこそ333GYMへ！<br><b>${esc(u.email||'')}</b> で入会を申しこみます。<br>お名前と生年月日を入れて「入会を申しこむ」を押してください。</div>
     <label>お名前<input id="rqname" maxlength="20" autocomplete="name" value="${esc(u.displayName||'')}"></label>
     <label>生年月日<input id="rqbirth" type="date" min="1920-01-01" max="${new Date().toISOString().slice(0,10)}" value="1980-01-01"></label>
@@ -2395,7 +2406,7 @@ async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.b
       const coach=(($g('rqcoach')||{}).value)||'',base={email:(u.email||'').toLowerCase(),name,coach,t:Date.now()};
       if(name.replace(/\s/g,'')===SITE_ADMIN){msg('その名前は使えません');$g('rqsend').disabled=false;return}
       // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員として登録。ONでないとき・ルールが許さないときは、ふつうの申しこみ
-      try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){const r0={role:'member',email:base.email,name,birth,via:'test',t:Date.now()};try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}return}}catch(e){console.warn('test join',e)}
+      {const tj=await testJoin(db,u,{name,birth,coach});if(tj===true)return}
       try{try{await rq.set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await rq.set(Object.assign({msg:'生年月日：'+birth},base))}if(window.kqLineEvent)kqLineEvent('requests/'+u.uid);showReq(u,db,auth)}catch(e){console.warn(e);msg('申しこみできませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$g('rqsend').disabled=false}}}
   $g('rqout').onclick=()=>auth.signOut();
   // 承認されたら自動で入る
@@ -2499,7 +2510,8 @@ function acctPanel(){const v=document.getElementById('view');if(!v||document.get
       done=x=>{const ok=x.ok||{},c=cOf(x);return !!(c&&ok[c]&&ok[HKN]&&(c!==HKN||okK(ok).length>1))},
       role=x=>{const c=cOf(x),ok=x.ok||{};if(!ME||!c)return '';return ME===c?'担当トレーナー':ME===HKN?'健康管理室':(c===HKN&&ok[HKN])?'もう1人のトレーナー':''};
     const who=AUTH.owner?`👑 代表者（${esc(SITE_ADMIN)}）は承認しません（見ることと「担当」をえらぶこと・「見送る」はできます）。`:ME?`あなた（<b>${esc(ME)}</b>）は、ログインした本人として承認します。`:'このアカウントには名前が登録されていないため、承認できません（代表者に名前の登録をお願いしてください）。';
-    ul.innerHTML=a.length?`<li class="muted rqhow">入会は <b>①担当トレーナー</b> と <b>②健康管理室（團野有花）</b> の2人だけが承認して決まります。${who}</li>`+a.map(x=>{const ok=x.ok||{},c=cOf(x),mine=role(x),did=!!(ME&&ok[ME]);
+    let tOpen=false;if(a.length){try{const jc=await db.doc('kqcfg/join').get();tOpen=!!(jc.exists&&jc.data().open===true)}catch(e){}}
+    ul.innerHTML=a.length?(tOpen?`<li class="muted rqhow" style="color:#c0392b">🧪 いまはテスト期間です。ここに残っている人は、本人がもう一度キタエル・クエストを開くと、承認なしで自動で入れます（承認しなくてOK）。</li>`:'')+`<li class="muted rqhow">入会は <b>①担当トレーナー</b> と <b>②健康管理室（團野有花）</b> の2人だけが承認して決まります。${who}</li>`+a.map(x=>{const ok=x.ok||{},c=cOf(x),mine=role(x),did=!!(ME&&ok[ME]);
       return `<li class="rq2"><span><b>${esc(x.name||'')}</b> ${esc(x.email||'')}${rqBirth(x)?`<br><span class="rqm">🎂 ${esc(rqBirth(x))}</span>`:''}${x.msg&&!/^生年月日：/.test(x.msg)?`<br><span class="rqm">「${esc(x.msg)}」</span>`:''}
        <span class="rqs2"><i class="${c&&ok[c]?'y':''}">${c&&ok[c]?'✅':'⏳'} 担当：<select data-rc="${esc(x.id)}">${c?'':'<option value="" selected>えらんでください</option>'}${TRAINERS.filter(t=>t!==SITE_ADMIN).map(t=>`<option ${t===c?'selected':''}>${esc(t)}</option>`).join('')}</select></i><i class="${ok[HKN]&&(c!==HKN||okK(ok).length>1)?'y':''}">${ok[HKN]?'✅':'⏳'} 健康管理室：團野有花</i></span>
        ${c?'':'<small class="muted">まず「担当」で担当トレーナーをえらんでください</small>'}${c===HKN?'<small class="muted">担当が團野さんのときは、もう1人のトレーナーの承認も必要です</small>':''}</span>

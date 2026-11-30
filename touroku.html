@@ -92,7 +92,14 @@ function start(){const auth=firebase.auth(),db=firebase.firestore();let watch=nu
  $('out').onclick=()=>auth.signOut();
 
  const done=(title,body,btn)=>{show('s3');$('s3').innerHTML=`<div class="box ok"><b style="font-size:17px">${title}</b><br>${body}</div>${btn?`<a class="btn main" style="text-align:center;text-decoration:none" href="${APP}">キタエル・クエストを開く</a>`:''}`;msg('')};
- const waitApproval=u=>{done('📨 申しこみを受けつけました！','担当トレーナーと健康管理室の團野有花さんが「承認」すると、使えるようになります。<br>承認されると、この画面にボタンが出ます。<br>（受付でひと声かけてもらうと早いです）',false);
+ // 🧪 テスト期間（kqcfg/join.open）なら本人を会員にする。true＝できた／false＝テスト期間でない／それ以外＝失敗の理由
+ const testJoin=async(db,u,x)=>{let open=false;try{const jc=await db.doc('kqcfg/join').get();open=!!(jc.exists&&jc.data().open===true)}catch(e){return e}if(!open)return false;
+  const email=(u.email||'').toLowerCase(),name=(String(x.name||'').trim()||String(u.displayName||'').trim()||email.split('@')[0]||'ゲスト').slice(0,20);if(name.replace(/[\s　]/g,'')===ADMIN_NAME)return false;
+  const b=x.birth||((/生年月日：(\d{4}-\d\d-\d\d)/.exec(x.msg||'')||[])[1])||'',coach=x.coach&&x.coach!==ADMIN_NAME?String(x.coach).slice(0,20):'';
+  const r0=Object.assign({role:'member',email,name,via:'test',t:Date.now()},/^(19|20)\d\d-\d\d-\d\d$/.test(b)?{birth:b}:{});
+  try{try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}}catch(e){console.warn('test join',e);return e}
+  try{await db.doc('requests/'+u.uid).delete()}catch(e){console.warn('test join: request delete',e)}return true};
+ const waitApproval=(u,err)=>{done('📨 申しこみを受けつけました！',(err&&err!==false?`<span style="color:#c0392b">🧪 テスト期間ですが、自動の登録ができませんでした［${esc(err.code||err.message||'')}］。この画面を受付かトレーナーに見せてください。</span><br>`:'')+'担当トレーナーと健康管理室の團野有花さんが「承認」すると、使えるようになります。<br>承認されると、この画面にボタンが出ます。<br>（受付でひと声かけてもらうと早いです）',false);
   if(watch)watch();watch=db.doc('roles/'+u.uid).onSnapshot(d=>{if(d.exists&&d.data().role==='member'){watch();watch=null;done('🎉 入会が決まりました！','下のボタンから、キタエル・クエストに入れます。',true)}},e=>console.warn(e))};
 
  auth.onAuthStateChanged(async u=>{if(watch){watch();watch=null}
@@ -100,7 +107,8 @@ function start(){const auth=firebase.auth(),db=firebase.firestore();let watch=nu
   msg('');$('wait').hidden=false;
   // もう登録ずみ？
   try{const r=await db.doc('roles/'+u.uid).get();if(r.exists){const x=r.data();if(x.role==='member'||x.role==='trainer'){done('✅ もう登録ずみです',`${esc(x.name||'')}さん、ようこそ！`,true);return}}}catch(e){console.warn(e)}
-  try{const q=await db.doc('requests/'+u.uid).get();if(q.exists){waitApproval(u);return}}catch(e){console.warn(e)}
+  // 🧪 テスト期間なら、前に出した申しこみが残っていても承認なしで会員にする（2026-11-30 美香さんのテスト用アカウント）
+  try{const q=await db.doc('requests/'+u.uid).get();if(q.exists){const tj=await testJoin(db,u,q.data()||{});if(tj===true){done('🎉 登録できました！','テスト期間なので、承認なしで入れます。<br>下のボタンから、キタエル・クエストに入れます。',true);return}waitApproval(u,tj);return}}catch(e){console.warn(e)}
   $('who').textContent=u.email||'';if(!$('nm').value)$('nm').value=u.displayName||'';show('s2')});
 
  // ② 登録
@@ -110,13 +118,11 @@ function start(){const auth=firebase.auth(),db=firebase.firestore();let watch=nu
   if(!/^(19|20)\d\d-\d\d-\d\d$/.test(birth)||birth>new Date().toISOString().slice(0,10)){msg('生年月日を入れてください');return}
   $('send').disabled=true;msg('登録しています…',1);const email=(u.email||'').toLowerCase();
   // 🧪 テスト期間（代表者が管理ページでON）：承認なしで、すぐ会員に
-  try{const jc=await db.doc('kqcfg/join').get();if(jc.exists&&jc.data().open===true){const r0={role:'member',email,name,birth,via:'test',t:Date.now()};
-    try{await db.doc('roles/'+u.uid).set(Object.assign({},r0,coach?{coach}:{}))}catch(e){if(!coach)throw e;await db.doc('roles/'+u.uid).set(r0)}
-    done('🎉 登録できました！',`${esc(name)}さん、ようこそ333GYMへ！<br>下のボタンから、キタエル・クエストに入れます。`,true);return}}catch(e){console.warn('test join',e)}
+  let tj0=false;{tj0=await testJoin(db,u,{name,birth,coach});if(tj0===true){done('🎉 登録できました！',`${esc(name)}さん、ようこそ333GYMへ！<br>下のボタンから、キタエル・クエストに入れます。`,true);return}}
   // ふだん：申しこみ → 担当トレーナー＋團野有花さんの承認
   try{const base={email,name,coach,t:Date.now()};try{await db.doc('requests/'+u.uid).set(Object.assign({birth,msg:''},base))}catch(e){if(e.code!=='permission-denied')throw e;await db.doc('requests/'+u.uid).set(Object.assign({msg:'生年月日：'+birth},base))}
    try{const t=await u.getIdToken();fetch('https://line-shireitou.goal0531.workers.dev/api/kq/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,path:'requests/'+u.uid})}).catch(()=>{})}catch(e){}
-   waitApproval(u)}catch(e){console.warn(e);msg('登録できませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$('send').disabled=false}};
+   waitApproval(u,tj0)}catch(e){console.warn(e);msg('登録できませんでした。受付でお声がけください。［'+(e.code||e.message)+'］');$('send').disabled=false}};
 }
 })();
 </script>
