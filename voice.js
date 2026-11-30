@@ -31,12 +31,55 @@ let jaVoice=null;const pickV=()=>{try{const vs=SY.getVoices();jaVoice=vs.find(v=
 if(SY){pickV();try{SY.onvoiceschanged=pickV}catch(e){}}
 const rate=()=>({slow:.8,fast:1.35}[ls.get(RATE)]||1.05);
 const clean=t=>String(t||'').replace(/\p{Extended_Pictographic}|[\u{FE0F}\u{200D}]/gu,'').replace(/kg/g,'キロ').replace(/EXP/g,'イーエックスピー').replace(/Lv/g,'レベル').replace(/×/g,'かける').replace(/〜/g,'から').replace(/[「」『』（）()【】・]/g,' ').replace(/\s+/g,' ').trim();
-let speakDone=null;
+// ---------- しっかりした声（Talkの女神と同じ ElevenLabs の声、2026-11-30 MITSUさん「声1つ＋文を固定」）----------
+// ・1文ずつ megami-apps の /api/kq/tts で声（mp3）にする。声のキーはサーバーの中だけ。
+//   サーバーが、キタエルのログインと「音声だけモード ON（またはトレーナー）」を確かめる。
+// ・同じ文の声は、このスマホの中（Cache Storage kq-voice-1）とサーバーに保存して使い回す。
+//   メニュー・説明などの決まった文は最初の1回だけ作られ、2回目からは通信もしない（費用0）。
+// ・作れない時（月の上限・管理画面でオフ・通信なし）は、その文だけスマホの声で読む。
+// ・設定と使い方の［声］で、この端末だけスマホの声にもできる（localStorage kq-vreal = off）。
+const TTS_URL='https://megami-apps.goal0531.workers.dev/api/kq/tts',VC='kq-voice-1',REAL='kq-vreal';
+const realOn=()=>ls.get(REAL)!=='off';
+let realPause=0,speakDone=null,Q=[],playing=false,gen=0,curStop=null,unlocked=false,puts=0;
+const AU=(()=>{try{const a=new Audio();a.preload='auto';a.setAttribute('playsinline','');return a}catch(e){return null}})();
+// iPhone は、画面にさわった時に1回音を出しておかないと、あとから声を流せない（無音を流しておく）
+let SIL=null;const silent=()=>{if(SIL)return SIL;const n=400,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  return SIL=URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+function unlock(){if(unlocked||playing||!AU)return;try{AU.src=silent();const p=AU.play();unlocked=true;if(p&&p.then)p.then(()=>{},e=>{if(e&&e.name==='NotAllowedError')unlocked=false})}catch(e){}}
+['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,true));
+const hashT=async t=>{try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return encodeURIComponent(t).slice(0,1500)}};
+const urlMem=new Map();
+function voiceUrl(p){if(urlMem.has(p))return urlMem.get(p);
+  const job=(async()=>{const key=location.origin+'/_kqvoice/'+await hashT(p);let c=null;try{c=window.caches?await caches.open(VC):null}catch(e){}
+    if(c){try{const r=await c.match(key);if(r)return URL.createObjectURL(await r.blob())}catch(e){}}
+    if(Date.now()<realPause)throw 'pause';const u=window.AUTH&&AUTH.user;if(!u)throw 'login';
+    const r=await fetch(TTS_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fb_token:await u.getIdToken(),text:p})});
+    if(!r.ok){realPause=Date.now()+(r.status===403||r.status===503?600000:60000);throw r.status}
+    const b=await r.blob();if(!b.size)throw 'empty';
+    if(c){try{await c.put(key,new Response(b,{headers:{'Content-Type':'audio/mpeg'}}));if(++puts%40===0)trim(c)}catch(e){}}
+    return URL.createObjectURL(b)})();
+  urlMem.set(p,job);job.catch(()=>urlMem.delete(p));return job}
+async function trim(c){try{const k=await c.keys();if(k.length>1500)for(const x of k.slice(0,k.length-1200))await c.delete(x)}catch(e){}}
+// 長すぎる文は「、」で分ける（サーバーは1回400文字まで）
+const split=s=>s.split(/(?<=[。！？!?\n])/).map(x=>x.trim()).filter(Boolean).flatMap(x=>{if(x.length<=180)return [x];const o=[];let b='';for(const y of x.split(/(?<=[、,])/)){if(b&&(b+y).length>180){o.push(b);b=''}b+=y}if(b)o.push(b);return o.flatMap(z=>z.length>380?z.match(/[\s\S]{1,380}/g):[z])});
+function hush(){gen++;Q=[];try{curStop&&curStop()}catch(e){}try{SY&&SY.cancel()}catch(e){}}
 function speak(t,add){const s=clean(t);const out=document.getElementById('vxsay');if(out&&!add)out.textContent=s;else if(out)out.textContent+=' '+s;
-  if(!SY){if(speakDone)speakDone();return}if(!add)try{SY.cancel()}catch(e){}
-  const parts=s.split(/(?<=[。！？!?\n])/).map(x=>x.trim()).filter(Boolean);if(!parts.length)return;
-  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.lang='ja-JP';if(jaVoice)u.voice=jaVoice;u.rate=rate();if(i===parts.length-1)u.onend=()=>{if(speakDone){const f=speakDone;speakDone=null;f()}};SY.speak(u)})}
-const afterSpeak=()=>new Promise(r=>{if(!SY||!SY.speaking){r();return}speakDone=r;setTimeout(()=>{if(speakDone===r){speakDone=null;r()}},15000)});
+  if(!add)hush();const parts=split(s);if(!parts.length){if(!playing)fireDone();return}
+  const real=realOn()&&AU&&window.AUTH&&AUTH.user;parts.forEach(p=>Q.push({p,u:real?voiceUrl(p):null}));pump()}
+async function pump(){if(playing)return;playing=true;const g=gen;
+  while(Q.length&&g===gen){const it=Q.shift();let url=null;if(it.u){try{url=await it.u}catch(e){}}
+    if(g!==gen)break;if(url&&await playUrl(url))continue;if(g!==gen)break;await sayDevice(it.p,g)}
+  playing=false;if(Q.length)pump();else fireDone()}
+function fireDone(){if(speakDone){const f=speakDone;speakDone=null;f()}}
+function playUrl(url){return new Promise(res=>{let done=0,w=0;const fin=ok=>{if(done)return;done=1;clearTimeout(w);curStop=null;AU.onended=AU.onerror=AU.onloadedmetadata=null;res(ok)};
+  curStop=()=>{try{AU.pause()}catch(e){}fin(true)};AU.onended=()=>fin(true);AU.onerror=()=>fin(false);
+  AU.onloadedmetadata=()=>{const d=AU.duration;if(isFinite(d)&&d>0){clearTimeout(w);w=setTimeout(()=>fin(true),d/(AU.playbackRate||1)*1000+4000)}};w=setTimeout(()=>fin(false),20000);
+  try{AU.src=url;AU.defaultPlaybackRate=AU.playbackRate=rate();try{AU.preservesPitch=true}catch(e){}const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='NotAllowedError')unlocked=false;fin(false)})}catch(e){fin(false)}})}
+function sayDevice(p,g){return new Promise(res=>{if(!SY||g!==gen){res();return}let done=0,w=0;const fin=()=>{if(done)return;done=1;clearTimeout(w);curStop=null;res()};
+  try{const u=new SpeechSynthesisUtterance(p);u.lang='ja-JP';if(jaVoice)u.voice=jaVoice;u.rate=rate();u.onend=fin;u.onerror=fin;curStop=()=>{try{SY.cancel()}catch(e){}fin()};w=setTimeout(fin,Math.max(5000,p.length*400));SY.speak(u)}catch(e){fin()}})}
+const speaking=()=>playing||!!(SY&&SY.speaking);
+const afterSpeak=()=>new Promise(r=>{if(!speaking()){r();return}speakDone=r;const t0=Date.now();const ck=()=>{if(speakDone!==r)return;if(!speaking()||Date.now()-t0>180000){speakDone=null;r();return}setTimeout(ck,1500)};setTimeout(ck,1500)});
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n||25)}catch(e){}};
 let AC=null;function beep(f,ms){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f||880;g.gain.value=.08;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(ms||120)/1000)}catch(e){}}
 
@@ -44,7 +87,7 @@ let AC=null;function beep(f,ms){try{AC=AC||new (window.AudioContext||window.webk
 let rec=null;
 function listen(){return new Promise(res=>{
   if(!SR){speak('この端末では、声の操作が使えません。画面のボタンをタップして操作してください。');res('');return}
-  try{SY&&SY.cancel()}catch(e){}
+  hush();
   const R=new SR();rec=R;R.lang='ja-JP';R.interimResults=false;R.maxAlternatives=3;R.continuous=false;let got=[],done=0;
   const fin=()=>{if(done)return;done=1;rec=null;setMic(0);res(got.join('|'))};
   R.onresult=e=>{try{got=[...e.results[0]].map(a=>a.transcript)}catch(x){}};
@@ -472,9 +515,10 @@ async function gPlan(){
 // ---------- ⑧ 設定と使い方 ----------
 const HOWTO='使い方。画面は、上のはしが「もどる」、下のはしが「声で言う」、そのあいだに大きなボタンがならんでいます。ボタンを1回タップすると読み上げます。同じボタンをもう一度タップすると決定です。左右にスワイプすると、前や次のボタンに移ります。下の「声で言う」を押してから、「入室」「予定」「メッセージ」「もどる」「もう一度」などと話しても操作できます。';
 async function settings(){
-  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:`自動のお知らせ（${isTr()?'入室・予約・':''}メッセージ）：${annOn()?'ON':'OFF'}`,v:'ann',k:['お知らせ','自動']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
+  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:`声：${realOn()?'しっかりした声':'スマホの声'}`,v:'real',k:['声']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:`自動のお知らせ（${isTr()?'入室・予約・':''}メッセージ）：${annOn()?'ON':'OFF'}`,v:'ann',k:['お知らせ','自動']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
     if(!v)return;if(v==='how'){speak(HOWTO);await afterSpeak()}
     if(v==='time')speak(timeSay());
+    if(v==='real'){ls.set(REAL,realOn()?'off':null);realPause=0;speak(realOn()?'しっかりした声にしました。':'スマホの声にしました。')}
     if(v==='ann'){ls.set(ANN,annOn()?'off':null);speak(annOn()?'自動のお知らせをONにしました。ゲストの入室、予約の10分前、新しいメッセージを読み上げます。':'自動のお知らせをOFFにしました。')}
     if(v==='rate'){const x=await ask('読む速さ',[{l:'ゆっくり',v:'slow'},{l:'ふつう',v:'mid'},{l:'はやい',v:'fast'}]);if(x){ls.set(RATE,x==='mid'?null:x);speak('この速さで読みます。')}}
     if(v==='off'){if(await yes('ふつうの画面にもどしますか？左下の「音声モードにもどる」を押すと、またこの画面になります。')){hide();return 'off'}}}}
@@ -491,7 +535,7 @@ async function home(){
     try{const r=await it.v();if(r==='off')return}catch(e){console.warn('voice',e);speak('エラーになりました。メニューにもどります。');await afterSpeak()}}}
 
 // ---------- 起動・ON/OFF ----------
-function hide(){hidden=true;if(root)root.hidden=true;try{SY&&SY.cancel()}catch(e){}let b=document.getElementById('vxback2');if(!b){b=document.createElement('button');b.id='vxback2';b.type='button';b.textContent='🔊 音声モードにもどる';b.setAttribute('aria-label','音声モードにもどる');b.onclick=()=>{b.remove();start(1)};document.body.appendChild(b)}}
+function hide(){hidden=true;if(root)root.hidden=true;hush();let b=document.getElementById('vxback2');if(!b){b=document.createElement('button');b.id='vxback2';b.type='button';b.textContent='🔊 音声モードにもどる';b.setAttribute('aria-label','音声モードにもどる');b.onclick=()=>{b.remove();start(1)};document.body.appendChild(b)}}
 function start(now){build();hidden=false;const b2=document.getElementById('vxback2');if(b2)b2.remove();root.hidden=false;document.body.classList.add('vxon');
   if(started&&!now)return;
   const go=()=>{started=true;const nm=myName();speak(`キタエル・クエスト、音声モードです。${nm?nm+'さん、':''}${greet()}。${timeSay()}${isTr()?'':statusSay()}${hint===0?'ボタンは1回タップで読み上げ、もう一度タップで決定です。上のはしは、もどる。下のはしは、声で言うです。':''}`);
@@ -505,7 +549,7 @@ function start(now){build();hidden=false;const b2=document.getElementById('vxbac
 const greet=()=>{const h=new Date().getHours();return h<10?'おはようございます':h<18?'こんにちは':'こんばんは'};
 function loginWait(){build();root.hidden=false;root.querySelector('#vxh').textContent='ログインが必要です';cur=null;
   root.querySelector('#vxl').innerHTML='<button type="button" class="vxstart" id="vxlw">ログインが必要です。<br>介助の方に、ログインをお願いしてください。<br><br><small>（介助の方へ：ここをタップすると ふつうの画面になります。ログインすると自動で音声モードになります）</small></button>';
-  let n=0;root.querySelector('#vxlw').onclick=()=>{n++;if(n===1){speak('ログインが必要です。介助の方に、ログインをお願いしてください。もう一度タップすると、ふつうの画面になります。');return}root.hidden=true;try{SY.cancel()}catch(e){}}}
+  let n=0;root.querySelector('#vxlw').onclick=()=>{n++;if(n===1){speak('ログインが必要です。介助の方に、ログインをお願いしてください。もう一度タップすると、ふつうの画面になります。');return}root.hidden=true;hush()}}
 // アカウントの設定（roles/{uid}.voice）を見る
 let checked=null;
 async function check(){const a=window.AUTH;if(!a)return;
