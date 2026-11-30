@@ -244,6 +244,7 @@ body.kensa header{height:auto!important;flex-wrap:wrap}
 .slist .sg{position:sticky;top:-6px;background:var(--ink);color:#fff;font-weight:800;font-size:12px;border-radius:8px;padding:3px 10px;margin:6px 0 5px;z-index:1}
 .slist .sg small{opacity:.75;font-size:10px}
 .slist .sopts{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px}
+.slist .sopts button .fcnt{margin-left:4px;font-size:11px;font-weight:800;color:#3d8b3d}.slist .sopts button.f0{opacity:.45;background:#f3f3f3;color:#8a8a8a;cursor:not-allowed}.slist .sopts button.f0 .fcnt{color:#9a9a9a}.slist .sopts button.on .fcnt{color:#fff}
 .slist button{font:inherit;font-size:13px;border:1.5px solid var(--line);background:#fbfdf2;color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer;box-shadow:none;min-height:0;width:auto}
 .slist button.on{background:var(--tomato);border-color:var(--tomato);color:#fff;font-weight:700}
 .hopt{display:flex;gap:8px;margin-top:8px}.hopt label{flex:1}
@@ -1251,6 +1252,12 @@ function paintFood(cv,key){const f=FOODS[key];cv.width=12;cv.height=12;const c=c
 function foodOfDay(){const ks=Object.keys(FOODS),w=ks.map(k=>FOODS[k].rare===2?1:FOODS[k].cat==='yoga'?(FOODS[k].rare?1:4):FOODS[k].rare?3:10),sum=w.reduce((a,b)=>a+b,0);
   let r=hashStr(dayKey()+S.current+'food')%sum;for(let i=0;i<ks.length;i++){if((r-=w[i])<0)return ks[i];}return ks[0];}
 function fxp(f){return f.xp||20;}
+// 2026-11-30 MITSUさん「トレーナーが宿題としてアイテムを付与し、ゲストが受け取ったアイテムを食べて記録する」：
+//   食べる（図鑑の［🍽 食べた！］・記録→食事セラピー→食べたもの）は、持っている時だけ。食べたら1こ減る（前は食べると1こ増え、0こでも食べられた）
+//   「＋メニューに追加」（まとめて記録）の時は、メニューに入れた分も数えて、記録した時に減らす（'-'＋キー）
+function foodLeft(m,k){const n=((m&&m.foods)||{})[k]||0;let p=0;(S.cart||[]).forEach(c=>(c.f||[]).forEach(x=>{if(x==='-'+k)p++}));if(typeof _cap!=='undefined'&&_cap)_cap.f.forEach(x=>{if(x==='-'+k)p++});return n-p}
+function eatFood(m,k){if(!m||!FOODS[k])return false;if(foodLeft(m,k)<1)return false;if(typeof _cap!=='undefined'&&_cap){_cap.f.push('-'+k);return true}
+  m.foods=m.foods||{};m.foods[k]=Math.max(0,(m.foods[k]||0)-1);try{if(typeof vegBonus==='function')vegBonus(m,k)}catch(e){}return true}
 function giveFood(m,key,n=1){m.foods=m.foods||{};m.foods[key]=(m.foods[key]||0)+n;const f=FOODS[key];
   return null;}
 function seeded(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
@@ -1794,11 +1801,11 @@ function foodSheet(k){const m=me(),f=FOODS[k];if(!f)return;const n=(m.foods||{})
   const vis=visibleIds(),others=S.members.filter(x=>x.id!==m.id&&vis.has(x.id));
   let d=document.getElementById('fsheet');if(d)d.remove();d=document.createElement('div');d.id='fsheet';d.className='fsheet';
   d.innerHTML=`<div class="fsc"><button type="button" class="fsx" aria-label="閉じる">×</button><canvas class="food" data-food="${k}" style="width:72px;height:72px"></canvas><h3>${esc(f.name)}</h3><div class="muted" style="font-size:13px">${esc(f.eff||'')}</div><div class="fsn">持っている数：<b>${n}</b>こ</div>
-   ${eat?(canEat?`<button type="button" class="btn-main" id="fseat">🍽 食べた！と記録する（${STAT[f.stat].name} +${fxp(f)} EXP）</button>`:ADMIN?'':`<div class="fslock">🔒 食べたものの記録は「食事セラピー」です。トレーナーの許可で使えます。</div>`):''}
+   ${eat?(canEat?(n>0?`<button type="button" class="btn-main" id="fseat">🍽 1こ食べた！と記録する（${STAT[f.stat].name} +${fxp(f)} EXP・のこり${n-1}こに）</button>`:`<div class="fslock">🔒 まだ持っていないので食べられません。トレーナーの宿題・おすすめでもらうと、食べて記録できます。</div>`):ADMIN?'':`<div class="fslock">🔒 食べたものの記録は「食事セラピー」です。トレーナーの許可で使えます。</div>`):''}
    <div class="fsgift"><div class="fsh">🎁 プレゼントする</div>${n>0?`<label>だれに？<select id="fsto"><optgroup label="トレーナー・スタッフ">${TRAINERS.map(t=>`<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>${others.length?`<optgroup label="今日の顔ぶれ">${others.map(x=>`<option value="g:${x.id}">${esc(x.name)}さん</option>`).join('')}</optgroup>`:''}</select></label>
     <input id="fsmsg" maxlength="40" placeholder="ひとこと（例：いつもありがとう！）"><button type="button" class="btn-main fsgo" id="fsgo">🎁 1こプレゼントする</button><small class="muted">プレゼントすると、あなたの図鑑から1こ減ります。贈った人も、もらった人も 根性+3。</small>`:'<div class="muted" style="font-size:13px">まだ持っていないので、プレゼントできません。ごはんや花マル🌸でゲットしよう！</div>'}</div></div>`;
   document.body.appendChild(d);try{paintFood(d.querySelector('canvas.food'),k)}catch(e){}const close=()=>d.remove();d.onclick=e=>{if(e.target===d)close()};d.querySelector('.fsx').onclick=close;
-  const ea=document.getElementById('fseat');if(ea)ea.onclick=()=>{giveFood(m,k);gain(m,f.stat,fxp(f),`食事セラピー ${f.name}（図鑑から）`);close();render()};
+  const ea=document.getElementById('fseat');if(ea)ea.onclick=()=>{if(!eatFood(m,k)){toast('持っていないので食べられません');close();render();return}gain(m,f.stat,fxp(f),`食事セラピー ${f.name}（図鑑から1こ食べた）`);close();render()};
   const go=document.getElementById('fsgo');if(go)go.onclick=()=>{const to=document.getElementById('fsto').value,msg=document.getElementById('fsmsg').value.trim();if(((m.foods||{})[k]||0)<1)return;
     m.foods[k]--;m.stats.grit+=3;let toName;
     if(to.startsWith('g:')){const r=byId(to.slice(2));if(!r)return;giveFood(r,k);r.stats.grit+=3;toName=r.name+'さん'}else{toName=to.slice(2)+(to.includes('看護師')?'':'トレーナー');S.gifts=S.gifts||[];S.gifts.push({t:Date.now(),from:m.id,to:to.slice(2),k,msg})}
@@ -1888,20 +1895,22 @@ function vLog(){
     $('#ya').onchange=upd;$('#ymin').oninput=upd;$('#yset').oninput=upd;upd();bindAdd('yan','yoga');if(window._pick){const o=[...$('#ya').options].find(o=>o.textContent===window._pick);window._pick=null;if(o){$('#ya').value=o.value;upd()}}
     $('#go').onclick=()=>{const k=$('#ya').value,y=YC(k);if(!y.cx)giveFood(m,k);const ym=$('#ymemo').value.trim();gain(m,y.stat,calc(),`YOGA ${y.name} ${$('#ymin').value}分${yx()}`+(ym?`／${ym}`:''));tab='hero';render()};
   }else if(logType==='meal'){
-    const MG=[['野菜',k=>FSUB(k)==='veg'],['果物',k=>FSUB(k)==='fruit'],['豆',k=>FSUB(k)==='mame'],['穀物',k=>FSUB(k)==='koku'],['海藻',k=>FSUB(k)==='sou'],['食品',k=>FSUB(k)==='shoku'],['食事メニュー',k=>FSUB(k)==='menu'],['海の幸',k=>FOODS[k].cat==='sea'],['飲み物',k=>FOODS[k].cat==='drink']];
+    const MG0=[['野菜',k=>FSUB(k)==='veg'],['果物',k=>FSUB(k)==='fruit'],['豆',k=>FSUB(k)==='mame'],['穀物',k=>FSUB(k)==='koku'],['海藻',k=>FSUB(k)==='sou'],['食品',k=>FSUB(k)==='shoku'],['食事メニュー',k=>FSUB(k)==='menu'],['海の幸',k=>FOODS[k].cat==='sea'],['飲み物',k=>FOODS[k].cat==='drink']];
+    /* 2026-11-30 いちばん左に「🎒 持っているもの」。持っていないもの（0こ）はえらべない */
+    const MG=[['🎒 持っているもの',k=>foodLeft(m,k)>0&&MG0.some(g=>g[1](k))],...MG0];const fL=k=>foodLeft(m,k);
     f.innerHTML=`<div class="stack">
-      <div><div class="muted" style="font-size:13px;margin-bottom:4px">食べたもの・飲んだもの</div><input type="hidden" id="ml" value="${Object.keys(FOODS).filter(MG[0][1])[0]}"><div class="mcat" id="mcat">${MG.map(([g,fl],i)=>`<button type="button" data-mc="${i}" class="${i?'':'on'}">${g}<small>${Object.keys(FOODS).filter(fl).length}</small></button>`).join('')}</div><div class="slist short" id="mlist"></div></div>
+      <div><div class="muted" style="font-size:13px;margin-bottom:4px">食べたもの・飲んだもの</div><input type="hidden" id="ml" value="${Object.keys(FOODS).filter(MG[0][1])[0]||''}"><div class="mcat" id="mcat">${MG.map(([g,fl],i)=>`<button type="button" data-mc="${i}" class="${i?'':'on'}">${g}<small>${Object.keys(FOODS).filter(fl).length}</small></button>`).join('')}</div><div class="slist short" id="mlist"></div></div>
       <div style="display:flex;align-items:center;gap:10px"><canvas class="food" id="mc" style="width:64px;height:64px;flex:none"></canvas><div class="muted" id="me2" style="font-size:13px"></div></div>
       <label class="mmemo">ひとことメモ（自由に書けます）<textarea id="mmemo" rows="4" maxlength="500" placeholder="例：今日はお昼に野菜たっぷりの定食。夜はおやつを我慢できた！"></textarea></label>
       <div class="preview" id="pv"></div>
       <button class="btn-main" id="go" type="button">記録してEXPをもらう</button></div>`;
-    const upd=()=>{const k=$('#ml').value,y=FOODS[k];paintFood($('#mc'),k);$('#me2').textContent=y.eff;$('#pv').innerHTML=`${STAT[y.stat].name} <b>+${fxp(y)}</b> EXP ／ 図鑑にも1こ入ります`};
+    const upd=()=>{const k=$('#ml').value,y=FOODS[k];if(!y){$('#me2').textContent='';$('#pv').innerHTML='🎒 いま食べられるもの（持っているもの）がありません。トレーナーの宿題・おすすめでもらうと、ここに出ます。<br><small>お肉・外食など、リストにないものは下の「リストにないもの」に書いて記録できます。</small>';return}paintFood($('#mc'),k);$('#me2').textContent=y.eff;const n=fL(k);$('#pv').innerHTML=n>0?`${STAT[y.stat].name} <b>+${fxp(y)}</b> EXP ／ 持っている数 ${n}こ → 食べると <b>${n-1}こ</b>`:`🔒「${esc(y.name)}」は持っていないので食べられません（0こ）`};
     $('#ml').onchange=upd;
-    const ML=$('#mlist'),mshow=i=>{ML.innerHTML=`<div class="sopts">${Object.keys(FOODS).filter(MG[i][1]).map(k=>`<button type="button" data-mk="${k}" class="${$('#ml').value===k?'on':''}">${FOODS[k].name}</button>`).join('')}</div>`;ML.scrollTop=0;document.querySelectorAll('#mcat button').forEach(b=>b.classList.toggle('on',+b.dataset.mc===i))};
+    const ML=$('#mlist'),mshow=i=>{const ks=Object.keys(FOODS).filter(MG[i][1]);ML.innerHTML=ks.length?`<div class="sopts">${ks.map(k=>{const n=fL(k);return `<button type="button" data-mk="${k}" class="${$('#ml').value===k?'on':''}${n>0?'':' f0'}" ${n>0?'':'disabled aria-disabled="true"'}>${FOODS[k].name}<small class="fcnt">${n>0?'×'+n:'0こ'}</small></button>`}).join('')}</div>`:'<div class="muted" style="font-size:13px;padding:8px">まだ持っているものがありません。トレーナーの宿題・おすすめでもらうと、ここに出ます。</div>';ML.scrollTop=0;document.querySelectorAll('#mcat button').forEach(b=>b.classList.toggle('on',+b.dataset.mc===i))};
     $('#mcat').onclick=e=>{const b=e.target.closest('[data-mc]');if(b)mshow(+b.dataset.mc)};
-    ML.onclick=e=>{const b=e.target.closest('[data-mk]');if(!b)return;ML.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#ml').value=b.dataset.mk;upd()};
+    ML.onclick=e=>{const b=e.target.closest('[data-mk]');if(!b||b.disabled)return;ML.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#ml').value=b.dataset.mk;upd()};
     mshow(0);upd();
-    $('#go').onclick=()=>{const k=$('#ml').value,y=FOODS[k];giveFood(m,k);const mm=($('#mmemo')||{value:''}).value.trim();gain(m,y.stat,fxp(y),`食事セラピー ${y.name}`+(mm?`／メモ：${mm}`:''));tab='hero';render()};
+    $('#go').onclick=()=>{const k=$('#ml').value,y=FOODS[k];if(!y||!eatFood(m,k)){const t='持っていないので食べられません。🎒 持っているものからえらんでください';try{_toast0(t)}catch(e){toast(t)}return}const mm=($('#mmemo')||{value:''}).value.trim();gain(m,y.stat,fxp(y),`食事セラピー ${y.name}`+(mm?`／メモ：${mm}`:''));tab='hero';render()};
   }else if(logType==='kapala'){
     f.innerHTML=`<div class="stack">
       <label>種目（${KAPALA.length+CX('kapala').length}種）<select id="kx">${[...KAPALA,...CX('kapala')].map(e=>`<option>${e}</option>`).join('')}</select></label>${addRow('kxn')}
@@ -2223,7 +2232,7 @@ vLog=function(){
       :`<div class="cnote">1回で何種目もやる日は、種目ごとに「＋メニューに追加」を押して、最後に「まとめて記録する」を押してください。タブをまたいで混ぜられます。</div>`;
     seg.after(d);
     d.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.cx,1);save();vLog()});
-    const cg=d.querySelector('#cgo');if(cg)cg.onclick=()=>{const m=me();const n=cart.length;cart.forEach(c=>{c.f.forEach(k=>giveFood(m,k));c.g.forEach(([st,xp,tx,ex])=>_gain0(m,st,xp,tx,ex))});S.cart=[];save();tab='hero';render();toast(`${n}種目をまとめて記録しました！`)};
+    const cg=d.querySelector('#cgo');if(cg)cg.onclick=()=>{const m=me();const n=cart.length;S.cart=[];cart.forEach(c=>{c.f.forEach(k=>String(k)[0]==='-'?eatFood(m,String(k).slice(1)):giveFood(m,k));c.g.forEach(([st,xp,tx,ex])=>_gain0(m,st,xp,tx,ex))});S.cart=[];save();tab='hero';render();toast(`${n}種目をまとめて記録しました！`)};
     const cc=d.querySelector('#cclr');if(cc)cc.onclick=()=>{S.cart=[];save();vLog()};
   }
   document.querySelectorAll('#view .cxdel').forEach(box=>{const fa=FA[box.dataset.cxfor];if(!fa)return;const k=fa[0],a=CX(k);if(!a.length){box.innerHTML='';return}
@@ -2986,10 +2995,12 @@ function BOARD(){S.board=S.board||[];return S.board}
 // 2026-11-28 ログインしている時は、みんなで同じ掲示板（Firestore board、keiji.js の KQB）。ログインしていない見本の画面は今まで通り、その端末の中だけ
 function bShared(){return !!(window.KQB&&KQB.on())}
 function bCount(){return bShared()?(KQB.list?KQB.list.length+(KQB.more?'+':''):''):BOARD().length}
-function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN;
-  $('#view').innerHTML=`<h2>📌 キタエル掲示板</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">宿題のこと、近くのいいお店、差し入れのお礼など、みんなに伝えたいことを書けます。名前を出すか「匿名」かをえらべます。${SH?'<br>✅ ゲストもトレーナーも、みんなが同じ掲示板を見ています。':''}</p>
+// 2026-11-30 MITSUさん「差し入れは、トレーナー、社員、看護師のみ使用可能に」：🎁 差し入れのタブ・投稿はトレーナー（社員・看護師もトレーナー名簿）だけ。ゲストには出さない（Firestoreルールでもゲストは cat:'gift' を作れない）
+function bCats(TR){return TR?BCAT:BCAT.filter(c=>c[0]!=='gift')}
+function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,BC=bCats(TR);if(!TR&&bF==='gift')bF='all';
+  $('#view').innerHTML=`<h2>📌 キタエル掲示板</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">宿題のこと、近くのいいお店${TR?'、差し入れのお礼':''}など、みんなに伝えたいことを書けます。名前を出すか「匿名」かをえらべます。${SH?'<br>✅ ゲストもトレーナーも、みんなが同じ掲示板を見ています。':''}</p>
   <details class="bwrite" id="bwrite"><summary>✏️ 掲示板に書きこむ <small>（タップで開く）</small></summary>
-  <div class="card stack" style="margin-top:8px"><div class="tplf" id="bcat">${BCAT.map(([k,l],i)=>`<button type="button" data-bc="${k}" class="${i?'':'on'}">${l}</button>`).join('')}</div>
+  <div class="card stack" style="margin-top:8px"><div class="tplf" id="bcat">${BC.map(([k,l],i)=>`<button type="button" data-bc="${k}" class="${i?'':'on'}">${l}</button>`).join('')}</div>
    <textarea id="btx" rows="3" maxlength="300" placeholder="例：最近、駅前に野菜たっぷりの定食屋さんができました！"></textarea>
    <div class="mbtn"><button type="button" data-bpick="image">📷 写真をつける</button><button type="button" data-bpick="video">🎥 動画をつける</button></div><input type="file" id="bfile" hidden><div id="bpv" class="phpv"></div>
    <div class="bname">${ADMIN?'':`<label><input type="radio" name="bn" value="name" checked> ${esc(SH&&AUTH.name?AUTH.name:m.name)} として</label>`}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label class="btr"><input type="radio" name="bn" value="tr" ${ADMIN?'checked':''}> トレーナーとして <select id="btrn">${TRAINERS.map(t=>`<option ${t===TN()?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`:''}${(ADMIN||(window.AUTH&&AUTH.role==='trainer')||!(window.AUTH&&AUTH.on))?`<label><input type="radio" name="bn" value="hk"> 🩺 健康管理室として</label>`:''}<label><input type="radio" name="bn" value="anon"> 匿名で</label></div>
@@ -2998,10 +3009,10 @@ function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN;
   </details>
   <div id="bwrap"></div>
   <button type="button" class="nwall" id="bBack">‹ キタ酒場にもどる</button>`;
-  let cat='hw';$('#bcat').onclick=e=>{const b=e.target.closest('[data-bc]');if(!b)return;cat=b.dataset.bc;$('#bcat').querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#btx').placeholder=(BCAT.find(c=>c[0]===cat)||[])[2]||''};
+  let cat='hw';$('#bcat').onclick=e=>{const b=e.target.closest('[data-bc]');if(!b)return;cat=b.dataset.bc;if(cat==='gift'&&!TR)cat='etc';$('#bcat').querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#btx').placeholder=(BCAT.find(c=>c[0]===cat)||[])[2]||''};
   let bfile=null;document.querySelectorAll('[data-bpick]').forEach(b=>b.onclick=()=>{const f=$('#bfile');f.accept=b.dataset.bpick+'/*';f.click()});
   $('#bfile').onchange=e=>{bfile=e.target.files[0]||null;const pv=$('#bpv');if(!bfile){pv.innerHTML='';return}const u=URL.createObjectURL(bfile);pv.innerHTML=(bfile.type.startsWith('video')?`<video src="${u}" controls playsinline></video>`:`<img src="${u}" alt="">`)+'<button type="button" class="phdel" id="bpx">はずす</button>';$('#bpx').onclick=()=>{bfile=null;$('#bfile').value='';pv.innerHTML=''}};
-  $('#bsend').onclick=async()=>{const sb=$('#bsend');if(sb.disabled)return;const t=$('#btx').value.trim();if(!t&&!bfile){toast('書く内容を入れてください');return}const bv=document.querySelector('input[name=bn]:checked').value,anon=bv==='anon',trn=bv==='tr'?(($('#btrn')||{}).value||TN()):bv==='hk'?'健康管理室':null,hk=bv==='hk';
+  $('#bsend').onclick=async()=>{const sb=$('#bsend');if(sb.disabled)return;const t=$('#btx').value.trim();if(!t&&!bfile){toast('書く内容を入れてください');return}if(cat==='gift'&&!TR){toast('差し入れはトレーナー・社員・看護師だけが書けます');return}const bv=document.querySelector('input[name=bn]:checked').value,anon=bv==='anon',trn=bv==='tr'?(($('#btrn')||{}).value||TN()):bv==='hk'?'健康管理室':null,hk=bv==='hk';
     const x={id:Date.now(),t:Date.now(),by:S.current,name:m.name,byT:trn,hk,anon,cat,text:t,love:[]};let vurl='';
     if(bfile){if(bfile.type.startsWith('video')){vurl=URL.createObjectURL(bfile);x.vid=1}else{try{x.img=await shrink(bfile)}catch(e){toast('写真を読みこめませんでした');return}}}
     if(bShared()){sb.disabled=true;sb.textContent='⏳ 送っています…';try{const y=await KQB.put(x);if(vurl)BVID[y.id]=vurl}catch(e){sb.disabled=false;sb.textContent='掲示板に投稿する';toast(e&&e.code==='img-big'?'写真が大きすぎて送れませんでした':e&&e.code==='no-name'?'名前が名簿にないため、匿名で投稿してください':'投稿できませんでした（通信かルールの問題）。もう一度押してください');console.warn('board put',e);return}}
@@ -3011,13 +3022,13 @@ function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN;
   $('#bBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)};
   bList();if(SH)KQB.load()}
 // みんなの投稿の一覧だけを描き直す（読みこみが終わった時もここだけ。書きかけの文は消えない・画面は動かさない）
-function bList(){const w=document.getElementById('bwrap');if(!w)return;const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,U=SH?KQB.uid():S.current;
-  const src=SH?(KQB.list||[]):BOARD(),L=src.filter(x=>bF==='all'||x.cat===bF).slice().sort((a,b)=>b.t-a.t);const cn=k=>(BCAT.find(c=>c[0]===k)||BCAT[3])[1];
+function bList(){const w=document.getElementById('bwrap');if(!w)return;const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,U=SH?KQB.uid():S.current,BC=bCats(TR);if(!TR&&bF==='gift')bF='all';
+  const src=SH?(KQB.list||[]):BOARD(),L=src.filter(x=>(TR||x.cat!=='gift')&&(bF==='all'||x.cat===bF)).slice().sort((a,b)=>b.t-a.t);const cn=k=>(BCAT.find(c=>c[0]===k)||BCAT[3])[1];
   const old=SH?BOARD():[];
   const real=x=>SH?(x.anon?(KQB.who[x.id]||''):''):x.name;
   w.innerHTML=`${SH&&old.length?`<div class="card" style="background:#fff8e1;border:1px solid #f0d58a"><b>📦 この端末だけに残っている前の書きこみ：${old.length}件</b><p class="muted" style="font-size:12px;margin:4px 0 8px">前の掲示板は、書いた端末の中だけに保存されていて、ほかの人には見えていませんでした。押すと、みんなに見えるようになります。</p><button type="button" class="btn-main" id="bmove">☁ みんなに見えるようにする</button></div>`:''}
   <h3 class="bsub">📋 みんなの投稿 <small>${SH&&!KQB.list?'読みこみ中…':L.length+'件'}</small></h3>
-  <div class="tplf" id="bfil"><button type="button" data-bf="all" class="${bF==='all'?'on':''}">すべて</button>${BCAT.map(([k,l])=>`<button type="button" data-bf="${k}" class="${bF===k?'on':''}">${l}</button>`).join('')}</div>
+  <div class="tplf" id="bfil"><button type="button" data-bf="all" class="${bF==='all'?'on':''}">すべて</button>${BC.map(([k,l])=>`<button type="button" data-bf="${k}" class="${bF===k?'on':''}">${l}</button>`).join('')}</div>
   ${SH&&KQB.err&&!KQB.list?`<div class="card" style="background:#fff0f0;border:1px solid #f3b4b4">⚠ 掲示板を読みこめませんでした（${esc(KQB.err)}）。通信を確かめて、上の［🔄 最新にする］を押してください。</div>`:''}
   <div class="blist">${L.length?L.map(x=>{const own=SH?x.uid===U:(x.by===S.current&&!x.byT),on=(x.love||[]).includes(U),rn=real(x);return `<div class="card bpost"><div class="bh"><span class="bcat">${cn(x.cat)}</span><b>${x.hk?'<span class="hkb">🩺 健康管理室</span>':x.byT?esc(x.byT)+'トレーナー':x.anon?'匿名さん':esc(x.name||'ゲストさん')}</b>${TR&&x.anon&&rn?`<small class="breal">（本人：${esc(rn)}）</small>`:''}<small>${newsDate(x.t)}</small></div><p>${esc(x.text)}</p>${x.img?`<img class="bmed" src="${esc(x.img)}" alt="" loading="lazy">`:''}${BVID[x.id]?`<video class="bmed" src="${BVID[x.id]}" controls playsinline></video>`:x.vid?'<p class="muted" style="font-size:11px">🎥 動画つき（動画は、投稿した端末で画面を開いている間だけ見られます）</p>':''}
     <div class="bf"><button type="button" class="phlove ${on?'on':''}" data-bl="${x.id}" ${on||own?'disabled':''}>💗 愛だね！ <b>${(x.love||[]).length}</b></button>${own||TR?`<button type="button" class="phdel" data-bdel="${x.id}">消す</button>`:''}</div></div>`}).join(''):(SH&&!KQB.list?'':'<div class="card muted">まだ投稿はありません。最初の書きこみをどうぞ！</div>')}</div>
@@ -3027,7 +3038,7 @@ function bList(){const w=document.getElementById('bwrap');if(!w)return;const m=m
     const x=BOARD().find(x=>x.id==id);x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2');bList()});
   w.querySelectorAll('[data-bdel]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bdel;if(SH){b.disabled=true;try{await KQB.del(id);toast('投稿を消しました')}catch(e){b.disabled=false;toast('消せませんでした');console.warn('board del',e)}return}
     S.board=BOARD().filter(x=>x.id!=id);save();toast('投稿を消しました');bList()});
-  const mv=document.getElementById('bmove');if(mv)mv.onclick=async()=>{mv.disabled=true;mv.textContent='⏳ 送っています…';let ok=0,ng=0;for(const x of BOARD().slice()){try{await KQB.put({byT:x.byT,hk:x.hk,anon:x.anon,cat:x.cat,text:x.text,img:x.img,vid:x.vid});S.board=BOARD().filter(y=>y!==x);ok++}catch(e){ng++;console.warn('board move',e)}}save();toast(ng?`${ok}件をみんなに見えるようにしました（${ng}件は送れませんでした）`:`${ok}件をみんなに見えるようにしました`);bList()};
+  const mv=document.getElementById('bmove');if(mv)mv.onclick=async()=>{mv.disabled=true;mv.textContent='⏳ 送っています…';let ok=0,ng=0;for(const x of BOARD().slice()){try{await KQB.put({byT:x.byT,hk:x.hk,anon:x.anon,cat:(x.cat==='gift'&&!TR)?'etc':x.cat,text:x.text,img:x.img,vid:x.vid});S.board=BOARD().filter(y=>y!==x);ok++}catch(e){ng++;console.warn('board move',e)}}save();toast(ng?`${ok}件をみんなに見えるようにしました（${ng}件は送れませんでした）`:`${ok}件をみんなに見えるようにしました`);bList()};
   const mo=document.getElementById('bmore');if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent='⏳ 読みこみ中…';KQB.loadMore()}}
 window.bList=bList;/* keiji.js が読みこみの後に一覧だけ描き直す */
 function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const ph=document.getElementById('phent');if(!ph)return;const b=document.createElement('button');b.type='button';b.id='bent';b.className='phent bent';const n=bCount();b.innerHTML=`📌 キタエル掲示板 <small>${n?n+'件の書きこみ':'みんなで情報交換'}</small>`;b.onclick=()=>{tab='board';render();window.scrollTo(0,0)};ph.after(b)}

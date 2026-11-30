@@ -27,9 +27,13 @@ const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}（${'�
 const hm=t=>{const d=new Date(t);return `${d.getHours()}:${p2(d.getMinutes())}`};
 const line1=t=>String(t||'').split('\n').find(x=>x.trim()&&!/^🔁 やる回数のめやす/.test(x))||'';// めやすの1行（2026-11-28）は宿題の名前にしない
 const dueT=s=>{const q=String(s||'').split('-').map(Number);return q.length===3?new Date(q[0],q[1]-1,q[2]).getTime():0};
-// 2026-11-28 川満さん「期限の意味が分からない」→「期限」＝この日まで続ける宿題。その日までに何回やってもOK（1回やるたびに［1回やった！］）。すぎても自動では消えない
+// 2026-11-28 川満さん「期限の意味が分からない」→「期限」＝この日まで続ける宿題。その日までに何回やってもOK（1回やるたびに［1回やった！］）。
+// 2026-11-30 MITSUさん：期限がすぎた宿題は自動で終わり。ゲストの画面でも同じ時（期限の次の日の0時）に「これまでの宿題」へ移る。トレーナー・ゲストにお知らせ（ポップアップ）を1回だけ出す
+//   over(h)＝期限がすぎた（期限の日の次の日から）。live(h)＝今出ている宿題（open で、期限がすぎていない）
+const over=h=>!!(h&&h.due&&dueT(h.due)&&Date.now()>=dueT(h.due)+D);
+const liveH=h=>h&&h.st==='open'&&!over(h);
 function dueTag(h){if(!h.due)return '<span class="kqdue n">期限なし（ずっと続ける）</span>';const d0=new Date();d0.setHours(0,0,0,0);const n=Math.round((dueT(h.due)-d0.getTime())/D);
- if(h.st!=='open')return `<span class="kqdue n">${md(dueT(h.due))}までの宿題</span>`;
+ if(h.st!=='open'||over(h))return `<span class="kqdue n">${over(h)?'⏰ 期限で終了・':''}${md(dueT(h.due))}までの宿題</span>`;
  return n<0?`<span class="kqdue over">⏰ ${md(dueT(h.due))}までの宿題（すぎています）</span>`:n===0?`<span class="kqdue today">⏰ 今日まで続ける宿題</span>`:`<span class="kqdue">📅 ${md(dueT(h.due))}まで続ける（あと${n}日）</span>`}
 // ③ やる回数のめやす（宿題の文のいちばん上に1行入る。ルールの変更なし）
 const FQ=['毎日1回','1日2回','週に3回','週に1回','期限までに1回'];
@@ -47,8 +51,26 @@ async function tLoad(force){if(T.busy||(!force&&(kqFresh('hwT')||Date.now()-T.at
   const [a,b]=await Promise.all([d.collection('hwRep').where('st','==','wait').get(),d.collection('hw').where('fromUid','==',uid()).get()]);
   T.rep=[];a.forEach(x=>T.rep.push(Object.assign({id:x.id},x.data())));T.rep.sort((p,q)=>(q.t||0)-(p.t||0));
   T.mine=[];b.forEach(x=>T.mine.push(Object.assign({id:x.id},x.data())));T.mine.sort((p,q)=>(q.t||0)-(p.t||0));
-  T.err='';T.at=Date.now();kqMark('hwT');live()}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
+  T.err='';T.at=Date.now();kqMark('hwT');live();autoEnd();expPop(T.mine.filter(h=>over(h)&&Date.now()-dueT(h.due)<8*D),'t')}catch(e){console.warn('hw',e);T.err=e.code==='permission-denied'?'Firebaseのルールの貼りかえが必要です（代表者にお知らせください）':'読みこめませんでした'}
  T.busy=0;tDraw()}
+// 期限がすぎた宿題を「終わり」にする（自分が出した宿題だけ・1回に20件まで）。ゲストの画面は書きこみを待たずに期限で「これまでの宿題」に移る
+function autoEnd(){const L=T.mine.filter(h=>h.st==='open'&&over(h));if(!L.length)return;
+ const b=fs().batch();L.slice(0,20).forEach(h=>b.update(fs().collection('hw').doc(h.id),{st:'closed'}));
+ b.commit().then(()=>{L.slice(0,20).forEach(h=>h.st='closed');tDraw()}).catch(e=>console.warn('hw autoEnd',e))}
+// 期限で終わった宿題のお知らせ（ポップアップ）。同じ宿題は1回だけ（この端末で覚える）
+const expKey=()=>'kq-hwexp-'+uid(),EXPQ={};
+function expPop(L,who){let seen=[];try{seen=JSON.parse(localStorage.getItem(expKey())||'[]')}catch(e){}const nw=L.filter(h=>!seen.includes(h.id)&&!EXPQ[h.id]);if(!nw.length)return;nw.forEach(h=>EXPQ[h.id]=1);
+ // 見たことにするのは、本人が［わかりました］を押して閉じた時（読む前にアプリが開き直されても、次に開いた時にまた出る）
+ const mark=()=>{let s0=[];try{s0=JSON.parse(localStorage.getItem(expKey())||'[]')}catch(e){}try{localStorage.setItem(expKey(),JSON.stringify(s0.concat(nw.map(h=>h.id).filter(i=>!s0.includes(i))).slice(-300)))}catch(e){}};
+ const nm=h=>`「${line1(h.text).slice(0,24)}」`;
+ if(who==='t'){const top=nw.slice(0,3).map(h=>`${h.gname}さん${nm(h)}（${md(dueT(h.due))}まで）`).join('、');
+  waitOv(()=>{expBox(mark,`⏰ 期限がすぎた宿題 ${nw.length}件`,`${top}${nw.length>3?` ほか${nw.length-3}件`:''}は期限がすぎたので、自動で「終わり」になりました。ゲストの画面でも「これまでの宿題」に移っています。`,'続ける時は、新しく宿題を出してください。下の「📋 わたしが出した宿題」でも見られます。')});return}
+ const rc=h=>(G.R||[]).filter(r=>r.hid===h.id).length,tot=nw.reduce((a,h)=>a+rc(h),0);
+ waitOv(()=>{expBox(mark,'📝 宿題の期限がきました',`${nw.slice(0,2).map(nm).join('・')}${nw.length>2?` ほか${nw.length-2}件`:''}は期限になったので「これまでの宿題」に移しました。`,`${tot?`ぜんぶで${tot}回、`:''}ここまで本当におつかれさまでした！ 次の宿題もいっしょに楽しもうね🌱`)})}
+// お知らせの箱（アプリのほかの画面にじゃまされない専用の箱。押して閉じるだけ・画面は動かさない）
+function expBox(done,t,a,b){const o=document.getElementById('kqhwexp');if(o)o.remove();const d=document.createElement('div');d.id='kqhwexp';d.className='kqhwexp';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+ d.innerHTML=`<div class="kqhwexpb"><div class="kqhwexpt">${E(t)}</div><p>${E(a)}</p>${b?`<p class="kqhwexps">${E(b)}</p>`:''}<button type="button" class="btn-main" id="kqhwexpok">わかりました</button></div>`;
+ document.body.appendChild(d);const ok=d.querySelector('#kqhwexpok');const cl=()=>{try{done()}catch(e){}d.remove()};ok.onclick=cl;d.onclick=e=>{if(e.target===d)cl()};try{ok.focus({preventScroll:true})}catch(e){}}
 // ゲストが［1回やった！］を押したら、開いたままの管理画面にもすぐ出す（Firestoreの変化の知らせ。読むのは「スタンプ待ち」の報告だけ）
 function live(){if(T.unsub||!isTr())return;try{T.unsub=fs().collection('hwRep').where('st','==','wait').onSnapshot(sn=>{const L=[];sn.forEach(x=>L.push(Object.assign({id:x.id},x.data())));L.sort((p,q)=>(q.t||0)-(p.t||0));
  const nw=L.filter(r=>!T.rep.some(y=>y.id===r.id)&&myRep(r));T.rep=L;T.at=Date.now();if(typeof tab!=='undefined'&&tab==='guild')tDraw();tBadge();if(nw.length&&T.seen)say(`📝 ${nw[0].gname}さんが宿題を1回やりました！`);T.seen=1},e=>{console.warn('hw live',e);T.unsub=null})}catch(e){console.warn(e)}}
@@ -121,13 +143,13 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
     <div class="kqtsv"><input id="kqhtn" maxlength="30" placeholder="テンプレート名（例：⑥加圧ゲスト 肩）"><button type="button" class="kqundo" id="kqhtsave">いまの文をテンプレートに保存</button></div>
     <details class="kqdeep"${T.deep?' open':''}><summary>📚 項目からえらんで足す（くわしい宿題）</summary><div class="kqdeepb"><p class="muted kqhwn">えらんで「追加」を押すと、上の②の文に足されます。送るのは下の④のボタンです。</p></div></details></div>
    <div class="kqst"><span class="kqno">③</span><b>期限（いつまで続けるか）</b><div class="kqdues">${dueBtns}<label class="kqdpick">日を選ぶ<input type="date" id="kqhd" min="${ymd(Date.now())}" value="${E(T.due)}"></label></div>
-    <div class="kqduex">💡 <b>期限＝「この日まで続ける宿題」</b>という意味です。その日までは<b>何回やってもOK</b>。ゲストは1回やるたびに［✅ 1回やった！］を押し、そのたびにあなたに届きます。期限がすぎても自動では消えません（終わる時は下の「📋 わたしが出した宿題」で［終わりにする］）。</div>
+    <div class="kqduex">💡 <b>期限＝「この日まで続ける宿題」</b>という意味です。その日までは<b>何回やってもOK</b>。ゲストは1回やるたびに［✅ 1回やった！］を押し、そのたびにあなたに届きます。<b>期限の日がすぎると自動で終わり</b>、ゲストの画面でも同じ時に「これまでの宿題」に移ります（その時にお知らせが出ます）。期限の前に終える時は、下の「📋 わたしが出した宿題」で［終わりにする］。</div>
     <b class="kqfqh">やる回数のめやす（えらぶと宿題のいちばん上に入ります）</b><div class="kqdues">${fqBtns}</div></div>
    <button type="button" class="btn-main kqsend" id="kqhsend"><span class="kqno">④</span>📨 宿題を送る</button>
    ${sent?`<div class="kqsent" role="status"><b>✅ 送信できました！</b><span>${E(sent.n)}さんに ${md(sent.at)} ${hm(sent.at)} に届きました${sent.due?`（${md(dueT(sent.due))}まで）`:''}${sent.fq?`・めやす：${E(sent.fq)}`:''}。</span><span>ゲストのスマホの<b>冒険者画面のいちばん上</b>に出ています。下の「📋 わたしが出した宿題」の <b>🆕 いま送った</b> でも確かめられます。</span></div>`:''}
    <small class="muted">送ると、ゲストに「📝 宿題が届きました」のメッセージも届きます。公式LINEとつないでいる人は、LINEのメニューが「新着あり」に変わります（LINEの通数は使いません）。</small>
   </div>
-  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(h=>h.st==='open').length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${h.st==='open'?'📝 出ています':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${h.st==='open'?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
+  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(liveH).length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${liveH(h)?'📝 出ています':over(h)?'✔ 期限で終わり':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${liveH(h)?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
 `;
  // 2026-11-28 宿題の欄を1つに：前の「宿題を出す」（会員・テンプレート・項目・まとめて送る）は、トレーナーでログインしている時は出さず、
  //   テンプレートのボタンは②の中に、項目からえらぶ所は②の「📚 くわしい宿題」の中に入れた（送るボタンは④の1つだけ）
@@ -263,7 +285,7 @@ function cheer(kind,o){const m=typeof me==='function'?me():null;const HS=typeof 
 // ・トレーニングなどを記録した時（2人から。30分に1回まで）・レベルが上がった時（5人から）・アプリを3/7/10/12/13/14/19/20/21/30/40/50/60日つづけて開いた時（3人から）・ジムに来た瞬間（入室、3人から）・トレーニングが終わったころ（入室から1時間後以降にアプリを開いた時、3人から）
 // ・宿題をやった時（5人）・スタンプをもらった時（3人）は上の仕組みのまま。LINEには送らない（通数0）。
 const CK='kq-cheer-rec',coachName=m=>{try{return (window.coachOf&&coachOf(m))||''}catch(e){return ''}};
-function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer'),q=document.querySelector('.kqov');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden)||q)){setTimeout(()=>waitOv(f,k+1),500);return}f()}
+function waitOv(f,k=0){const ov=document.getElementById('ov'),c=document.getElementById('kqcheer'),q=document.querySelector('.kqov')||document.getElementById('kqhwexp');if(k<120&&((ov&&!ov.hidden&&ov.offsetParent!==null)||(c&&!c.hidden)||q)){setTimeout(()=>waitOv(f,k+1),500);return}f()}
 if(typeof gain==='function'){const _g=gain;gain=function(m,stat,xp,text,extra){let t0=0;try{t0=total(m)}catch(e){}const r=_g.apply(this,arguments);
  try{if(!isG()||!m||m!==me())return r;const t1=total(m);if(!(t1>t0))return r;const L0=levelOf(t0).lv,L1=levelOf(t1).lv,tx=String(text||'');
   /* 2026-11-28 MITSUさん：お祝いの文を、記録した内容・プログラム（加圧なら加圧）に合わせる（recmsg.js） */let ri=null;try{const lt=typeof tab!=='undefined'&&tab==='log'&&typeof logType!=='undefined'?logType:'';ri=window.kqRecInfo&&!/宿題|スタンプ|こころの天気|お祝い|周年/.test(tx)?kqRecInfo(tx,lt):null}catch(e){}
@@ -308,7 +330,7 @@ function setAw(a){try{localStorage.setItem(awKey(),JSON.stringify(a.slice(-500))
 async function gLoad(force){if(G.busy||(!force&&(kqFresh('hwG')||Date.now()-G.at<FRESH)))return;G.busy=1;
  try{const d=fs(),[a,b]=await Promise.all([d.collection('hw').where('uid','==',uid()).get(),d.collection('hwRep').where('uid','==',uid()).get()]),L=[],R=[];
   a.forEach(x=>L.push(Object.assign({id:x.id},x.data())));b.forEach(x=>R.push(Object.assign({id:x.id},x.data())));
-  L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();kqMark('hwG');award()}
+  L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();kqMark('hwG');award();expPop(L.filter(h=>over(h)&&Date.now()-dueT(h.due)<8*D),'g')}
  catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw()}
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
 function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;const A=awarded();const nw=G.R.filter(r=>r.st==='stamped'&&!A.includes(r.id));if(!nw.length)return;let xp=0;
@@ -316,14 +338,14 @@ function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;con
  setAw(A);try{save()}catch(e){}const s=skOf(nw[0]);cheer('stamp',{s:s[1]+(nw.length>1?`ほか${nw.length-1}こ`:''),e:s[0],xp,tn:nw[0].stT||'',h:(G.L||[]).find(x=>x.id===nw[0].hid)||{text:nw[0].text}})}
 function recType(t){const m=typeof me==='function'?me():null,ok=k=>typeof canSee!=='function'||canSee(m,k);t=String(t||'');
  const k=/食事|お食事|水分|ごはん/.test(t)?'meal':/YOGA|ヨガ|アーサナ/i.test(t)?'yoga':/カパラ|呼吸/.test(t)?'kapala':/マシン/.test(t)?'machine':'lift';return ok(k)?k:'lift'}
-async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;const m=typeof me==='function'?me():null,nm=String(AUTH.name||(m&&m.name)||'ゲスト').slice(0,20);
+async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;if(!liveH(h)){say('この宿題は期限がきたので終わりました（これまでの宿題に入っています）');gDraw();return}const m=typeof me==='function'?me():null,nm=String(AUTH.name||(m&&m.name)||'ゲスト').slice(0,20);
  const it={hid:h.id,uid:uid(),gname:nm,tn:h.tn||'',text:String(h.text||'').slice(0,300),t:Date.now(),st:'wait'};
  try{const r=await fs().collection('hwRep').add(it);G.R.unshift(Object.assign({id:r.id},it))}catch(e){alert('送れませんでした：'+(e.code||e.message));gDraw();return}
  // すぐ担当トレーナーへ（管理画面の💌・LINEメニューの「💌 ゲストから新着」。通数は使わない）
  if(h.tn&&h.tn!==OWNER_NAME)fs().collection('gMsgs').add({uid:uid(),gname:nm,dir:'g2t',from:nm,fromUid:uid(),owner:false,tr:h.tn,kind:'hw',text:`✅ 宿題を1回やりました！ スタンプをお願いします🌸\n${line1(h.text).slice(0,80)}`,t:Date.now(),readG:0,readT:{}}).then(r=>{/* 担当トレーナーのLINEメニュー💌＋スマホ通知 */if(window.kqLineNotify)kqLineNotify(r.id)}).catch(e=>console.warn(e));
  gDraw();cheer('did',{tn:h.tn||'',h})}
 function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v)return;
- const L=G.L||[],R=G.R||[],op=L.filter(h=>h.st==='open'),past=L.filter(h=>h.st!=='open');let d=document.getElementById('kqhwg');
+ const L=G.L||[],R=G.R||[],op=L.filter(liveH),past=L.filter(h=>!liveH(h));let d=document.getElementById('kqhwg');
  // 古い「トレーナーからの宿題」（この端末の中だけの見本データ）はゲストには出さない。宿題は上の1か所だけ（MITSUさん 2026-11-27）
  const h2o=[...v.querySelectorAll('h2')].find(x=>x.textContent.trim()==='トレーナーからの宿題');
  if(h2o){const nx=h2o.nextElementSibling;if(nx&&nx.classList.contains('stack'))nx.remove();h2o.remove()}
@@ -335,8 +357,8 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
  d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}</div>
   ${op.length?op.map(h=>`<div class="card kqgc"><div class="kqgw">${E(h.tn||'トレーナー')}さんより・${md(h.t)} ${dueTag(h)}</div><div class="kqgt">${E(h.text)}</div>${cnt(h)}
    <div class="kqgb"><button type="button" class="kqrec" data-kqrec="${E(h.id)}">✏ 宿題の記録をつける</button><button type="button" class="btn-main" data-kqdid="${E(h.id)}">✅ 1回やった！</button></div></div>`).join(''):`<div class="card muted kqg0">今出ている宿題はありません。よくがんばりました！</div>`}
-  <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。「📅 ○/○まで」は、その日まで続ける宿題という意味です（その日までは何回やってもOK）。［✏ 記録をつける］でトレーニングの記録もできます。</small>
-  ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回</small></span></div>`).join('')}</details>`:''}`;
+  <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。「📅 ○/○まで」は、その日まで続ける宿題という意味です（その日までは何回やってもOK。期限がすぎると「これまでの宿題」に移ります）。［✏ 記録をつける］でトレーニングの記録もできます。</small>
+  ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回${over(h)?'・⏰ 期限で終了':''}</small></span></div>`).join('')}</details>`:''}`;
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
  const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=op.length?`宿題 <i class="nbadge in">${op.length}</i>`:'宿題'}
@@ -344,15 +366,20 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
 // 宿題の数＝その月に出ていた宿題（その月より前に出て、まだ終わっていない宿題も入れる）。提出＝その宿題に、その月に1回以上「やった！」の報告があること。
 // まだ読みこめていない時は null（決めない）。
 window.kqHwMonth=ym=>{if(!isG()||!G.L)return null;const a=new Date(ym+'-01T00:00').getTime(),b=new Date(a);b.setMonth(b.getMonth()+1);const be=b.getTime();
- const H=G.L.filter(h=>(h.t||0)<be&&((h.t||0)>=a||h.st==='open'));
+ const H=G.L.filter(h=>(h.t||0)<be&&((h.t||0)>=a||(h.st==='open'&&!(h.due&&dueT(h.due)+D<=a))));
  const done=H.filter(h=>(G.R||[]).some(r=>r.hid===h.id&&(r.t||0)>=Math.max(a,h.t||0)&&(r.t||0)<be));
  return {n:H.length,done:done.length,ok:done.length===H.length}};
-window.kqHwG={on:()=>isG()&&!!G.L,list:()=>(G.L||[]).filter(h=>h.st==='open').map(h=>({id:h.id,tn:h.tn,text:line1(h.text),n:(G.R||[]).filter(r=>r.hid===h.id).length})),did:id=>did(id)};
+window.kqHwG={on:()=>isG()&&!!G.L,list:()=>(G.L||[]).filter(liveH).map(h=>({id:h.id,tn:h.tn,text:line1(h.text),n:(G.R||[]).filter(r=>r.hid===h.id).length})),did:id=>did(id)};
 // 宿題ボタン：ゲストは上の「📝 トレーナーからの宿題」へ（押した時だけ。古い見本の欄には行かない）
 const hwb=document.getElementById('hwBtn');if(hwb)hwb.addEventListener('click',e=>{if(!isG())return;e.stopImmediatePropagation();e.preventDefault();
  if(tab!=='hero'){tab='hero';render()}setTimeout(()=>{const d=document.getElementById('kqhwg');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});else window.scrollTo(0,0)},80)},true);
 
 const css=document.createElement('style');css.textContent=`
+.kqhwexp{position:fixed;inset:0;z-index:10000;background:rgba(243,249,220,.92);display:flex;align-items:center;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.kqhwexpb{background:#fff;border:2px solid #f2b25c;border-radius:16px;max-width:420px;width:100%;padding:18px 16px;box-shadow:0 8px 28px rgba(80,60,0,.18);max-height:85vh;overflow:auto}
+.kqhwexpt{font-size:18px;font-weight:800;color:#a85a00;margin-bottom:8px}.kqhwexpb p{font-size:15px;line-height:1.7;margin:0 0 8px;color:#3a3a2a}.kqhwexps{color:#4f6b2a!important}
+.kqhwexpb .btn-main{width:100%;margin-top:6px}
+@media (prefers-reduced-motion:no-preference){.kqhwexpb{animation:kqhwin .25s ease-out}@keyframes kqhwin{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}}
 .kqrel{font-size:13px;padding:4px 10px;margin:-6px 0 6px}.kqhw .kqhwn{font-size:13px;margin:-4px 2px 8px}.kqhwerr{background:#fff4f0;color:#b3402a;font-weight:700}
 .kqhwf{background:#f6fbf3;border:2px solid #9ccf8f}
 .kqst{display:flex;flex-direction:column;gap:6px;position:relative}.kqst>.kqno{position:absolute;left:0;top:0}.kqst>b{font-size:16px;padding-left:32px;line-height:26px}
