@@ -37,14 +37,21 @@ const rate=()=>({slow:.8,fast:1.35}[ls.get(RATE)]||1.05);
 const YOMI={'川満 由希夫':'カワミツ ユキオ','垣花 豊':'カキノハナ ユタカ','佐々木 美香':'ササキ ミカ','佐藤 みやこ':'サトウ ミヤコ','前田 悟':'マエダ サトル','前里 光秀':'マエサト ミツヒデ','石井 麻美':'イシイ アサミ','團野 有花':'ダンノ ユカ','団野 有花':'ダンノ ユカ',
   '川満':'カワミツ','垣花':'カキノハナ','團野':'ダンノ','団野':'ダンノ','石井':'イシイ','前里':'マエサト','佐々木':'ササキ','前田':'マエダ','佐藤':'サトウ',
   '由希夫さん':'ユキオさん','豊さん':'ユタカさん','悟さん':'サトルさん','光秀さん':'ミツヒデさん','美香さん':'ミカさん','麻美さん':'アサミさん','有花さん':'ユカさん'};
-const YK='kq-yomi';let yomiX={},yomiRe=null;
-function yomiBuild(){const m=Object.assign({},YOMI,yomiX),ks=Object.keys(m).filter(Boolean).sort((a,b)=>b.length-a.length);
+const YK='kq-yomi',YG='kq-yomi-g';let yomiX={},yomiG={},yomiRe=null;
+function yomiBuild(){const m=Object.assign({},YOMI,yomiG,yomiX),ks=Object.keys(m).filter(Boolean).sort((a,b)=>b.length-a.length);
   const esc=k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'[\\s　]*');yomiRe=ks.length?{re:new RegExp(ks.map(esc).join('|'),'g'),m:Object.fromEntries(ks.map(k=>[k.replace(/[\s　]+/g,''),m[k]]))}:null}
-try{const c=JSON.parse(ls.get(YK)||'null');if(c&&c.map)yomiX=c.map}catch(e){}yomiBuild();
+try{const c=JSON.parse(ls.get(YK)||'null');if(c&&c.map)yomiX=c.map;const g=JSON.parse(ls.get(YG)||'null');if(g&&g.map)yomiG=g.map}catch(e){}yomiBuild();
 async function yomiLoad(force){try{const c=JSON.parse(ls.get(YK)||'null');if(!force&&c&&Date.now()-c.t<12*3600e3)return;const d=fs();if(!d||!(window.AUTH&&AUTH.user))return;
-  const x=await d.doc('kqcfg/yomi').get();yomiX=(x.exists&&x.data().map)||{};ls.set(YK,JSON.stringify({t:Date.now(),map:yomiX}));yomiBuild()}catch(e){}}
+  const x=await d.doc('kqcfg/yomi').get();yomiX=(x.exists&&x.data().map)||{};ls.set(YK,JSON.stringify({t:Date.now(),map:yomiX}));yomiBuild()}catch(e){}
+  // トレーナーは、ゲスト名簿（profiles）の「氏名」と「ふりがな」も使う（音声モードを開いた時だけ、12時間に1回。名簿はトレーナーだけが読める）
+  if(isTr()&&window.kqCol)try{const g=JSON.parse(ls.get(YG)||'null');if(force||!g||Date.now()-g.t>12*3600e3){const q=await kqCol('profiles');const m={};q.forEach(x=>{const v=x.data()||{};if(v.name&&v.kana&&/[一-龠々]/.test(v.name))m[String(v.name).replace(/[\s　]+/g,'')]=kana(v.kana)});yomiG=m;ls.set(YG,JSON.stringify({t:Date.now(),map:m}));yomiBuild()}}catch(e){}}
+const kana=t=>String(t||'').trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60)).slice(0,40);
+// 名簿に足した時・トレーナー登録の時に、その場で辞書に入れる（index.html から呼ぶ）。staff=1 は代表者の辞書（kqcfg/yomi）に入れた分
+window.kqYomiAdd=(name,k,staff)=>{try{name=String(name||'').replace(/[\s　]+/g,'');k=kana(k);if(!name||!k)return;if(staff){yomiX[name]=k;ls.set(YK,JSON.stringify({t:Date.now(),map:yomiX}))}else{if(!/[一-龠々]/.test(name))return;yomiG[name]=k;const g=JSON.parse(ls.get(YG)||'null')||{t:Date.now()};ls.set(YG,JSON.stringify({t:g.t||Date.now(),map:yomiG}))}yomiBuild()}catch(e){}};
 const ABC='エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット'.split(' ');
 const yomi=t=>{t=String(t||'');if(yomiRe)t=t.replace(yomiRe.re,k=>yomiRe.m[k.replace(/[\s　]+/g,'')]||k);
+  // ゲストの名前はカタカナ（2026-11-30 MITSUさん「ゲスト名簿はカタカナで入れたから、それをしっかり読むように」）。カタカナの中の「ヲ」はオと読む（ナヲミ→ナオミ）
+  t=t.replace(/([ァ-ヶー])ヲ/g,'$1オ');
   // 同じ名前のゲストの「T・ユウコ」は「ティー ユウコ」と読む
   return t.replace(/(^|[^A-Za-zＡ-Ｚ])([A-ZＡ-Ｚ])[・･.．]\s*(?=[ァ-ヶ])/g,(a,b,c)=>b+ABC[(c.charCodeAt(0)>=0xFF21?c.charCodeAt(0)-0xFF21:c.charCodeAt(0)-65)]+' ')};
 const clean=t=>yomi(t).replace(/\p{Extended_Pictographic}|[\u{FE0F}\u{200D}]/gu,'').replace(/kg/g,'キロ').replace(/EXP/g,'イーエックスピー').replace(/Lv/g,'レベル').replace(/×/g,'かける').replace(/〜/g,'から').replace(/[「」『』（）()【】・]/g,' ').replace(/\s+/g,' ').trim();
