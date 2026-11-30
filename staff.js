@@ -70,13 +70,14 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    safe(async()=>{D.shifts=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to))},'シフト'),
    safe(async()=>{D.bkAll=await all(db().collection('bookings').where('date','>=',from).where('date','<=',to));D.bk=D.bkAll.filter(b=>!['tori','cxl'].includes(b.st))},'トレーニング予約'),
    // 📅 社員それぞれのGoogleカレンダーの予定（司令塔がトレーナーかを確かめてから返す。キタエルには保存しない。2026-11-27 MITSUさん）
-   (async()=>{try{const c=X.date||td,r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:addD(c,-14),to:addD(c,30)})});const j=await r.json().catch(()=>({}));D.gev=j.ok&&Array.isArray(j.items)?j.items:[];D.gevErr=j.failed&&j.failed.length?j.failed.join('、'):''}catch(e){console.warn('Googleカレンダー',e);D.gev=[]}})(),
+   (async()=>{try{const c=X.date||td,r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:[addD(c,-14),monOf(td)+'-01'].sort()[0],to:addD(c,30)})});/* 2026-11-30 今月の1日から読む（まだ取り込んでいないGoogleカレンダーのトレーニングも、トレ数・成績・EXPに数えるため。70日以内） */const j=await r.json().catch(()=>({}));D.gev=j.ok&&Array.isArray(j.items)?j.items:[];D.gevErr=j.failed&&j.failed.length?j.failed.join('、'):''}catch(e){console.warn('Googleカレンダー',e);D.gev=[]}})(),
    // 🏅 活動（写真館・掲示板・blog）：番付は今月のみんなの分、スタッフLvは自分の全部（どちらも小さな記録だけ）
    safe(async()=>{D.actMon=await all(db().collection('sact').where('date','>=',monOf(td)+'-01'))},'活動の記録'),
    safe(async()=>{D.actMe=await all(db().collection('sact').where('uid','==',me))},'わたしの活動'),
    safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
    safe(async()=>{D.bkMine=(await all(db().collection('bookings').where('tr','==',TNm()))).filter(b=>!['tori','cxl'].includes(b.st))},'わたしの担当'),
    safe(async()=>{D.gs=await all(db().collection('guests'))},'担当ゲスト'),
+   safe(async()=>{const d=await db().collection('shifts').doc('_gname').get();D.gname=(d.exists&&d.data().map)||{}},'ゲストの名前あわせ'),
    safe(async()=>{D.body=await all(db().collection('body').where('d','>=',addD(td,-60)))},'からだ美人'),
    safe(async()=>{D.skills=await all(db().collection('skills'))},'スキルの木'),
    safe(async()=>{D.quest=await all(db().collection('squest'))},'クエスト'),
@@ -92,7 +93,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    safe(async()=>{D.meets=(await all(db().collection('smeet').where('t','>=',Date.now()-180*864e5))).sort((a,b)=>b.t-a.t)},'議事録'),
    isOwn()?safe(async()=>{D.one=await all(db().collection('s1on1'))},'1on1メモ'):null
   ]);
-  await xbaseEnsure();
+  await xbaseEnsure();await trmSave();
   D.rng=from+'〜'+to;D.own=isOwn();D.at=Date.now();D.busy=0;kqMark('staff');/* 管理ページ上の「今日のスケジュール」を描き直す（bunya.js） */try{window.dispatchEvent(new Event('kq-staff'))}catch(e){}}
 
 // ---------- 計算 ----------
@@ -130,7 +131,17 @@ function expRaw(name,works,motis,goals){const tk=D.thanks;let x=0;const det=[];
   const ia=D.ideas.filter(i=>same(i.from,name)&&i.st==='yes').length;x+=ia*30;det.push(['💡 提案が採用',ia,'×30']);
   const sw=D.shifts.filter(z=>same(z.swapBy||'',name)).length;x+=sw*30;det.push(['🔁 シフトを代わった',sw,'×30']);
   try{tkExp(name,det).forEach(([l,n,m,v])=>{x+=v;det.push([l,n,m])})}catch(e){}
+  // 2026-11-30 佐々木美香トレーナー「スケジュールのトレーニング・自分のトレーニングがEXPに入らない」→ スタッフLvにも入れる（共通ルール6）
+  {const p=profOf(name);const sn=Object.values((p&&p.trm)||{}).reduce((a,n)=>a+(+n||0),0);x+=sn*TR_XP;det.push(['🗓 スケジュールのトレーニング（予定・Googleカレンダー）',sn,'×'+TR_XP]);
+   const mc=myTrCount(p);x+=mc*TR_XP;det.push(['💪 自分のトレーニング記録',mc,'×'+TR_XP+'（1日3回まで）'])}
   return {x,det}}
+const profOf=name=>(D.prof||[]).find(z=>same(name,TNm())?z.id===uid():same(z.name,name));
+// 自分のトレーニング記録（trsync.js が sprof/{uid}.my に入れる。どの端末で記録しても同じ数）。リセットより後・1日3回まで
+function myTrCount(p){const r=window.kqTrResetCur&&kqTrResetCur(),t0=(r&&r.t)||0,per={};let c=0;((p&&p.my)||[]).forEach(z=>{if(!(z.t>t0)||!(z.x>0))return;const k=new Date(z.t+324e5).toISOString().slice(0,10);per[k]=(per[k]||0)+1;if(per[k]<=3)c++});return c}
+// スケジュールのトレーニングの数を、月ごとに sprof/{uid}.trm に控える（予定は前後の月しか読まないので、Lvが月で下がらないように。読み込みは増えない・変わった時だけ1回書く）
+async function trmSave(){try{const me0=TNm();if(!me0||!STAFF().some(n=>same(n,me0)))return;const r=window.kqTrResetCur&&kqTrResetCur(),d0=r&&r.t?new Date(r.t+324e5).toISOString().slice(0,10):'';
+  const p=profOf(me0)||{},cur=Object.assign({},p.trm||{}),ch={};[addMon(monOf(today()),-1),monOf(today())].forEach(mon=>{const n=trItems(me0,mon).tk.filter(t=>t.date>=d0).length;if(n>(+cur[mon]||0))ch[mon]=n/* 増えた時だけ書く（Googleカレンダーが一時的に読めない時に減らさない） */});
+  if(!Object.keys(ch).length)return;const trm=Object.assign(cur,ch);await db().doc('sprof/'+uid()).set({name:me0,trm},{merge:true});const z=(D.prof||[]).find(q=>q.id===uid());if(z)z.trm=trm;else(D.prof=D.prof||[]).push({id:uid(),name:me0,trm})}catch(e){console.warn('trm',e)}}
 // v235 スタッフEXPのリセット（MITSUさん 2026-11-26）：リセットの日時（index.html TR_RESET_CODE）が来たら、
 // その時点の自分のEXP（とポイントの使用分）を sprof/{uid}.xb に控え、そこからの増えた分だけを数える（記録そのものは消さない）
 function xbase(){const r=window.kqTrResetCur&&kqTrResetCur();if(!r||!r.t||!r.staff)return null;const p=(D.prof||[]).find(z=>z.id===uid());let b=p&&p.xb&&p.xb.t===r.t?p.xb:null;
@@ -508,9 +519,20 @@ function taskForm(o0){o0=o0||{};const ed=o0.edit||null,me0=TNm(),k=ed?ed.date:(o
 //   代表者は番付に入れない（ルール8）。読み込みは増やさない（すでに読んだ予約・予定で数える）
 const TR_XP=10,GU_XP=30,BANZ=['横綱','大関','関脇','小結'];
 const tkGuest=t=>{const m=String(t||'').match(/([^\s　（(]{1,12})[ 　]?(さん|様|さま)/);return m?nz(m[1]):''};
-function trItems(name,mon){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
-  const tk=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk)&&(t.prog||progKey(t.text)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(t.text||''))&&!/^(休|休憩)/.test(t.text||''));
-  return {bk,tk}}
+// 2026-11-30 佐々木美香トレーナー「スケジュールが同期されたが、私のトレーニング数・時間が数えられない」：
+//   ① 予定の文に、知っているゲストの名前（担当ゲスト一覧の名前・名前あわせの漢字の名前）があればトレーニングとして数える（「さん」がなくても）
+//   ② まだ取り込んでいないGoogleカレンダーの予定（📅、見るだけ）も、同じ決まりで数える（取り込んだ予定・予約と同じ日・同じ時刻のものは2重にしない）
+//   ③ 数えなかった自分の予定は、成績の下に「数えていない予定」として出す（予定を押して「トレーニングの種類」をえらぶと数える）
+const NOT_TR=/^(休|休憩|有休|有給)|会議|ミーティング|MTG|mtg|研修|打ち?合わ?せ|面談|面接|掃除|清掃|買い?出し|チラシ|ポスティング|勉強会|移動|休み|病院|通院|歯医者|ランチ|昼食|お昼/;
+function gKnown(){if(D._gk&&D._gk.at===D.at)return D._gk.L;const L=new Set();(D.gs||[]).forEach(g=>{const n=nz(g&&g.name);if(n.length>=2&&!gIsStaff(n))L.add(n)});Object.entries(D.gname||{}).forEach(([k,v])=>{if(v==='=')return;[k,v].forEach(x=>{x=nz(x);if(x.length>=2&&!gIsStaff(x))L.add(x)})});D._gk={at:D.at,L:[...L]};return D._gk.L}
+const trLike=t=>{const x=String(t.text||'');if(NOT_TR.test(x))return false;if(t.prog||progKey(x)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(x))return true;const n=nz(x);return gKnown().some(g=>n.includes(g))};
+function trItems(name,mon,all){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
+  const mine=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk));
+  const tk=mine.filter(trLike),skip=mine.filter(t=>!trLike(t)&&!/^(休|休憩)/.test(t.text||''));
+  // ② 取り込んでいないGoogleカレンダーの予定（終日の予定は数えない）
+  const gids=new Set(D.shifts.map(t=>t.gid).filter(Boolean)),used=new Set([...bk.map(b=>b.date+'|'+toMin(b.time||'')),...mine.filter(t=>t.s).map(t=>t.date+'|'+toMin(t.s))]);
+  (D.gev||[]).filter(g=>same(g.n,name)&&g.date&&g.date.startsWith(mon)&&g.date<=td&&!g.allDay&&!gids.has(g.id+':'+g.date)&&!used.has(g.date+'|'+toMin(g.s))).forEach(g=>{const t={date:g.date,s:g.s,e:g.e,text:g.text,g:1};used.add(g.date+'|'+toMin(g.s));(trLike(t)?tk:skip).push(t)});
+  return all?{bk,tk,skip}:{bk,tk}}
 function trCount(name,mon){const {bk,tk}=trItems(name,mon);
   const gs=new Set();bk.forEach(b=>{if(b.gname)gs.add(nz(b.gname))});tk.forEach(t=>{const g=tkGuest(t.text);if(g&&!gIsStaff(g))gs.add(g)});
   const n=bk.length+tk.length;return {n,g:gs.size,x:n*TR_XP+gs.size*GU_XP}}
@@ -524,7 +546,7 @@ function actBox(){const mon=monOf(today()),rows=STAFF().map(n=>{const c=actCount
 function rankBox(){const mon=monOf(today()),rows=STAFF().map(n=>Object.assign({name:n},trCount(n,mon))).sort((a,b)=>b.n-a.n||b.x-a.x);
   let r=0,prev=null;rows.forEach((z,i)=>{if(!prev||z.n!==prev.n||z.x!==prev.x)r=i+1;z.r=r;prev=z});
   return `<div class="ksrk"><h4>🏆 今月のトレ数番付（${+mon.slice(5)}月）</h4><table><thead><tr><th>順位</th><th>番付</th><th style="text-align:left">トレーナー</th><th>トレ数</th><th>ゲスト数</th><th>EXP</th></tr></thead><tbody>${rows.map(z=>`<tr class="${z.r===1&&z.n?'r1':''}${same(z.name,TNm())?' me':''}"><td>${z.n?z.r+'位':'—'}</td><td><span class="bz">${z.n?(BANZ[z.r-1]||'前頭'+(z.r-4)):'—'}</span></td><td class="n">${E(z.name)}</td><td>${z.n}</td><td>${z.g}</td><td><b>${z.x}</b></td></tr>`).join('')}</tbody></table>
-   <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分で入れた予定は、種類マーク・入室マーク・「〇〇さん」があるものを数えます。毎月1日から数えなおします（スタッフLvには、前からの予約1件 +10EXP が入ります）。</div></div>`}
+   <div class="ksnote">トレーニング1件 +${TR_XP}EXP・担当したゲスト1人 +${GU_XP}EXP（今月）。来館・遅刻と、過ぎた本予約を数えます（欠席・キャンセルは数えません）。自分の予定・Googleカレンダーの予定は、種類マーク・入室マーク・「〇〇さん」・ゲストの名前があるものを数えます（会議・休憩・研修などは数えません）。毎月1日から数えなおします（スタッフLvには、予約・トレーニングの予定1件 +10EXP がずっと入ります）。</div></div>`}
 // 📊 トレーナー成績（2026-11-29 MITSUさん「各トレーナーの担当ゲストは何人か？トレーニングした時間は何時間か？回数は？全体のそれぞれの項目の比率は？」）
 //   担当ゲスト＝担当ゲスト一覧（guests）の担当（同じ名前は1人）。時間・回数＝トレ数番付と同じ数え方（予約の来館・遅刻・過ぎた本予約＋トレーニングの予定）の今月／先月。
 //   比率＝トレーナー全員の合計に対する割合。代表者は別の行で、合計・比率に入れない（ルール8）。
@@ -532,6 +554,9 @@ function rankBox(){const mon=monOf(today()),rows=STAFF().map(n=>Object.assign({n
 const tkMin=t=>{const a=toMin(t.s),b=toMin(t.e);return a!=null&&b!=null&&b>a?Math.min(b-a,240):60};
 const gsOf=name=>{const s=new Set();(D.gs||[]).forEach(g=>{if(g&&g.name&&same(g.coach,name)&&!g.leftAt&&!g.left)s.add(nz(g.name))});return s.size};
 function seiRow(name,mon){const {bk,tk}=trItems(name,mon);return {name,g:gsOf(name),n:bk.length+tk.length,m:bk.reduce((a,b)=>a+(+b.min||60),0)+tk.reduce((a,t)=>a+tkMin(t),0)}}
+// ③ 自分の予定で、トレーニングとして数えていないもの（どうすれば数えるかを出す）
+function skipBox(mon){const me0=TNm();if(!me0||!STAFF().some(n=>same(n,me0)))return '';const {skip}=trItems(me0,mon,1);if(!skip.length)return '';
+  return `<details class="kqsei-skip"><summary>⚠ ${E(me0)}さんの予定で、トレーニングとして数えていないもの ${skip.length}件</summary><div class="ksnote">ゲストとのトレーニングなら、👔 スタッフルーム →［📅 スケジュール］→［📋 全体］で、その予定を押して<b>「トレーニングの種類（マーク）」</b>をえらんで保存すると数えます。Googleカレンダーの予定は、題名に「〇〇さん」か「加圧」「ヨガ」などを入れると数えます。会議・休憩・研修などは数えません（そのままでOK）。</div><ul>${skip.slice(0,30).map(t=>`<li>${E(jpDay(t.date))} ${E(t.s||'')} ${E(String(t.text||'').slice(0,30))}${t.g?' <small>📅</small>':''}</li>`).join('')}</ul></details>`}
 const SEIK={g:['👥 担当ゲスト','人'],m:['⏱ トレーニング時間','時間'],n:['🏋 トレーニング回数','回']};
 function seiBox(mon,k){k=SEIK[k]?k:'n';const rows=STAFF().map(n=>seiRow(n,mon)).sort((a,b)=>b[k]-a[k]||b.n-a.n);
   const tot={g:0,m:0,n:0};rows.forEach(z=>{tot.g+=z.g;tot.m+=z.m;tot.n+=z.n});
@@ -545,7 +570,7 @@ function seiBox(mon,k){k=SEIK[k]?k:'n';const rows=STAFF().map(n=>seiRow(n,mon)).
 ${rows.map(z=>`<tr class="${same(z.name,TNm())?'me':''}"><td class="n">${E(z.name)}</td>${cell(z,'g')}${cell(z,'m')}${cell(z,'n')}</tr>`).join('')}
 <tr class="tot"><td class="n">合計<small>（${rows.length}人）</small></td><td><b>${tot.g}</b><small>100%</small></td><td><b>${hrs(tot.m)}</b><small>100%</small></td><td><b>${tot.n}</b><small>100%</small></td></tr>
 </tbody></table></div>
-${ownOn?`<div class="kqsei-own">👑 代表者 ${E(OWNER_NM)}：担当ゲスト ${own.g}人・${hrs(own.m)}時間・${own.n}回<small>（代表者はトレーナーとは別。合計と比率には入れていません）</small></div>`:''}
+${skipBox(mon)}${ownOn?`<div class="kqsei-own">👑 代表者 ${E(OWNER_NM)}：担当ゲスト ${own.g}人・${hrs(own.m)}時間・${own.n}回<small>（代表者はトレーナーとは別。合計と比率には入れていません）</small></div>`:''}
 <h4>📊 グラフ：${SEIK[k][0]}の比率</h4>
 <div class="kqsei-sw" role="group" aria-label="グラフの項目">${Object.keys(SEIK).map(x=>`<button type="button" data-kqsei-k="${x}" aria-pressed="${x===k}" class="${x===k?'on':''}">${SEIK[x][0]}</button>`).join('')}</div>
 <ul class="kqsei-g">${bars}</ul>

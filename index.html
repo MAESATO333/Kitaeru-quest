@@ -516,6 +516,7 @@ body.trmode header{background:linear-gradient(180deg,#ffd27a,#ffe9b0)!important}
 .bmb{position:relative;flex:1;background:#fff;border:3px solid #33501a;border-radius:16px;padding:8px 12px;box-shadow:0 3px 0 #33501a}.bmb::before{content:'';position:absolute;left:-12px;top:20px;border:6px solid transparent;border-right-color:#33501a;border-width:7px 10px 7px 0}
 .bmh{font-size:12px;font-weight:900;color:#e8452c}.bmb p{margin:4px 0;font-size:15px;font-weight:700;line-height:1.6;color:#33501a}.bmt{font-size:12px;color:#7a6020;font-weight:700}.bmb small{display:block;font-size:11px;color:var(--muted);margin-top:4px}
 .bmsg.newmsg .bmb{animation:bmpop .6s ease-out}@keyframes bmpop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}@keyframes bmhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.lmode{display:flex;gap:6px}.lmode button{flex:1;border:2px solid #cfe3a8;background:#fff;color:#33501a;border-radius:999px;padding:6px 4px;font-weight:800;font-size:14px}.lmode button.on{background:#4f9a2a;border-color:#4f9a2a;color:#fff}.lnote{background:#f4fadc;border:2px dashed #9ccc3c;border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.5;color:#33501a}
 .mtq{background:#fff7e0;border:3px solid #f39a1e;border-radius:14px;padding:8px;margin-bottom:8px}.mtqh{font-weight:900;color:#a85a00;font-size:14px;margin-bottom:6px}#mytr .mtqb{border:2px solid #f39a1e!important;background:#fff!important;color:#a85a00!important;border-radius:12px!important;padding:8px 4px!important;font-weight:800;font-size:13px!important;box-shadow:none!important;width:auto!important;margin:0!important}#mytr .mtqb.big{width:100%!important;background:#f39a1e!important;color:#fff!important;font-size:18px!important;padding:12px!important;box-shadow:0 3px 0 #b86a0a!important;margin-bottom:6px!important}.mtq2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .yoy{background:#fff6f2;border:4px solid #e8452c;border-radius:18px;padding:10px 12px;margin:0 0 14px;box-shadow:0 4px 0 #a8301c}
 .yoy .yh{margin:0 0 8px;color:#e8452c;font-size:19px}.ysub{margin:-2px 0 8px;font-size:12px;font-weight:800;color:#7a5a4a}.yoy{overflow:hidden}.yoy .yh small{display:block;font-size:11px;color:#7a5a4a;font-weight:700}
@@ -747,6 +748,23 @@ const EXERCISES=EXG.flatMap(g=>g[1]);
 const MACH=[['肩',['サイドレイズ','ラテラルレイズ','アップライトロー','ショルダープレス','リアデルト']],['胸',['ベンチプレス','ペックフライ','ケーブルフライ']],['背',['ラットプルダウン','ロウイング']],['三頭筋',['ケーブルプレスダウン']],['二頭筋',['ケーブルアームカール']],
  ['腹',['アブドミナルクランチ(腹直筋)','アブドミナルクランチ(腹直筋下部)','デッドバグ','リバースクランチ']],['脚',['レッグプレス(ななめ・強)','レッグプレス(ななめ・背面)','レッグプレス','レッグカール','レッグエクステンション','パワーマックス','スクワット','ブルガリアンスクワット','ルーマニアンデットリフト','インナーサイ','アウターサイ']]];
 const MACH_BW=new Set(['デッドバグ','リバースクランチ']);
+// 2026-11-30 佐々木美香トレーナーの確認（MITSUさん経由）：自重の種目のキロ欄・パワーマックスなど「謎の負荷＋秒数」の種目の記録とEXP
+//  ・自重（BW）の種目：キロ欄は「おもり（持った時だけ）」。体重の分は自動で30kg分として数える（前からと同じ）。記録の文は「自重」
+//  ・秒数の種目（LIFT_SEC）：回数の代わりに秒数。3秒＝1回として数える（プランク30秒×3セット＝自重30kg分×10回×3＝30EXP）
+//  ・パワーマックス（LIFT_LOAD）：キロではなく「負荷（マシンの表示の数字）」と秒数。EXP＝秒数×セット×（1＋負荷÷10）÷3（30秒×3セット・負荷5で45EXP）
+//  ・どの種目でも［回数で］［秒数で］を切りかえられる。上限は今まで通り1回150EXP。AIなし・費用0
+const LIFT_SEC=new Set(['パワーマックス','プランク','空気椅子']),LIFT_LOAD=new Set(['パワーマックス']);
+function liftCalc(o){const ex=o.ex||'',bw=BW.has(ex),ld=LIFT_LOAD.has(ex),sec=o.mode?o.mode==='sec':LIFT_SEC.has(ex),kg=Math.max(0,+o.kg||0),rep=Math.max(0,+o.rep||0),set=Math.max(0,+o.set||0),sc=Math.max(0,+o.sec||0);
+  let xp,v=0,msg,pv;
+  if(ld){xp=Math.round(sc*set*(1+kg/10)/3);msg=`負荷${kg} × ${sc}秒 × ${set}セット`;pv=`負荷${kg}・合計${sc*set}秒（3秒＝1回）`}
+  else{const r=sec?sc/3:rep;v=Math.round((kg+(bw?30:0))*r*set);xp=Math.round(v/30);msg=`${bw?(kg>0?`自重＋${kg}kg`:'自重'):kg+'kg'} × ${sec?sc+'秒':rep+'回'} × ${set}セット`;pv=`${bw?'自重(30kg分)'+(kg>0?`＋おもり${kg}kg`:'')+'・':''}${sec?`${sc}秒＝${Math.round(sc/3)}回分・`:''}総挙上量 ${v.toLocaleString()} kg`}
+  xp=Math.max(5,xp);if(o.pb)xp=Math.round(xp*1.5);return {xp:Math.min(150,xp),v,msg,pv,bw,ld,sec}}
+// 種目に合わせた入力欄の名前（自重＝おもり、パワーマックス＝負荷）
+function liftLabels(ex,mode){const bw=BW.has(ex),ld=LIFT_LOAD.has(ex),sec=mode?mode==='sec':LIFT_SEC.has(ex);
+  return {kg:ld?'負荷（数字）':bw?'おもり kg':'重量 kg',rep:sec?'秒数':'回数',sec,
+   note:ld?'⚡ パワーマックス：キロではなく、マシンに出る「負荷」の数字と、こいだ秒数を入れます。短い時間でも、負荷が強いほどEXPが多くなります。'
+    :bw?'🧍 自重の種目です。体重の分は自動で30kg分として数えます。キロ欄は<b>0のまま</b>でOK（ダンベルなどを持った時だけ、その重さを入れてください）。':''}}
+window.kqLift={calc:liftCalc,labels:liftLabels};
 function MACHALL(){return cxIn(MACH,'machine')}
 const CARDIO=["ウォーキング30分", "ウォーキング1時間", "ウォーキング1時間半", "ウォーキング2時間", "昇降踏み台運動", "バイク漕ぎ", "トレッドミル", "ジョギング", "ランニング", "クロストレーナー", "ローイング", "ステアクライマー", "階段のぼり", "なわとび", "水泳", "水中ウォーキング", "サイクリング", "ハイキング", "エアロビクス", "ダンス", "ボクササイズ", "HIIT", "サーキットトレーニング", "ラジオ体操", "ヨガクラス", "ピラティス", "ストレッチ"];
 const CMIN={"ウォーキング30分":30,"ウォーキング1時間":60,"ウォーキング1時間半":90,"ウォーキング2時間":120};
@@ -1867,19 +1885,25 @@ function vLog(){
   if(logType==='lift'||logType==='machine'){const MC=logType==='machine',GR=MC?MACHALL():EXGALL();if(MC)MACH_BW.forEach(x=>BW.add(x));
     f.innerHTML=`<div class="stack">${MC?'<div class="mchh">🏋️ マシントレーニング <small>部位ごとに選べます</small></div>':''}
       <label>種目（${GR.flatMap(g=>g[1]).length}種）<select id="ex">${GR.map(([g,xs])=>`<optgroup label="${g}">${xs.map(e=>`<option>${e}</option>`).join('')}</optgroup>`).join('')}</select></label>${addRow(MC?'mcn':'exn')}
+      <div class="lmode" id="lmode"><button type="button" data-lm="rep">🔢 回数で</button><button type="button" data-lm="sec">⏱ 秒数で</button></div>
+      <div class="lnote" id="lnote" hidden></div>
       <div class="row">
-        <label>重量 kg<input id="kg" type="number" inputmode="decimal" value="40" min="0"></label>
-        <label>回数<input id="rep" type="number" inputmode="numeric" value="10" min="0"></label>
+        <label><span id="kgl">重量 kg</span><input id="kg" type="number" inputmode="decimal" value="40" min="0"></label>
+        <label><span id="repl">回数</span><input id="rep" type="number" inputmode="numeric" value="10" min="0"></label>
         <label>セット<input id="set" type="number" inputmode="numeric" value="3" min="0"></label>
       </div>
       <label class="mmemo">回数の段階・メモ（例：マット30　20　10）<input id="lmemo" maxlength="80"></label>
       <label style="flex-direction:row;align-items:center;gap:8px;color:var(--chalk)"><input id="pb" type="checkbox" style="width:auto"> 自己ベスト！（ボーナス×1.5）</label>
       <div class="preview" id="pv"></div>
       <button class="btn-main" id="go" type="button">記録してEXPをもらう</button></div>`;
-    const calc=()=>{const bw=BW.has($('#ex').value);const v=((+$('#kg').value||0)+(bw?30:0))*(+$('#rep').value||0)*(+$('#set').value||0);let xp=Math.max(5,Math.round(v/30));if($('#pb').checked)xp=Math.round(xp*1.5);return{v,xp:Math.min(xp,150)}};
-    const upd=()=>{const c=calc();$('#pv').innerHTML=`${BW.has($('#ex').value)?'自重(30kg分)＋':''}総挙上量 ${c.v.toLocaleString()} kg → 力 <b>+${c.xp}</b> EXP`};
-    f.querySelectorAll('input').forEach(i=>i.oninput=upd);$('#ex').onchange=()=>{if(BW.has($('#ex').value))$('#kg').value=0;upd()};upd();EXG[0][1].forEach(x=>BW.add(x));if(BW.has($('#ex').value)){$('#kg').value=0;upd()}bindAdd(MC?'mcn':'exn',MC?'machine':'ex');if(window._pick){$('#ex').value=window._pick;window._pick=null;$('#ex').onchange()}
-    $('#go').onclick=()=>{const c=calc();gain(m,'str',c.xp,`${MC?'🏋️ マシントレ：':''}${$('#ex').value} ${$('#kg').value}kg × ${$('#rep').value}回 × ${$('#set').value}セット`+(($('#lmemo')||{value:''}).value.trim()?`／${$('#lmemo').value.trim()}`:''),{pb:$('#pb').checked});tab='hero';render()};
+    let LM='';/* ''＝種目に合わせる（パワーマックス・プランクなどは秒数）／'rep'／'sec' */
+    const calc=()=>{const sec=liftLabels($('#ex').value,LM).sec;return liftCalc({ex:$('#ex').value,kg:$('#kg').value,rep:sec?0:$('#rep').value,sec:sec?$('#rep').value:0,set:$('#set').value,mode:LM,pb:$('#pb').checked})};
+    const lab=()=>{const L=liftLabels($('#ex').value,LM);$('#kgl').textContent=L.kg;$('#repl').textContent=L.rep;const n=$('#lnote');n.innerHTML=L.note;n.hidden=!L.note;document.querySelectorAll('#lmode [data-lm]').forEach(b=>b.classList.toggle('on',(b.dataset.lm==='sec')===L.sec))};
+    const upd=()=>{const c=calc();$('#pv').innerHTML=`${c.pv} → 力 <b>+${c.xp}</b> EXP`};
+    const exCh=()=>{const x=$('#ex').value,was=$('#repl').textContent;LM='';if(BW.has(x)||LIFT_LOAD.has(x))$('#kg').value=LIFT_LOAD.has(x)?5:0;lab();const now=$('#repl').textContent;if(was!==now)$('#rep').value=now==='秒数'?30:10;upd()};
+    document.querySelectorAll('#lmode [data-lm]').forEach(b=>b.onclick=()=>{const was=$('#repl').textContent;LM=b.dataset.lm;lab();const now=$('#repl').textContent;if(was!==now)$('#rep').value=now==='秒数'?30:10;upd()});
+    f.querySelectorAll('input').forEach(i=>i.oninput=upd);$('#ex').onchange=exCh;EXG[0][1].forEach(x=>BW.add(x));lab();upd();if(BW.has($('#ex').value)||LIFT_LOAD.has($('#ex').value))exCh();bindAdd(MC?'mcn':'exn',MC?'machine':'ex');if(window._pick){$('#ex').value=window._pick;window._pick=null;$('#ex').onchange()}
+    $('#go').onclick=()=>{const c=calc();gain(m,'str',c.xp,`${MC?'🏋️ マシントレ：':''}${$('#ex').value} ${c.msg}`+(($('#lmemo')||{value:''}).value.trim()?`／${$('#lmemo').value.trim()}`:''),{pb:$('#pb').checked});tab='hero';render()};
   }else if(logType==='yoga'){
     const YK=Object.keys(FOODS).filter(k=>FOODS[k].cat==='yoga');
     f.innerHTML=`<div class="stack">
@@ -2457,6 +2481,10 @@ boot().then(()=>{
     /* 2026-11-30 健康管理室に入れない（MITSUさん）：名簿の名前が「有花」などの短い形だと、健康管理室・入会の承認（名前がちょうど「團野有花」）に入れない。ログインの時に正しい名前にそろえる */
     if(role==='trainer'&&name!=='團野有花'&&['團野有花','団野有花','有花'].includes(String(name||'').replace(/[\s　]/g,''))){const old=name;name='團野有花';try{await ref.update({name})}catch(e){console.warn('kango name',e)}if(em)try{const g=db.doc('roles/g_'+em),gd=await g.get();if(gd.exists&&gd.data().name!==name)await g.update({name})}catch(e){console.warn(e)}
       try{const oid=trId(old),nid=trId(name),m=S.members.find(x=>x.id===oid);if(m&&!S.members.some(x=>x.id===nid)){m.id=nid;m.name=name;(S.feed||[]).forEach(p=>{if(p.who===oid)p.who=nid;if(p.to===oid)p.to=nid});if(S.current===oid)S.current=nid;if(S.prevCur===oid)S.prevCur=nid;for(const k in _teamCache)delete _teamCache[k];save()}}catch(e){console.warn(e)}try{if(window.kqDrop)kqDrop('roles')}catch(e){}}
+    /* 2026-11-30 佐々木美香トレーナー「予約・スケジュールのトレーニングがEXPに入らない」：名簿の名前が「美香」など下の名前だけだと、予約の担当（「佐々木美香」）・予定表の列と名前が合わず、自分の分として数えられない。團野さんと同じく、トレーナー名簿（TRAINERS）の下の名前・空白ちがいだけの時は、ログインの時に名簿の名前にそろえる */
+    if(role==='trainer'&&!AUTH.owner){const nz0=x=>String(x||'').replace(/[\s　]/g,''),SN=['川満','石井','佐々木','垣花','佐藤','團野','団野','前田'],n0=nz0(name),hit=TRAINERS.filter(t=>t!==SITE_ADMIN&&(nz0(t)===n0||(n0.length>=2&&SN.some(s=>nz0(t)===s+n0))));
+      if(hit.length===1&&hit[0]!==name){const old=name;name=hit[0];try{await ref.update({name})}catch(e){console.warn('tr name',e)}if(em)try{const g=db.doc('roles/g_'+em),gd=await g.get();if(gd.exists&&gd.data().name!==name)await g.update({name})}catch(e){console.warn(e)}
+        try{const oid=trId(old),nid=trId(name),m=S.members.find(x=>x.id===oid);if(m&&!S.members.some(x=>x.id===nid)){m.id=nid;m.name=name;(S.feed||[]).forEach(p=>{if(p.who===oid)p.who=nid;if(p.to===oid)p.to=nid});if(S.current===oid)S.current=nid;if(S.prevCur===oid)S.prevCur=nid;for(const k in _teamCache)delete _teamCache[k];save()}}catch(e){console.warn(e)}try{if(window.kqDrop)kqDrop('roles')}catch(e){}}}
     AUTH.role=role;AUTH.name=name;document.body.classList.toggle('ownerv',!!AUTH.owner);document.body.classList.remove('locked','authwait');applyRole();
     try{const hb2=document.querySelector('header'),hasPw=(u.providerData||[]).some(p=>p&&p.providerId==='password');let pb=$g('pwLinkBtn');
       if(hb2&&isG&&!hasPw&&u.email){if(!pb){pb=document.createElement('button');pb.id='pwLinkBtn';pb.className='mode';pb.type='button';pb.textContent='🔑 パスワード設定';hb2.appendChild(pb)}
@@ -4181,5 +4209,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="bunya.js"></script>
 <script src="pgnow.js"></script>
 <script src="minna.js"></script>
+<script src="trsync.js"></script>
+<script src="setsumei.js"></script>
 </body>
 </html>
