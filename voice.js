@@ -70,7 +70,7 @@ const AU=(()=>{try{const a=new Audio();a.preload='auto';a.setAttribute('playsinl
 let SIL=null;const silent=()=>{if(SIL)return SIL;const n=400,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   return SIL=URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
-function unlock(){if(unlocked||playing||!AU)return;try{AU.src=silent();const p=AU.play();unlocked=true;if(p&&p.then)p.then(()=>{},e=>{if(e&&e.name==='NotAllowedError')unlocked=false})}catch(e){}}
+function unlock(ev){if(unlocked||playing||rec||!AU)return;try{if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#vxmic'))return}catch(e){}try{AU.src=silent();const p=AU.play();unlocked=true;if(p&&p.then)p.then(()=>{},e=>{if(e&&e.name==='NotAllowedError')unlocked=false})}catch(e){}}
 ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,true));
 const hashT=async t=>{try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return encodeURIComponent(t).slice(0,1500)}};
 const urlMem=new Map();
@@ -112,6 +112,8 @@ let rec=null;
 function listen(){return new Promise(res=>{
   if(!SR){speak('この端末では、声の操作が使えません。画面のボタンをタップして操作してください。');res('');return}
   hush();
+  // 2026-11-30 豊さん「音声入力のボタンで入力できない」：しっかりした声（audio）が鳴り終わった後も音の出口をつかんだままだと、iPhoneでマイクが始まらないことがある。声を完全に手放してからマイクを始める
+  try{if(AU){AU.pause();AU.removeAttribute('src');AU.load();unlocked=false}}catch(e){}
   const R=new SR();rec=R;R.lang='ja-JP';R.interimResults=false;R.maxAlternatives=3;R.continuous=false;let got=[],done=0;
   const fin=()=>{if(done)return;done=1;rec=null;setMic(0);res(got.join('|'))};
   R.onresult=e=>{try{got=[...e.results[0]].map(a=>a.transcript)}catch(x){}};
@@ -129,7 +131,7 @@ function numOf(t){t=Z2H(t);const m=t.match(/\d+(\.\d+)?/);if(m)return +m[0];
 // ---------- 画面 ----------
 let root=null,cur=null,sel=-1,armT=0,hint=0,hidden=false,started=false;
 const css=`#vx{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;display:flex;flex-direction:column;font-family:system-ui,-apple-system,'Hiragino Sans',sans-serif;-webkit-user-select:none;user-select:none;touch-action:pan-y}
-#vx[hidden]{display:none}#vx button{font:inherit;color:inherit;cursor:pointer}
+#vx[hidden]{display:none}#vx button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 #vx .vxtop,#vx .vxbot{flex:none;border:0;min-height:76px;font-size:26px;font-weight:900;letter-spacing:.05em}
 #vx .vxtop{background:#333;border-bottom:4px solid #ffd400}#vx .vxbot{background:#0b5fff;min-height:96px;border-top:4px solid #ffd400}#vx .vxbot.on{background:#e8452c}
 #vx .vxh{flex:none;padding:10px 14px 4px;font-size:24px;font-weight:900;color:#ffd400;line-height:1.3}
@@ -145,7 +147,7 @@ const css=`#vx{position:fixed;inset:0;z-index:2147483000;background:#000;color:#
 @media(prefers-reduced-motion:no-preference){#vx .vxi{transition:background .1s}}`;
 function build(){if(root)return root;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
   root=document.createElement('div');root.id='vx';root.setAttribute('role','application');root.setAttribute('aria-label','キタエル・クエスト 音声モード');root.hidden=true;
-  root.innerHTML=`<button type="button" class="vxtop" id="vxbk" aria-label="もどる">◀ もどる</button><div class="vxh" id="vxh" aria-live="polite"></div><div class="vxs" id="vxsay" aria-hidden="true"></div><div class="vxl" id="vxl" role="list"></div><button type="button" class="vxbot" id="vxmic">🎤 声で言う</button>`;
+  root.innerHTML=`<button type="button" class="vxtop" id="vxbk" aria-label="もどる">◀ もどる</button><div class="vxh" id="vxh" aria-live="polite"></div><div class="vxs" id="vxsay" aria-hidden="true"></div><div class="vxl" id="vxl" role="list"></div><button type="button" class="vxbot" id="vxmic" aria-label="声で言う">🎤 声で言う</button>`;
   document.body.appendChild(root);
   root.querySelector('#vxbk').onclick=()=>{buzz();beep(440,80);back()};
   root.querySelector('#vxmic').onclick=async()=>{if(rec){try{rec.stop()}catch(e){}return}buzz();const t=await listen();onVoice(t)};
@@ -162,8 +164,11 @@ function draw(){const L=root.querySelector('#vxl');root.querySelector('#vxh').te
   L.innerHTML=cur.items.map((it,i)=>`<button type="button" role="listitem" class="vxi${i===sel?' sel':''}${it.info?' info':''}${it.go?' go':''}" data-i="${i}" aria-label="${E(clean(it.say||it.l))}">${E(it.l)}${it.sub?`<small>${E(it.sub)}</small>`:''}</button>`).join('');
   L.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>tapItem(+b.dataset.i))}
 function focus(i,quiet){sel=i;armT=Date.now();root.querySelectorAll('#vxl .vxi').forEach((b,j)=>b.classList.toggle('sel',j===i));const b=root.querySelectorAll('#vxl .vxi')[i];if(b)try{b.scrollIntoView({block:'nearest'})}catch(e){}
-  if(quiet)return;const it=cur.items[i];let s=(it.say||it.l)+(it.sub?'。'+it.sub:'');if(!it.info&&hint<3){s+='。決めるときは、もう一度タップ。';hint++}speak(s)}
-function tapItem(i){buzz();if(i===sel&&Date.now()-armT<10000)choose(i);else focus(i)}
+  if(quiet)return;const it=cur.items[i];let s=(it.say||it.l)+(it.sub?'。'+it.sub:'');if(!it.info&&hint<3&&!one()){s+='。決めるときは、もう一度タップ。';hint++}speak(s)}
+// 2026-11-30 豊さん「ダブルタップ扱いになって入力できない」：iPhoneのVoiceOverを使う人は、ダブルタップ1回が「1回のタップ」になる。
+// 設定［タップ：1回で決定］にすると、1回で決定する（読み上げはVoiceOverがする）。端末ごと（localStorage kq-vone）
+const ONE='kq-vone',one=()=>ls.get(ONE)==='1';
+function tapItem(i){buzz();if(one()){focus(i,true);choose(i);return}if(i===sel&&Date.now()-armT<10000)choose(i);else focus(i)}
 function move(d){if(!cur||!cur.items.length)return;buzz(15);let i=sel<0?(d>0?0:cur.items.length-1):(sel+d+cur.items.length)%cur.items.length;focus(i)}
 function choose(i){const it=cur.items[i];if(!it)return;if(it.info){speak(it.say||it.l);return}beep(1320,90);const c=cur;cur=null;c.resolve(it)}
 function back(){if(!cur)return;if(cur.noBack){speak('ここがメニューのいちばん上です。'+cur.title);return}const c=cur;cur=null;c.resolve(null)}
@@ -539,11 +544,12 @@ async function gPlan(){
     if(await yes(`${jpD(r.date)} ${jpT(r.time)}からの予約を承認しますか？`)){try{await fs().doc('bookings/'+r.id).update({st:'gok',gAt:Date.now()});speak('承認しました。トレーナーの最終承認をお待ちください。')}catch(e){speak('送れませんでした。'+(e.code||''))}await afterSpeak()}}}
 
 // ---------- ⑧ 設定と使い方 ----------
-const HOWTO='使い方。画面は、上のはしが「もどる」、下のはしが「声で言う」、そのあいだに大きなボタンがならんでいます。ボタンを1回タップすると読み上げます。同じボタンをもう一度タップすると決定です。左右にスワイプすると、前や次のボタンに移ります。下の「声で言う」を押してから、「入室」「予定」「メッセージ」「もどる」「もう一度」などと話しても操作できます。';
+const HOWTO='使い方。画面は、上のはしが「もどる」、下のはしが「声で言う」、そのあいだに大きなボタンがならんでいます。ボタンを1回タップすると読み上げます。同じボタンをもう一度タップすると決定です。左右にスワイプすると、前や次のボタンに移ります。下の「声で言う」を押してから、「入室」「予定」「メッセージ」「もどる」「もう一度」などと話しても操作できます。iPhoneのボイスオーバーを使う人は、設定と使い方の「タップ」を、1回で決定にしてください。';
 async function settings(){
-  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:`声：${realOn()?'しっかりした声':'スマホの声'}`,v:'real',k:['声']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:`自動のお知らせ（${isTr()?'入室・予約・':''}メッセージ）：${annOn()?'ON':'OFF'}`,v:'ann',k:['お知らせ','自動']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
+  for(;;){const r=ls.get(RATE)||'mid';const v=await ask('設定と使い方',[{l:'使い方を聞く',v:'how'},{l:`読む速さ：${r==='slow'?'ゆっくり':r==='fast'?'はやい':'ふつう'}`,v:'rate',k:['速さ']},{l:`声：${realOn()?'しっかりした声':'スマホの声'}`,v:'real',k:['声']},{l:`タップ：${one()?'1回で決定（VoiceOverを使う人）':'2回で決定'}`,v:'one',k:['タップ','ボイスオーバー']},{l:'今の時刻を聞く',v:'time',k:['時刻','時間']},{l:`自動のお知らせ（${isTr()?'入室・予約・':''}メッセージ）：${annOn()?'ON':'OFF'}`,v:'ann',k:['お知らせ','自動']},{l:'ふつうの画面にする（介助の方用）',v:'off',k:['ふつうの画面']}]);
     if(!v)return;if(v==='how'){speak(HOWTO);await afterSpeak()}
     if(v==='time')speak(timeSay());
+    if(v==='one'){ls.set(ONE,one()?null:'1');speak(one()?'1回のタップで決定にしました。iPhoneのボイスオーバーを使う時は、こちらにしてください。':'2回のタップで決定にもどしました。')}
     if(v==='real'){ls.set(REAL,realOn()?'off':null);realPause=0;speak(realOn()?'しっかりした声にしました。':'スマホの声にしました。')}
     if(v==='ann'){ls.set(ANN,annOn()?'off':null);speak(annOn()?'自動のお知らせをONにしました。ゲストの入室、予約の10分前、新しいメッセージを読み上げます。':'自動のお知らせをOFFにしました。')}
     if(v==='rate'){const x=await ask('読む速さ',[{l:'ゆっくり',v:'slow'},{l:'ふつう',v:'mid'},{l:'はやい',v:'fast'}]);if(x){ls.set(RATE,x==='mid'?null:x);speak('この速さで読みます。')}}
