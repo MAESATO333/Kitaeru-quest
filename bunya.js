@@ -14,7 +14,7 @@ const CAT=[
  ['hw','📝 宿題・ごほうび','宿題の報告・宿題を出す・スタンプ・称号'],
  ['nyukai','🌱 入会・名簿','入会の申しこみ・ゲスト名簿・体験'],
  ['hasshin','📣 情報発信','ニュース・写真館・掲示板・blog・通信簿'],
- ['seicho','🌟 成長（トレーナー）','営業練習・活動番付・トレーナー番付・チラシ'],
+ ['seicho','🌟 成長（トレーナー）','トレーナー成績・営業練習・番付・チラシ'],
  ['renraku','💌 連絡・スタッフ','メッセージ・スタッフルーム・AI議事録'],
  ['owner','👑 代表者だけ','代表者の設定・トレーナー登録・ゲストの声'],
  ['etc','🧩 その他','まだ分野が決まっていない項目'],
@@ -26,7 +26,7 @@ const ID={
  kqhw:'hw',hwnotice:'hw',q10adm:'hw',cpan:'hw',tev:'hw',fmentadm:'hw',admintro:'hw',
  rqlist:'nyukai',memp:'nyukai',taiken:'nyukai',acct:'nyukai',
  nwadm:'hasshin',phent:'hasshin',rcpn:'hasshin',staffnews:'hasshin','kqcl-hasshin':'hasshin',
- trbz:'seicho',flyp:'seicho','kqcl-seicho':'seicho',
+ trbz:'seicho',flyp:'seicho','kqcl-seicho':'seicho',kqsei:'seicho',
  trmsg:'renraku',ksgo:'renraku',kkgo:'renraku',vxadm:'renraku',
  ownp:'owner',ownTrBtn:'owner',ownbox:'owner',rcown:'owner',vocp:'owner',joinsw:'owner',aicap:'owner',
 };
@@ -55,7 +55,15 @@ function css(){if(document.getElementById('kqcatcss'))return;const s=document.cr
 #kqtoday>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:4px 2px;color:#2f5a14}#kqtoday>summary b{font-size:17px}#kqtoday>summary small{font-size:12px;color:#6b7a55}
 #kqtoday .kqtb{margin-top:6px}#kqtoday .ksall{border-width:1px;border-color:#b9a6c8}#kqtoday .ksall-c{min-height:0}#kqtoday .kqtn{margin:6px 2px;font-size:13px;color:#6b7a55}
 #kqtoday .kqtgo{display:block;width:100%;margin-top:8px;text-align:left;border:2px solid #b9dc84;background:#f6fbef;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;color:#2f5a14;cursor:pointer}
-@media (max-width:360px){#kqcat .kcb b{font-size:15px}}`;
+#kqsei{margin:0 0 12px;background:#fff;border:2px solid #b9dc84;border-radius:16px;padding:10px;box-shadow:0 2px 0 #cfe3a8;overflow-anchor:none}#kqsei h2{margin:0 0 2px;font-size:18px;color:#2f5a14}#kqsei>p{margin:0 0 8px;font-size:12px;color:#6b7a55;line-height:1.6}
+#kqsei h4{margin:14px 2px 6px;font-size:15px;color:#2f5a14}
+#kqsei .kqsei-sw{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}#kqsei .kqsei-sw button{border:2px solid #b9dc84;background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;color:#2f5a14;cursor:pointer;min-height:38px}#kqsei .kqsei-sw button.on{background:#6aa82a;border-color:#6aa82a;color:#fff;font-weight:800}
+#kqsei .kqsei-t{overflow-x:auto}#kqsei table{width:100%;border-collapse:collapse;font-size:14px}#kqsei th{background:#eefbd9;color:#2f5a14;font-size:12px;padding:6px 4px;line-height:1.3;font-weight:800}#kqsei td{border-top:1px solid #e3efd0;padding:6px 4px;text-align:center;vertical-align:middle}#kqsei td b{display:block;font-size:16px}#kqsei td small{display:block;font-size:11px;color:#6b7a55}
+#kqsei td.n,#kqsei th:first-child{text-align:left;font-weight:700;white-space:nowrap;width:1%;padding-right:8px}#kqsei td.n small{display:block;font-weight:400}#kqsei tr.me td{background:#fffbea}#kqsei tr.tot td{background:#f6fbef;border-top:2px solid #b9dc84;font-weight:800}
+#kqsei .kqsei-own{margin:8px 0 0;padding:8px 10px;background:#fffbea;border:2px solid #ecd98f;border-radius:12px;font-size:14px;line-height:1.6}#kqsei .kqsei-own small{display:block;font-size:11px;color:#7a6a2a}
+#kqsei .kqsei-g{list-style:none;margin:0;padding:0;display:grid;gap:6px}#kqsei .kqsei-g li{display:grid;grid-template-columns:minmax(64px,7.5em) 1fr 7.2em;align-items:center;gap:6px;font-size:13px}#kqsei .kqsei-g .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#kqsei .kqsei-g .bw{background:#f1f6e9;border-radius:999px;height:16px;overflow:hidden}#kqsei .kqsei-g .bw i{display:block;height:100%;background:#7cbf3a;border-radius:999px}#kqsei .kqsei-g .v{text-align:right;font-variant-numeric:tabular-nums;color:#2f5a14;font-weight:700;white-space:nowrap}
+#kqsei .ksnote{margin:10px 2px 0;font-size:12px;color:#6b7a55;line-height:1.7}#kqsei .kqtn{margin:6px 2px;font-size:13px;color:#6b7a55}
+@media (max-width:360px){#kqcat .kcb b{font-size:15px}#kqsei .kqsei-g li{grid-template-columns:5.5em 1fr 6.6em}}`;
  document.head.appendChild(s)}
 // 分野の中に入れる「入口」のボタン（すでにある画面へ移るだけ）
 function links(v){
@@ -78,6 +86,15 @@ function todayCard(v,g){let d=document.getElementById('kqtoday');const api=windo
  const body=b.wait?'<p class="kqtn">読みこみ中です…（少しお待ちください）</p>':`${b.html||'<p class="kqtn">今日の予約・予定はまだありません。</p>'}${b.err?`<p class="kqtn" style="color:#a8321c">⚠ 読めなかったもの：${String(b.err).replace(/[&<>"']/g,'')}</p>`:''}<button type="button" class="kqtgo" data-kqtall>📋 スケジュール全体を見る・予定を入れる ›</button>`;
  const html=`<summary><b>📅 今日のスケジュール</b><small>${b.day||''}${b.n?`・${b.n}人`:''}（見るだけ）</small></summary><div class="kqtb">${body}</div>`;
  if(d.dataset.h!==html){d.innerHTML=html;d.dataset.h=html}}
+// 📊 トレーナー成績（2026-11-29 MITSUさん）：担当ゲスト数・トレーニング時間・回数と、全体に対する比率の表とグラフ。
+//   🌟 成長（トレーナー）の分野に出す。数えるのは staff.js（KQ_STAFF.seiseki）。スタッフルームが前から読んでいる予約・予定・担当ゲストを使う＝読みこみは増やさない。
+//   トレーナーでログインした管理ページだけ（ゲストには出さない）。今月／先月・グラフの項目を押しても画面は動かさない（ルール3）。
+let SEI_M='cur',SEI_K='n';try{SEI_K=sessionStorage.getItem('kq-sei-k')||'n'}catch(e){}
+function seiCard(v){const api=window.KQ_STAFF&&KQ_STAFF.seiseki;let d=document.getElementById('kqsei');if(!api){if(d)d.remove();return}
+ if(!d){d=document.createElement('section');d.id='kqsei';/* 🌟 成長の分野のいちばん上に置く */const a=document.getElementById('trbz')||document.getElementById('kqcl-seicho');v.insertBefore(d,a&&a.parentElement===v?(a.previousElementSibling&&a.previousElementSibling.tagName==='H2'&&!a.previousElementSibling.id?a.previousElementSibling:a):v.querySelector(':scope>.kqplz'))}
+ const b=api(SEI_M,SEI_K)||{wait:1};if(b.wait&&!todayCard.kick&&KQ_STAFF.ready){todayCard.kick=1;try{KQ_STAFF.ready()}catch(e){}}
+ const html=`<h2>📊 トレーナー成績</h2><p>トレーナーごとの担当ゲストの人数・トレーニングした時間・回数と、全体に対する比率（トレーナーだけが見られます）</p>${b.wait?'<p class="kqtn">読みこみ中です…（少しお待ちください）</p>':b.html+(b.err?`<p class="kqtn" style="color:#a8321c">⚠ 読めなかったもの：${String(b.err).replace(/[&<>"']/g,'')}</p>`:'')}`;
+ if(d.dataset.h!==html){d.innerHTML=html;d.dataset.h=html}}
 function catOf(el,prev){const id=el.id||'';if(ALWAYS.has(id))return '';if(ALWAYS_CLS.some(c=>el.classList.contains(c)))return '';
  if(ID[id])return ID[id];if(el.classList.contains('tnbox'))return 'hw';
  if(el.tagName==='H2'){const t=el.textContent;const h=H.find(x=>t.includes(x[0]));return h?h[1]:'etc'}
@@ -87,7 +104,7 @@ function badge(items){let n=0;items.forEach(el=>{el.querySelectorAll('.nbadge').
  if(el.id==='kqhw'){const m=(el.textContent.match(/（(\d+)件）/)||[])[1];if(m)n+=+m}});return n}
 let busy=false;
 function apply(){if(busy)return;const v=document.getElementById('view');if(!v)return;
- if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();const t0=document.getElementById('kqtoday');if(t0)t0.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
+ if(!on()){const g=document.getElementById('kqcat');if(g)g.remove();const t0=document.getElementById('kqtoday');if(t0)t0.remove();const s0=document.getElementById('kqsei');if(s0)s0.remove();v.querySelectorAll('.kqcat-off').forEach(e=>e.classList.remove('kqcat-off'));return}
  busy=true;try{css();links(v);
   let g=document.getElementById('kqcat');if(!g){g=document.createElement('div');g.id='kqcat'}
   // 置き場所：通知のカード（代表者は［トレーナーを登録する］も）→ 📅 今日のスケジュール → 分野のボタン の順。
@@ -97,7 +114,7 @@ function apply(){if(busy)return;const v=document.getElementById('view');if(!v)re
   const top=document.getElementById('kqpushtop');let anc=top&&top.parentElement===v?top:null;
   const ot=document.getElementById('ownTrBtn');if(anc&&ot&&ot.parentElement===v&&anc.nextElementSibling===ot)anc=ot;
   if(anc?anc.nextSibling!==g&&!(anc.nextSibling&&anc.nextSibling.id==='kqtoday'&&anc.nextSibling.nextSibling===g):v.firstChild!==g&&!(v.firstChild&&v.firstChild.id==='kqtoday'&&v.firstChild.nextSibling===g))v.insertBefore(g,anc?anc.nextSibling:v.firstChild);
-  todayCard(v,g);
+  todayCard(v,g);seiCard(v);
   const by={};let prev='';
   [...v.children].forEach(el=>{if(el===g)return;const c=catOf(el,prev);prev=el.tagName==='H2'||el.id?c:prev;el.dataset.kqcat=c;if(c)(by[c]=by[c]||[]).push(el);
    el.classList.toggle('kqcat-off',!!c&&c!==CUR)});
@@ -109,7 +126,9 @@ function apply(){if(busy)return;const v=document.getElementById('view');if(!v)re
   if(g.dataset.h!==html){g.innerHTML=html;g.dataset.h=html}
  }finally{busy=false;/* 自分で動かした分の知らせは捨てる（自分の動きでまた apply が走りつづけないように） */if(MO)MO.takeRecords()}}
 let tq=0;const later=()=>{if(tq)return;tq=requestAnimationFrame(()=>{tq=0;apply()})};
-document.addEventListener('click',e=>{if(e.target.closest('[data-kqtall]')){try{KQ_STAFF.openAll()}catch(x){}return}const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
+document.addEventListener('click',e=>{if(e.target.closest('[data-kqtall]')){try{KQ_STAFF.openAll()}catch(x){}return}
+ const sb=e.target.closest('#kqsei [data-kqsei-m],#kqsei [data-kqsei-k]');if(sb){const y=window.scrollY;if(sb.dataset.kqseiM)SEI_M=sb.dataset.kqseiM;if(sb.dataset.kqseiK){SEI_K=sb.dataset.kqseiK;try{sessionStorage.setItem('kq-sei-k',SEI_K)}catch(x){}}
+  const v=document.getElementById('view');if(v){busy=true;try{seiCard(v)}finally{busy=false;if(MO)MO.takeRecords()}}/* ルール3：押しても画面を動かさない */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}const b=e.target.closest('#kqcat [data-kqc]');if(b){const k=b.dataset.kqc||null,y=window.scrollY;setCur(k===CUR?null:k);apply();/* ルール3：押しても画面を動かさない（ブラウザの自動の位置合わせも止める） */const keep=()=>{if(window.scrollY!==y)window.scrollTo(0,y)};keep();requestAnimationFrame(keep);setTimeout(keep,120);return}
  const l=e.target.closest('[data-kqcl]');if(!l)return;const w=l.dataset.kqcl;
  if(w==='act'){const s=document.getElementById('ksgo');if(s){s.click();try{toast('［📅 スケジュール］→［📋 全体］の下に「🏅 今月の活動番付」があります')}catch(e){}}return}
  if(['photo','board','blog'].includes(w)){tab=w;render();window.scrollTo(0,0)}});
