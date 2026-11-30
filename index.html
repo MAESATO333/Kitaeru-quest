@@ -137,7 +137,7 @@ h2{font-family:var(--display);font-weight:800;color:var(--ink);border-left:6px s
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--carrot),var(--lemon));transition:width .6s}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stat{display:flex;align-items:center;gap:10px;background:var(--floor-2);border-radius:14px;padding:8px 10px;min-width:0}
-.plate{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:var(--display);font-size:11px;color:#fff;
+.plate{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:var(--display);font-size:15px;line-height:1;color:#fff;
   box-shadow:inset 0 0 0 4px rgba(0,0,0,.25),inset 0 0 0 9px rgba(255,255,255,.12)}
 .stat b{font-family:var(--display);font-weight:800;font-size:18px;display:block;line-height:1.1}
 .stat span{font-size:11px;color:var(--muted)}
@@ -820,9 +820,12 @@ function classOf(m){
   if(sec>top*0.8)return'勇者';
   return arr[0][1];
 }
-const STAT={str:{name:'力',kg:25,c:'var(--red)',hex:'#e2483d',hint:'筋トレ量'},end:{name:'持久',kg:20,c:'var(--blue)',hex:'#3a7bea',hint:'有酸素'},tec:{name:'技',kg:15,c:'var(--yellow)',hex:'#f2c230',hint:'トレーナー評価'},grit:{name:'根性',kg:10,c:'var(--green)',hex:'#3fae5a',hint:'来館・継続'}};
+/* 2026-11-30 MITSUさん「赤・青・黄・緑の丸の25・20・15・10は何？」：バーベルのプレート（25kg赤・20kg青・15kg黄・10kg緑）の飾りの数字で、能力とは関係なかった。まぎらわしいので丸の中は能力の絵（ic）にした。kg は使っていない */
+const STAT={str:{name:'力',ic:'💪',kg:25,c:'var(--red)',hex:'#e2483d',hint:'筋トレ量'},end:{name:'持久',ic:'🏃',kg:20,c:'var(--blue)',hex:'#3a7bea',hint:'有酸素'},tec:{name:'技',ic:'🎯',kg:15,c:'var(--yellow)',hex:'#f2c230',hint:'トレーナー評価'},grit:{name:'根性',ic:'🔥',kg:10,c:'var(--green)',hex:'#3fae5a',hint:'来館・継続'}};
 const byId=id=>S.members.find(m=>m.id===id);
-const me=()=>{let m=byId(S.current);if(m&&m.tr&&typeof ADMIN!=='undefined'&&!ADMIN){const g=(S.prevCur&&S.members.find(y=>y.id===S.prevCur&&!y.tr))||S.members.find(y=>!y.tr);if(g){S.current=g.id;m=g}}if(m&&m.tr&&m.allow&&!m.allow.includes('machine'))m.allow.push('machine');return m};
+const trLogged=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&AUTH.name);
+/* 2026-11-30 MITSUさん④：トレーナーでログインしてゲストページを開いた時は、いつも自分（トレーナー本人）のページ。前は前に見た見本のゲスト（S.prevCur）が出たままになっていた */
+const me=()=>{let m=byId(S.current);if(typeof ADMIN!=='undefined'&&!ADMIN&&trLogged()){const t=trMember(TN());if(S.current!==t.id)S.current=t.id;m=t}if(m&&m.tr&&typeof ADMIN!=='undefined'&&!ADMIN&&!trLogged()){const g=(S.prevCur&&S.members.find(y=>y.id===S.prevCur&&!y.tr))||S.members.find(y=>!y.tr);if(g){S.current=g.id;m=g}}if(m&&m.tr&&m.allow&&!m.allow.includes('machine'))m.allow.push('machine');return m};
 // ---------- 今日の顔ぶれ：日付と本人で決まる乱数で毎日入れ替え ----------
 function dayKey(){const d=new Date(Date.now()+(S.dayShift||0)*day);return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;}
 function hashStr(t){let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0;}
@@ -1704,7 +1707,7 @@ function vHero(){
     <canvas id="sp" width="320" height="200" aria-label="冒険者の姿"></canvas>
     <div class="nametag">${esc(m.name)}<small>Lv${L.lv}</small></div>${m.buddy?`<canvas class="buddy" data-hero="${m.buddy}"></canvas>`:''}</div>
   ${ADMIN?'':`<button type="button" class="snapbtn" id="snapgo">📸 ${m.buddy?'相棒と':''}記念撮影する</button>`}
-  ${S.bonusDay!==dayKey()?(()=>{const fk=foodOfDay(),f=FOODS[fk];return `<div class="bonus"><div class="bt">${FSUB(fk)==="veg"?"今日のおすすめ野菜が とどきました":`今日の${f.cat==="drink"?"飲み物":f.cat==="power"||f.cat==="heart"?"パワー":f.cat==="move"?"必殺技":f.cat==="yoga"?"アーサナ":f.cat==="energy"||f.cat==="luck"||f.cat==="beauty"||f.cat==="care"?"パワー":"ごはん"}が とどきました`}</div><div class="fd"><canvas class="food" data-food="${fk}"></canvas><div class="fn">${f.name}<small>${f.eff}</small></div><div class="bv">+${fxp(f)} <small>${STAT[f.stat].name}</small></div></div><button type="button" class="btn-main" id="bonus" style="width:100%">${f.cat==="drink"?"飲む！":f.cat==="power"?"お参りする！":f.cat==="heart"?"受けとる！":f.cat==="move"?"くり出す！":f.cat==="yoga"?"ポーズをとる！":f.cat==="energy"?"チャージ！":f.cat==="beauty"||f.cat==="luck"||f.cat==="care"?"受けとる！":"食べる！"}</button></div>`})():''}
+  ${S.bonusDay!==dayKey()?(()=>{const fk=foodOfDay(),f=FOODS[fk];return `<div class="bonus"><div class="bt">${FSUB(fk)==="veg"?"今日の野菜（毎日のごほうび）が とどきました":`今日の${f.cat==="drink"?"飲み物":f.cat==="power"||f.cat==="heart"?"パワー":f.cat==="move"?"必殺技":f.cat==="yoga"?"アーサナ":f.cat==="energy"||f.cat==="luck"||f.cat==="beauty"||f.cat==="care"?"パワー":"ごはん"}が とどきました`}</div><div class="fd"><canvas class="food" data-food="${fk}"></canvas><div class="fn">${f.name}<small>${f.eff}</small></div><div class="bv">+${fxp(f)} <small>${STAT[f.stat].name}</small></div></div><button type="button" class="btn-main" id="bonus" style="width:100%">${f.cat==="drink"?"飲む！":f.cat==="power"?"お参りする！":f.cat==="heart"?"受けとる！":f.cat==="move"?"くり出す！":f.cat==="yoga"?"ポーズをとる！":f.cat==="energy"?"チャージ！":f.cat==="beauty"||f.cat==="luck"||f.cat==="care"?"受けとる！":"食べる！"}</button></div>`})():''}
   <div class="card" style="margin-top:12px">
     <div class="stack" style="gap:6px;min-width:0">
       <div class="name">${esc(m.name)}${L.lv>=100?` <span style="color:var(--accent)">${'★'.repeat(1+Math.floor((L.lv-100)/10))}</span>`:''}</div>
@@ -1720,7 +1723,7 @@ function vHero(){
     </div>
   </div>
   <div class="stats">${Object.entries(STAT).map(([k,v])=>`
-    <div class="stat"><div class="plate" style="background:${v.c}">${v.kg}</div><div><b>${m.stats[k]}</b><span>${v.name}・${v.hint}</span></div></div>`).join('')}
+    <div class="stat"><div class="plate" style="background:${v.c}" aria-hidden="true">${v.ic}</div><div><b>${m.stats[k]}</b><span>${v.name}・${v.hint}</span></div></div>`).join('')}
   </div>
   ${m.titles.length?`<div class="titles">${m.titles.map(t=>`<span class="chip gold">${esc(t)}</span>`).join('')}</div>`:''}
   <h2>お野菜十勇士</h2>
@@ -1732,7 +1735,7 @@ function vHero(){
   <p class="muted" style="margin:6px 2px 0">毎日のごはんと、宿題の花マル🌸スタンプでもらえます。キラキラのカードはめったに出ないレアです。お酒はEXP控えめです。</p>
   <h2>今月のトレーニング</h2>
   ${monthCal(m)}
-  ${(m.osusume||[]).length?`<h2>トレーナーからのおすすめ野菜</h2><div class="osu">${m.osusume.slice(-3).reverse().map(o=>`<div class="card osc"><canvas class="food" data-food="${o.k}"></canvas><div><b>${esc(FOODS[o.k]?FOODS[o.k].name:o.k)}</b><small>${esc(o.tn)}トレーナーより</small>${o.msg?`<p>${esc(o.msg)}</p>`:""}</div></div>`).join("")}</div>`:""}<h2>トレーナーからの宿題</h2>
+  ${(m.osusume||[]).length?`<h2>トレーナーからのおすすめ野菜</h2><div class="osu">${m.osusume.slice(-3).reverse().map(o=>`<div class="card osc"><canvas class="food" data-food="${o.k}"></canvas><div><b>${esc(FOODS[o.k]?FOODS[o.k].name:o.k)}</b><small>${esc(o.tn)}トレーナーより・🎁 +30 EXP（受けとりずみ）</small>${o.msg?`<p>${esc(o.msg)}</p>`:""}</div></div>`).join("")}</div>`:""}<h2>トレーナーからの宿題</h2>
   <div class="stack">${m.homework.length?m.homework.slice().reverse().map(h=>`
     <div class="card hw"><div style="min-width:0"><div class="${h.text.length>150?'hwlong':''}" style="font-weight:700">${esc(h.text)}</div>
       <div class="muted">${h.status==='open'?'家でもOK！ やったら「完了した！」を押そう':h.status==='done'?'トレーナーに届きました。花マル🌸スタンプ待ち':'花マル🌸スタンプ獲得！ パワーアップ済み'}</div></div>
@@ -2362,7 +2365,7 @@ const boot=window.__FB_BOOT||(()=>load(`/__/firebase/${V}/firebase-app-compat.js
   // iPhoneのホーム画面アプリでは、ログインの受け口を同じドメイン（kitaeru-quest.web.app）にする（iOSが別ドメインの保存をブロックするため）
   if(window.KQ_SAMEDOM&&/\.web\.app$/.test(location.hostname))return fetch('/__/firebase/init.json').then(r=>r.json()).then(c=>{c.authDomain=location.hostname;firebase.initializeApp(c)});
   return load('/__/firebase/init.js')}));
-function applyRole(){const tr=AUTH.role==='trainer';/* トレーナーがホーム画面のアイコンから開いたら、最初の1回は管理ページへ */if(tr&&!ADMIN&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/[?&]from=line/.test(location.search))){/* 公式LINEの「キタエル・クエスト」から来たトレーナー（司令塔の役割が社員・看護師でも、ここの名簿でトレーナーなら）も管理ページへ 2026-11-27 團野さん */let f='';try{f=sessionStorage.getItem('kq-tr-go')||''}catch(e){}if(!f){try{sessionStorage.setItem('kq-tr-go','1')}catch(e){}location.replace('/admin');return}}if(ADMIN&&!tr){alert('ここはトレーナー専用の管理ページです。ゲストの画面にもどります。');location.replace(window.KQ_GUEST_URL);return}document.body.classList.add('signed');document.body.classList.toggle('member',!tr);if(!tr){S.trainerMode=false;S.kensa=false;S.current='me';const me0=S.members.find(x=>x.id==='me');if(me0&&AUTH.name)me0.name=AUTH.name;if(tab==='guild')tab='hero';save()}render()}
+function applyRole(){const tr=AUTH.role==='trainer';/* トレーナーがホーム画面のアイコンから開いたら、最初の1回は管理ページへ */if(tr&&!ADMIN&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/[?&]from=line/.test(location.search))){/* 公式LINEの「キタエル・クエスト」から来たトレーナー（司令塔の役割が社員・看護師でも、ここの名簿でトレーナーなら）も管理ページへ 2026-11-27 團野さん */let f='';try{f=sessionStorage.getItem('kq-tr-go')||''}catch(e){}if(!f){try{sessionStorage.setItem('kq-tr-go','1')}catch(e){}location.replace('/admin');return}}if(ADMIN&&!tr){alert('ここはトレーナー専用の管理ページです。ゲストの画面にもどります。');location.replace(window.KQ_GUEST_URL);return}document.body.classList.add('signed');document.body.classList.toggle('member',!tr);if(tr&&AUTH.name){/* 2026-11-30 開き直したら自分のページにもどす（見本のゲストのままにしない） */try{const t=trMember(TN()),c=byId(S.current);if(!c||!c.tr){S.current=t.id;S.prevCur=null;save()}}catch(e){console.warn(e)}}if(!tr){S.trainerMode=false;S.kensa=false;S.current='me';const me0=S.members.find(x=>x.id==='me');if(me0&&AUTH.name)me0.name=AUTH.name;if(tab==='guild')tab='hero';save()}render()}
 // 登録の申請（Googleで入ったが、まだ登録されていない人）
 let reqWatch=null;
 async function showReq(u,db,auth){const box=$g('greq');if(!box)return;document.body.classList.remove('authwait');$g('gform').classList.add('reqmode');box.hidden=false;msg('');
@@ -2605,7 +2608,7 @@ function myTrBtn(){if(!ADMIN)return;const v=document.getElementById('view');if(!
   d.querySelectorAll('[data-mtq]').forEach(b=>b.onclick=()=>{if(S.current!==m.id)S.prevCur=S.current;S.current=m.id;tab='log';logType=b.dataset.mtq;window._gm=null;save();render();setTimeout(()=>{const f=document.getElementById('form');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},120)});
   const g=document.getElementById('mytrgo');if(g)g.onclick=()=>{S.prevCur=S.current;S.current=m.id;tab='log';save();render();window.scrollTo(0,0)};
   const x=document.getElementById('mytrx');if(x)x.onclick=()=>{const b=S.prevCur&&S.members.find(y=>y.id===S.prevCur&&!y.tr);S.current=b?b.id:(S.members.find(y=>!y.tr)||{}).id;tab='guild';save();render();window.scrollTo(0,0)}}
-const _r2=render;render=function(){const r=_r2.apply(this,arguments);try{myTrBtn();const w=document.querySelector('.whol>span');if(ADMIN){/* 管理ページの上にはゲストを出さない：ログイン中のトレーナー名だけ */document.body.classList.add('admnog');const own=!!(window.AUTH&&AUTH.owner);if(w){w.textContent=own?'👑 代表者':'👔 トレーナー';w.classList.toggle('ownp',own)}const wn=document.getElementById('whoName');if(wn)wn.textContent=TN()}else if(w)w.textContent=me()&&me().tr?'トレーナー':'ゲスト'}catch(e){console.warn(e)}try{sw();if(ADMIN&&tab==='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML='<b>トレーナー管理ページ</b>：全ゲストの宿題の花マル🌸スタンプ・宿題出し・称号やクエストの設定ができます。右上の「ゲスト」でだれでも選べて、下のメニューでその人の画面も見られます。<a class="talkgo" href="'+TALK_URL+'" target="_blank" rel="noopener">🗽 Talkの女神へ移動（営業トークの練習）›</a>';v.insertBefore(d,v.firstChild)}else if(ADMIN&&tab!=='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML=`いま <b>${esc(me().name)}</b> さんの画面を見ています（管理ページ）`;v.insertBefore(d,v.firstChild)}}catch(e){console.warn(e)}return r};
+const _r2=render;render=function(){const r=_r2.apply(this,arguments);try{myTrBtn();const w=document.querySelector('.whol>span');if(ADMIN){/* 管理ページの上にはゲストを出さない：ログイン中のトレーナー名だけ */document.body.classList.add('admnog');const own=!!(window.AUTH&&AUTH.owner);if(w){w.textContent=own?'👑 代表者':'👔 トレーナー';w.classList.toggle('ownp',own)}const wn=document.getElementById('whoName');if(wn)wn.textContent=TN()}else if(w)w.textContent=me()&&me().tr?'トレーナー':'ゲスト'}catch(e){console.warn(e)}try{sw();if(ADMIN&&tab==='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';d.innerHTML='<b>トレーナー管理ページ</b>：全ゲストの宿題の花マル🌸スタンプ・宿題出し・称号やクエストの設定ができます。右上の「ゲスト」でだれでも選べて、下のメニューでその人の画面も見られます。<a class="talkgo" href="'+TALK_URL+'" target="_blank" rel="noopener">🗽 Talkの女神へ移動（営業トークの練習）›</a>';v.insertBefore(d,v.firstChild)}else if(ADMIN&&tab!=='guild'&&!document.getElementById('admintro')){const v=document.getElementById('view');const d=document.createElement('div');d.id='admintro';d.className='admintro';const own=window.AUTH&&AUTH.on&&AUTH.role==='trainer'?trMember(TN()):null;d.innerHTML=`いま <b>${esc(me().name)}</b> さんの画面を見ています（管理ページ）`+(own&&me().id!==own.id?` <button type="button" id="backme" class="talkgo" style="border:0;cursor:pointer">👤 自分（${esc(own.name)}）の画面にもどる</button>`:'');v.insertBefore(d,v.firstChild);const bm=document.getElementById('backme');if(bm)bm.onclick=()=>{S.current=own.id;S.prevCur=null;save();render()}}}catch(e){console.warn(e)}return r};
 window.hwMine=m=>{if(!(window.AUTH&&AUTH.on&&AUTH.role==='trainer'))return true;const c=window.coachOf?coachOf(m):'';return !c||c===TN()};
 function badge(){if(!ADMIN)return;/* 2026-11-28 トレーナーでログイン中は、端末の中の見本の「宿題完了のお知らせ」の数は出さない（本物の報告の数は hw.js が出す） */if(window.AUTH&&AUTH.on&&AUTH.role==='trainer'){const b0=document.getElementById('hmbar');if(b0)b0.remove();return}const n=S.members.filter(hwMine).reduce((a,m)=>a+m.homework.filter(h=>h.status==='done').length,0);
   const t=document.querySelector('#tabs [data-t="guild"]');if(t&&n){const b=document.createElement('i');b.className='nbadge';b.textContent=n;t.appendChild(b)}
@@ -2615,7 +2618,7 @@ function badge(){if(!ADMIN)return;/* 2026-11-28 トレーナーでログイン�
   bar.textContent=`🔔 宿題完了のお知らせが ${n}件 あります → 花マル🌸スタンプを押す`;bar.onclick=()=>{tab='guild';render();window.scrollTo(0,0)}}
 const _r3=render;render=function(){const r=_r3.apply(this,arguments);try{badge()}catch(e){console.warn(e)}return r};
 // トレーナーがゲストごとにつける評価（日付ごとに残る）
-const TEV=[['gb','頑張り度'],['kz','継続度'],['is','意識度'],['sk','宿題度'],['mk','目標実現度'],['nk','仲良し度']];
+const TEV=[['gb','頑張り度'],['kz','継続度'],['is','意識度'],['sk','宿題度'],['mk','目標実現度'],['nk','仲良し度']];window.TEV=TEV;/* gsel.js・report.js も使う（2026-11-30 評価が保存できなかった原因） */
 
 // ===== 相棒から毎日のひとことメッセージ（1日1通・日替わり）=====
 // ===== お野菜十勇士：キャラクター設定と武勇伝（v136）=====
@@ -2756,7 +2759,7 @@ function stagOf(m){const D=864e5,now=Date.now(),r=[],ago=t=>Math.floor((now-t)/D
     const ld=Math.max(0,...hw.map(h=>h.doneAt||0));const base=ld||first;if(ago(base)>=STAG_D)r.push(ld?`宿題の報告が${ago(ld)}日ありません`:`宿題の報告が一度もありません（${ago(first)}日）`);
     const ls=Math.max(0,...hw.filter(h=>h.status==='stamped').map(h=>h.stAt||h.t||0));const sb=ls||first;if(ago(sb)>=STAG_D)r.push(ls?`花マル🌸スタンプが${ago(ls)}日送られていません`:`花マル🌸スタンプがまだ一度も送られていません`)}
   return r}
-function stagPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('stag'))return;/* ゲストには絶対に見せない（2026-11-28 MITSUさん）：ログインしていてトレーナーでない人には出さない */if(window.AUTH&&AUTH.on&&AUTH.role!=='trainer')return;const v=document.getElementById('view');if(!v)return;
+function stagPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('stag'))return;/* ゲストには絶対に見せない（2026-11-28 MITSUさん）：ログインしていてトレーナーでない人には出さない */if(window.AUTH&&AUTH.on)return;/* 2026-11-30 ログインしている時は gsel.js の本物の一覧だけ。見本（ゲスト04 など）の［この人を見る］を押すと、ゲストページが見本の人に切りかわったままになっていた */const v=document.getElementById('view');if(!v)return;
   const now=Date.now(),me0=TN(),L=S.members.filter(m=>!m.tr&&!m.left&&!(m.stagSnooze>now)).map(m=>({m,r:stagOf(m),c:coachOf(m)})).filter(x=>x.r.length).sort((a,b)=>(b.c===me0)-(a.c===me0)||b.r.length-a.r.length);
   if(!L.length)return;const mine=L.filter(x=>x.c===me0).length,SH=window._stagAll?L:L.slice(0,8);
   const d=document.createElement('section');d.id='stag';d.className='stag';

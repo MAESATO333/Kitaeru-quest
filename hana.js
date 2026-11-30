@@ -89,11 +89,13 @@ function update(m){const H=st(m),now=new Date(),dk=ymd(now),TB=todayBk();let ch=
 // その月の予約（取り消しをのぞく）のうち、いちばん最後のトレーニングが終わった後。欠席（不来）・遅刻が1回もなければ開く。
 // パーフェクトな月だけ（2026-11-28 MITSUさん）：①その月に決まっていたトレーニング（予約・取消をのぞく）を全部やった（入室か来館の印）
 // ②遅刻・欠席なし ③宿題の提出100%（その月に出ていた宿題すべてに「やった！」の報告。宿題が出ていない月は①②だけ）
-// その月の最後のトレーニングが終わった後に開く。
+// 2026-11-30 MITSUさん「予定を何回かに分けて入れる方には、月の途中で届く。月末にまとめて配信」：
+// 前は「その時点で入っている、その月の最後の予約」が終わった後に開くと出ていたため、あとから同じ月に予約を足す人には月の途中で届いていた。
+// いまは月が終わってから（翌月1日の0時から、翌月の間に初めて開いた時）、前の月の分を1回だけ決めて出す。月の途中では出さない。
 const attended=(m,r)=>r.st==='rai'||visited(m,new Date(r.date+'T00:00'));
-function ceremonyDue(m){const B=myBk();if(!B)return null;const now=new Date(),ym=ymd(now).slice(0,7);if(st(m).c[ym])return null;
+function ceremonyDue(m){const B=myBk();if(!B)return null;const now=new Date(),ym=ymd(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);if(st(m).c[ym])return null;
  const L=B.filter(r=>live(r)&&String(r.date).slice(0,7)===ym).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));if(!L.length)return null;
- const last=L[L.length-1];if(last.date!==ymd(now)||Date.now()<endOf(last))return null;
+ const last=L[L.length-1];if(Date.now()<endOf(last))return null;
  if(L.some(r=>r.st==='fu'||r.late||!attended(m,r)))return null;
  const hw=window.kqHwMonth?kqHwMonth(ym):{n:0,done:0,ok:true};if(!hw||!hw.ok)return null;
  return {ym,n:L.length,d:last.date,h:hw.n}}
@@ -211,14 +213,15 @@ function place(){if(isAdm()||typeof tab==='undefined'||tab!=='hero')return;const
   parts.push(`<div class="hnb"><span class="hnbq" style="width:${60+wk.n*14}px;flex:0 0 auto">${bqArt(wk.n,hsh(String(wk.t||0)+wk.tr))||bouquet(wk.n)}</span><div><small>💐 担当 ${E(wk.tr||'トレーナー')}より・今月${wk.n}つ目の花束</small>今週もトレーニングと宿題、よくがんばりました！ ${nn}花束を贈ります。${(()=>{try{const t=window.kqBouquetName&&kqBouquetName(wk.n,hsh(String(wk.t||0)+wk.tr));return t?`<small>（${E(t)}）</small>`:''}catch(e){return ''}})()}${wk.n<4?'来週もトレーニングと宿題で、花束がもっと大きくなりますよ。':'今月はこれがいちばん大きな花束です！'}</div></div>`)}
  const AW=awards(m).filter(a=>a.d),hasDay=parts.length>0;
  if(AW.length)parts.push(`<div class="hnb"><span class="hnfl">🏆</span><div><small>わたしの賞状（${AW.length}枚）・押すと見返せます</small><div class="hnaw">${AW.slice().reverse().map(a=>`<button type="button" data-aw="${E(a.ym)}">${E(jd(a.d))}</button>`).join('')}</div></div></div>`);
- if(!parts.length)return;
+ const cer0=()=>{const cer=ceremonyDue(m);if(cer&&!document.getElementById('kqcer'))setTimeout(()=>{try{openCeremony(me(),cer,false)}catch(e){}},1200)};
+ if(!parts.length){cer0();return}/* 月末の式典は翌月に開いた時（トレーニングのない日でも）出す */
  const d=document.createElement('section');d.id='kqhana';d.innerHTML=`<h3>${hasDay?'🌸 今日の一句とお花':'🏆 わたしの賞状'}</h3>${parts.join('')}`;
  d.querySelectorAll('[data-aw]').forEach(b=>b.onclick=()=>{const a=AW.find(x=>x.ym===b.dataset.aw);if(a)openCeremony(me(),{ym:a.ym,n:a.n,rec:a,again:true},true)});
  const a=document.getElementById('kqsmsg')||document.getElementById('bmsg')||v.querySelector('.scene');a?a.after(d):v.prepend(d);
  d.querySelectorAll('canvas[data-hnh]').forEach(c=>{try{drawHero(c,heroes().find(h=>h.key===c.dataset.hnh))}catch(e){}});
- const cer=ceremonyDue(m);if(cer&&!document.getElementById('kqcer'))setTimeout(()=>{try{openCeremony(me(),cer,false)}catch(e){}},1200)}
+ cer0()}
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{place();setTimeout(place,0)}catch(e){console.warn('hana',e)}return r};
 // 予約は少しあとから読みこまれるので、読みこめたら1回だけ置き直す（読みこみは増やさない）
-const hwReady=()=>!(window.AUTH&&AUTH.role==='member')||!window.kqHwMonth||kqHwMonth(ymd(new Date()).slice(0,7))!==null;
+const hwReady=()=>{const n=new Date();return !(window.AUTH&&AUTH.role==='member')||!window.kqHwMonth||kqHwMonth(ymd(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7))!==null};
 let tries=0;const wait=()=>{if(myBk()&&hwReady()){try{const o=document.getElementById('kqhana');if(o)o.remove();place()}catch(e){}return}if(++tries<30)setTimeout(wait,1500)};setTimeout(wait,1500);
 })();
