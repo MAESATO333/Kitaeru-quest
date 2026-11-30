@@ -17,7 +17,7 @@ const WD='日月火水木金土';
 const jpD=s=>{const d=new Date(s+'T00:00');return `${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`};
 const jpT=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return `${h}時${m?m+'分':''}`};
 const KIND=p=>(window.kqKind?kqKind(p):(/YOGA|ヨガ|食事/.test(p||'')?'レッスン':'トレーニング'));
-const ST={kari:'仮予約。ゲストの承認まち',gok:'ゲスト承認ずみ。最終承認まち',kaku:'本予約',hen:'日時の変更希望あり',cxl:'キャンセル申請あり',tori:'取り消し',rai:'来館ずみ',fu:'不在'};
+const ST={kari:'仮予約。ゲストの承認まち',gok:'ゲストが承認ずみ。本予約になります',kaku:'本予約',hen:'日時の変更希望あり',cxl:'キャンセル申請あり',tori:'取り消し',rai:'来館ずみ',fu:'不在'};
 const fs=()=>window.firebase&&firebase.apps&&firebase.apps.length&&firebase.firestore();
 const isTr=()=>window.AUTH&&AUTH.role==='trainer';
 const uid=()=>window.AUTH&&AUTH.user&&AUTH.user.uid;
