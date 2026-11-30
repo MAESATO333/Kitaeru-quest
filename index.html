@@ -586,6 +586,8 @@ body.admnog header .whol>.dd,body.admnog #who{display:none!important}body.admnog
 .grsum{font-size:13px;margin:6px 0}.grosp input[type=search],.gradd input{font:inherit;font-size:15px;border:2px solid #cfe3a8;border-radius:10px;padding:8px;width:100%;box-sizing:border-box}
 .grtr{margin-top:6px}.grh{width:100%;text-align:left;font:inherit;font-size:14px;background:#f2f8e6;border:2px solid #cfe3a8;border-radius:10px;padding:8px 10px;cursor:pointer}.grh span{float:right;color:#4f7d2a;font-weight:800}
 .grl{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}.grl li{display:flex;align-items:center;gap:6px;background:#fff;border-radius:8px;padding:5px 8px;font-size:14px}.grl li span{flex:1;font-weight:800}.grl select{font:inherit;font-size:12px;max-width:110px}.gron{font-style:normal;font-size:11px;background:#e7f3d0;color:#2f6d2a;border-radius:999px;padding:1px 6px}
+.kkall{background:#fff6f8;border:2px solid #f6c9d6;border-radius:12px;padding:6px 10px;margin:8px 0}.kkall>summary{cursor:pointer;color:#b0305a;line-height:1.5}.kkall>summary span{font-size:13px}.kkall>summary small{display:block;color:#7a4a5a;font-size:12px}.kkl{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.kkgo{display:flex;flex-direction:column;align-items:flex-start;width:100%;box-sizing:border-box;font:inherit;font-size:14px;text-align:left;background:#fff;border:1px solid #f6c9d6;border-radius:10px;padding:6px 8px;color:#333;min-height:44px}button.kkgo{cursor:pointer}.kkgo b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kkgo small{font-size:11px;color:#777}.kkrc{color:#b0305a!important}
+.kkall .kkl li{border:0;padding:0;margin:0;background:none;display:flex;align-items:stretch}.kkall button.kkgo{background:#fff;color:#333;box-shadow:none;border:1px solid #f6c9d6;border-radius:10px;font-weight:normal;padding:6px 8px;margin:0;justify-content:flex-start;align-items:flex-start;text-align:left;width:100%;vertical-align:top}.kkall .kkgo b{color:#2f6d2a;font-size:15px}.kkall .kkgo small{background:none;color:#777;padding:0;margin:0;border-radius:0;font-weight:normal}.kkall .kkgo small.kkrc{color:#b0305a}
 .grmy{margin:10px 0 4px;color:#2f6d2a}.grmy span{font-size:13px;color:#4f7d2a}.grcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .grcard{display:flex;align-items:center;gap:6px;font:inherit;font-size:14px;text-align:left;background:#fff;border:2px solid #cfe3a8;border-radius:12px;padding:6px 8px;cursor:pointer}.grcard b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grcard i{font-style:normal;font-size:12px}
 .grav{flex:none;width:30px;height:30px;border-radius:50%;background:#e7f3d0;color:#2f6d2a;display:inline-flex;align-items:center;justify-content:center;font-weight:900}
@@ -2794,7 +2796,7 @@ function tevPanel(){if(!ADMIN||tab!=='guild'||document.getElementById('tev'))ret
 const KANGO='團野有花';window.KK=window.KK||{open:false,notes:[],st:''};
 const kgMe=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&TN()===KANGO);window.kgMe=kgMe;
 const kgHash=async pw=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(AUTH.user.uid+':kenko:'+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
-async function kgLoad(){const db=firebase.firestore(),q=await db.collection('health').get(),a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));KK.notes=a.sort((x,y)=>(y.t||0)-(x.t||0));try{const r=await kqRoles(),g=[];r.forEach(d=>{const x=d.data();if(x.role==='member'&&!d.id.startsWith('g_'))g.push({id:'u:'+d.id,uid:d.id,name:x.name||x.email||'（名前なし）'})});KK.gs=g.sort((a,b)=>a.name.localeCompare(b.name,'ja'))}catch(e){KK.gs=[]}
+async function kgLoad(){const db=firebase.firestore(),q=await db.collection('health').get(),a=[];q.forEach(d=>a.push(Object.assign({id:d.id},d.data())));KK.notes=a.sort((x,y)=>(y.t||0)-(x.t||0));try{const r=await kqRoles(),g=[];r.forEach(d=>{const x=d.data();if((x.role==='member'||x.role==='pause')&&!d.id.startsWith('g_'))g.push({id:'u:'+d.id,uid:d.id,name:x.name||x.email||'（名前なし）'})});KK.gs=g.sort((a,b)=>a.name.localeCompare(b.name,'ja'))}catch(e){KK.gs=[]}
   try{const nz=x=>String(x||'').replace(/[\s　]/g,'');const have={};KK.gs.forEach(x=>have[nz(x.name)]=x);const r=await kqCol('guests'),L=[];r.forEach(d=>{const x=d.data();const h=have[nz(x.name)];if(h){h.coach=x.coach;return}L.push({id:'r:'+d.id,name:x.name||'（名前なし）',coach:x.coach||'',roster:1})});KK.gs=KK.gs.concat(L.sort((a,b)=>a.name.localeCompare(b.name,'ja')))}catch(e){console.warn('guests',e)}
   try{const r=await kqCol('kango'),c=[];r.forEach(d=>c.push(Object.assign({id:d.id},d.data())));KK.recs=c}catch(e){console.warn('kango',e);KK.recs=[];KK.recErr=1}
   // この端末に残っている古いメモ（v159まで）をクラウドへ移す
@@ -3722,7 +3724,22 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const ready=()=>ADMIN&&window.AUTH&&AUTH.on&&AUTH.role==='trainer'&&window.firebase&&firebase.apps&&firebase.apps.length;
  const norm=x=>String(x||'').replace(/[\s　]/g,'');
  async function load(){try{const a=await kqCol('guests');G=[];a.forEach(d=>G.push(Object.assign({id:d.id},d.data())));/* 同じ名前が2つ以上あったら1人として出す（担当が入っている方・古い方を残す。2026-11-27 前田さん） */{const seen=new Map();G.sort((x,y)=>(!!y.coach-!!x.coach)||((x.t||0)-(y.t||0)));G=G.filter(g=>{const k=norm(g.name);if(seen.has(k))return false;seen.set(k,1);return true})}err='';window.KQ_COACH={};G.forEach(g=>{if(g.coach)KQ_COACH[norm(g.name)]=g.coach})}catch(e){G=[];err=e.code||'err'}
-  try{const r=await kqRoles();R={};r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)R[norm(x.name)]=d.id})}catch(e){}}
+  try{const r=await kqRoles();R={};M=[];r.forEach(d=>{const x=d.data();if(x.role==='member'&&x.name)R[norm(x.name)]=d.id;if(!d.id.startsWith('g_')&&x.name&&(x.role==='member'||x.role==='pause'||x.role==='left'))M.push({uid:d.id,name:x.name,coach:x.coach||'',role:x.role})})}catch(e){}}
+ // 🩺 健康管理室の名簿（全ゲスト）（2026-11-30 MITSUさん「團野さんのゲストは担当ではないが、健康管理室として1人1人の名簿を保管する。全ゲストの名簿をまとめて、團野さんのゲストに組み込む。ゲスト人数としてはカウントしない」）
+ //   見せるだけ：担当（guests.coach）は書きかえない＝担当ゲスト数・トレーナー成績・番付には入らない。読みこみは増やさない（前から読んでいる guests と名簿 roles だけ）
+ const KKN='團野有花',kkSee=()=>TN()===KKN||AUTH.owner;
+ function kkAll(){const out=[],seen=new Set(),left=new Set(M.filter(x=>x.role==='left').map(x=>norm(x.name)));
+  (G||[]).forEach(g=>{const k=norm(g.name);if(!k||seen.has(k)||left.has(k))return;seen.add(k);const m=M.find(x=>norm(x.name)===k);out.push({gid:g.id,uid:R[k]||'',name:g.name,coach:g.coach||(m&&m.coach)||'',pause:!!(m&&m.role==='pause')})});
+  M.forEach(x=>{const k=norm(x.name);if(x.role==='left'||seen.has(k))return;seen.add(k);out.push({gid:'',uid:x.uid,name:x.name,coach:x.coach,pause:x.role==='pause'})});
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'ja'))}
+ function kkGo(uid,gid){if(window.KK){KK.mid=uid?'u:'+uid:'r:'+gid;KK.tab='rec'}const e=document.getElementById('kenko');if(e){if(e.tagName==='DETAILS')e.open=true;try{kenkoPanel(1)}catch(x){}setTimeout(()=>e.scrollIntoView({block:'start'}),200)}}
+ function kkRec(x){const L=(window.KK&&KK.open&&KK.recs||[]).filter(r=>r.mid===(x.uid?'u:'+x.uid:'r:'+x.gid));if(!L.length)return '';const z=L.map(r=>r.date||'').sort().pop();return `<small class="kkrc">🩺 ${L.length}回・最後 ${z?+z.slice(5,7)+'/'+ +z.slice(8):''}</small>`}
+ function kkBox(){if(!kkSee())return '';const A=kkAll(),me=TN()===KKN,L=A.filter(x=>!q||norm(x.name).includes(norm(q)));
+  return `<details class="kkall" id="kkall" ${KKO?'open':''}><summary><b>🩺 健康管理室の名簿（全ゲスト）</b> <span>${A.length}人</span><small>${me?'有花さんが看護師として、ゲスト1人1人の記録をとるための名簿です。':'團野有花さん（健康管理室）が使う名簿です。'}<b>担当ゲストの人数には数えません</b>（担当トレーナーは別のまま）。</small></summary>
+   <p class="muted" style="font-size:12px;margin:4px 0">アプリに登録したゲストと、トレーナーが名前を入れたゲスト（📱まだ）を、あわせて1人ずつ出しています（同じ名前は1人・退会した人はのぞく）。${me?'名前を押すと、健康管理室でそのゲストの看護記録がひらきます。':''}</p>
+   ${q?`<p class="muted" style="font-size:12px;margin:0">「${esc(q)}」でさがした結果：${L.length}人</p>`:''}
+   <ul class="kkl">${L.map(x=>`<li>${me?`<button type="button" class="kkgo" data-kku="${esc(x.uid)}" data-kkg="${esc(x.gid)}">`:'<span class="kkgo">'}<b>${esc(x.name)}</b><small>担当：${esc(x.coach||'なし')}${x.uid?'・📱':'・📱まだ'}${x.pause?'・休会中':''}</small>${me?kkRec(x):''}${me?'</button>':'</span>'}</li>`).join('')||'<li class="muted">まだいません</li>'}</ul></details>`}
+ let M=[],KKO=0;
  function parse(text){const out=[];let tr='';String(text).split(/\r?\n/).forEach(l=>{const t=l.trim();if(!t)return;if(/^[●○◆■・]/.test(t)||/担当/.test(t)){const f=TRAINERS.find(n=>norm(t).includes(norm(n)));if(f){tr=f;return}}
    const nm=t.replace(/^[-・\d.、）)]+\s*/,'').trim();if(nm&&tr)out.push({name:nm,coach:tr});else if(nm)out.push({name:nm,coach:''})});return out}
  async function panel(re){if(!ready()||tab!=='guild')return;const v=document.getElementById('view');if(!v)return;let d=document.getElementById('gros');if(d&&!re)return;
@@ -3745,6 +3762,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <div class="grsum">登録 <b>${(G||[]).length}人</b>・アプリ利用中 <b>${(G||[]).filter(g=>R[norm(g.name)]).length}人</b></div>
    <h4 class="grmy">⭐ ${esc(TN())}さんの担当ゲスト <span>${mine.length}人</span></h4>
    <div class="grcards">${mine.map(g=>`<button type="button" class="grcard" data-gro="${esc(g.id)}"><span class="grav">${esc(g.name.slice(0,1))}</span><b>${esc(g.name)}</b>${R[norm(g.name)]?'<i>📱</i>':''}${g.plan&&planTx(g.plan)?`<small class="grpc">${esc(planTx(g.plan))}</small>`:''}</button>`).join('')||'<p class="muted" style="font-size:13px">まだ担当ゲストがいません。下の「＋ ゲストを登録する」から登録できます。</p>'}</div>
+   ${kkBox()}
    <p class="muted" style="font-size:12px">名前をタップすると、そのゲストの個別ページ（カルテ・🔒わたしだけのメモ）がひらきます。${all?'':''}担当外のゲストも、下の一覧の「ひらく」でトレーニング記録やカルテを見られます（宿題・花マルは担当トレーナーが行います）。</p>
    <h4 class="grmy">📋 トレーナーごとの担当ゲスト</h4>
    <input type="search" id="grq" placeholder="🔍 名前でさがす" value="${esc(q)}">
@@ -3756,6 +3774,8 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   const s=b.querySelector('#grq');s.oninput=()=>{q=s.value;const c=s.selectionStart;draw(0);const n=document.getElementById('grq');if(n){n.focus();try{n.setSelectionRange(c,c)}catch(e){}}};
   b.querySelectorAll('[data-gro]').forEach(x=>x.onclick=()=>{OG=x.dataset.gro;draw(0);document.getElementById('gros').scrollIntoView({block:'start'})});
   b.querySelectorAll('[data-grt]').forEach(x=>x.onclick=()=>{openTr[x.dataset.grt]=!openTr[x.dataset.grt];draw(0)});
+  {const ka=b.querySelector('#kkall');if(ka)ka.addEventListener('toggle',()=>{KKO=ka.open?1:0})}
+  b.querySelectorAll('[data-kku]').forEach(x=>x.onclick=()=>kkGo(x.dataset.kku,x.dataset.kkg));
   b.querySelectorAll('[data-grc]').forEach(x=>x.onchange=async()=>{try{await (kqDrop('guests'),fs().collection('guests')).doc(x.dataset.grc).update({coach:x.value,by:TN(),t:Date.now()});const g=G.find(y=>y.id===x.dataset.grc);g.coach=x.value;toast(`${g.name}さんの担当を「${x.value||'担当なし'}」にしました`);draw(0)}catch(e){alert(e.code||e.message)}});
   b.querySelectorAll('[data-grd]').forEach(x=>x.onclick=async()=>{const g=G.find(y=>y.id===x.dataset.grd);if(!confirm(`${g.name}さんを一覧から消しますか？`))return;try{await (kqDrop('guests'),fs().collection('guests')).doc(g.id).delete();G=G.filter(y=>y.id!==g.id);draw(0)}catch(e){alert(e.code||e.message)}});
   b.querySelector('#gra').onclick=async()=>{const name=b.querySelector('#grn').value.trim(),coach=b.querySelector('#grc').value;if(!name){toast('名前を入れてください');return}if(G.some(g=>norm(g.name)===norm(name))){toast('その名前はもう登録されています');return}
