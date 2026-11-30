@@ -35,7 +35,7 @@ const STUDIOS=[['3b','3Bスタジオ'],['1','第一スタジオ'],['4f','4Fス�
 const stName=k=>{const x=STUDIOS.find(a=>a[0]===String(k||'').toLowerCase());return x?x[1]:''};
 const stShort=n=>String(n||'').replace(/スタジオ$/,'');
 const myStudio=()=>{try{return stName(localStorage.getItem('kq-qr-studio'))?localStorage.getItem('kq-qr-studio'):''}catch(e){return ''}};
-const ST_L={kari:['仮予約','ゲストの承認まち','#f39a1e'],gok:['承認ずみ','最終承認まち','#f39a1e'],kaku:['本予約','','#3f7d20'],hen:['変更の希望','','#8e44ad'],cxl:['キャンセル申請','','#c0392b'],rai:['来館','','#3f7d20'],fu:['不在','','#999']};
+const ST_L={kari:['仮予約','ゲストの承認まち','#f39a1e'],gok:['承認ずみ','本予約になります','#3f7d20'],kaku:['本予約','','#3f7d20'],hen:['変更の希望','','#8e44ad'],cxl:['キャンセル申請','','#c0392b'],rai:['来館','','#3f7d20'],fu:['不在','','#999']};
 const addMin=(hm,min)=>{const [h,m]=String(hm||'0:0').split(':').map(Number);const t=h*60+m+(+min||0);return `${Math.floor(t/60)}:${P2(t%60)}`};
 const loadLib=(src,test)=>new Promise((ok,ng)=>{if(test())return ok();const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=()=>ng(new Error('load'));document.head.appendChild(s)});
 

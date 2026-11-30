@@ -21,6 +21,11 @@ const on=()=>window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&fi
 const isTr=()=>on()&&typeof ADMIN!=='undefined'&&ADMIN&&AUTH.role==='trainer';
 const isG=()=>on()&&typeof ADMIN!=='undefined'&&!ADMIN&&AUTH.role==='member';
 const uid=()=>AUTH.user.uid;
+// 2026-11-30 MITSUさん「担当じゃないトレーナーからの宿題も表示されてわかりにくい」：
+//   ゲストに出す宿題は、担当トレーナー（名簿 roles の coach）と代表者が出したものだけ。担当が決まっていないゲストには今まで通り全部。
+const nm0=s=>String(s||'').replace(/[\s　]/g,'');
+const myCoach=()=>(window.AUTH&&AUTH.coach)||'';
+const fromCoach=(h,c)=>!c||nm0(h.tn)===nm0(c)||nm0(h.tn)===nm0(OWNER_NAME);
 const p2=n=>String(n).padStart(2,'0');
 const ymd=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
 const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`};
@@ -76,13 +81,17 @@ function live(){if(T.unsub||!isTr())return;try{T.unsub=fs().collection('hwRep').
  const nw=L.filter(r=>!T.rep.some(y=>y.id===r.id)&&myRep(r));T.rep=L;T.at=Date.now();if(typeof tab!=='undefined'&&tab==='guild')tDraw();tBadge();if(nw.length&&T.seen)say(`📝 ${nw[0].gname}さんが宿題を1回やりました！`);T.seen=1},e=>{console.warn('hw live',e);T.unsub=null})}catch(e){console.warn(e)}}
 // 画面に戻った時は、時間割どおり（名簿を毎回読み直さない。報告は onSnapshot ですぐ届く）
 window.addEventListener('focus',()=>{try{if(isTr()&&tab==='guild')tLoad()}catch(e){}});
-const coachOfG=g=>g.coach||'';
+const coachOfG=g=>nm0(g.coach)===nm0(TN())?TN():(g.coach||'');
 const myRep=r=>AUTH.owner||r.tn===TN()||(T.gu||[]).some(g=>g.uid===r.uid&&coachOfG(g)===TN());
-function guOpts(sel){const G=T.gu||[],a=G.filter(g=>coachOfG(g)===TN()),b=G.filter(g=>coachOfG(g)!==TN());const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&g.coach!==TN()?`（担当：${E(g.coach)}）`:''}</option>`;
+// 2026-11-30 ゲストに出る宿題は担当トレーナーの分だけなので、トレーナーがえらべるのは「わたしの担当」と「担当なし」のゲストだけ（代表者は全員）
+const canGive=g=>AUTH.owner||!g.coach||nm0(g.coach)===nm0(TN());
+const seenByG=h=>{const g=(T.gu||[]).find(x=>x.uid===h.uid);return !g||fromCoach(h,g.coach)};
+function guOpts(sel){const G=(T.gu||[]).filter(canGive),a=G.filter(g=>coachOfG(g)===TN()),b=G.filter(g=>coachOfG(g)!==TN());const o=g=>`<option value="${E(g.uid)}"${g.uid===sel?' selected':''}>${E(g.name)}さん${g.coach&&g.coach!==TN()?`（担当：${E(g.coach)}）`:''}</option>`;
  return `<option value="">👆 タップしてえらぶ</option>${a.length?`<optgroup label="わたしの担当ゲスト">${a.map(o).join('')}</optgroup>`:''}${b.length?`<optgroup label="${a.length?'ほかのゲスト':'ゲスト'}">${b.map(o).join('')}</optgroup>`:''}`}
 const tMsg=(g,text)=>fs().collection('gMsgs').add({uid:g.uid,gname:g.gname||g.name||'',dir:'t2g',from:TN(),fromUid:uid(),owner:!!AUTH.owner,tr:TN(),kind:'hw',text,t:Date.now(),readG:0,readT:{}}).then(()=>sync(g.uid)).catch(e=>console.warn('hw msg',e));
 // 送る（かんたん・くわしい の両方から使う）
 async function give(guid,text,due,fq){const g=(T.gu||[]).find(x=>x.uid===guid);if(!g){say('① ゲストをえらんでください');return false}
+ if(!canGive(g)){alert(`${g.name}さんの担当は${g.coach}さんです。ゲストの画面には担当トレーナーの宿題だけが出るので、${g.coach}さんに出してもらってください。`);return false}
  text=String(text||'').replace(/\s+$/,'');if(!text.trim()){say('② 宿題の内容を書いてください');return false}
  if(fq)text=`🔁 やる回数のめやす：${fq}${due?`（${md(dueT(due))}まで）`:''}\n${text}`;if(text.length>3000){say('内容が長すぎます（3,000字まで）');return false}
  const it={uid:g.uid,gname:g.name,text,tn:TN(),fromUid:uid(),t:Date.now(),st:'open'};if(due)it.due=due;
@@ -135,6 +144,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
   <p class="muted kqhwn">上から順に ①→②→③→④ を押すだけ。宿題はゲストのスマホの<b>冒険者画面のいちばん上</b>に届きます。</p>
   <div class="card stack kqhwf">
    <label class="kqst"><span class="kqno">①</span><b>ゲストをえらぶ</b><select id="kqhg">${T.gu?guOpts(keep.g):'<option value="">読みこみ中…</option>'}</select></label>
+   <small class="muted kqhwn">ゲストの画面には<b>担当トレーナーが出した宿題だけ</b>が出ます。ここには、あなたの担当ゲスト（と担当がまだ決まっていないゲスト）が出ます。</small>
    <div class="kqst"><span class="kqno">②</span><b>宿題の内容</b>
     <div class="kqtpl"><small class="kqtph">テンプレートを押すと、下の文に足されます（何こでも・使わなくてもOK）</small>
      <div class="tplf kqtf">${tcats.map(([k,l])=>`<button type="button" data-kqtf="${k}" class="${T.tc===k?'on':''}">${E(l)}</button>`).join('')}</div>
@@ -149,7 +159,7 @@ function tDraw(){if(!isTr()||typeof tab==='undefined'||tab!=='guild')return;cons
    ${sent?`<div class="kqsent" role="status"><b>✅ 送信できました！</b><span>${E(sent.n)}さんに ${md(sent.at)} ${hm(sent.at)} に届きました${sent.due?`（${md(dueT(sent.due))}まで）`:''}${sent.fq?`・めやす：${E(sent.fq)}`:''}。</span><span>ゲストのスマホの<b>冒険者画面のいちばん上</b>に出ています。下の「📋 わたしが出した宿題」の <b>🆕 いま送った</b> でも確かめられます。</span></div>`:''}
    <small class="muted">送ると、ゲストに「📝 宿題が届きました」のメッセージも届きます。公式LINEとつないでいる人は、LINEのメニューが「新着あり」に変わります（LINEの通数は使いません）。</small>
   </div>
-  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(liveH).length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${liveH(h)?'📝 出ています':over(h)?'✔ 期限で終わり':'✔ 終わり'}</span></div><div class="muted kqtx">${E(h.text)}</div>${liveH(h)?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
+  <details class="kqmine"${T.open?' open':''}><summary>📋 わたしが出した宿題（${T.mine.filter(liveH).length}件 出ています）</summary>${T.mine.length?T.mine.slice(0,30).map(h=>`<div class="card kqmi"><div><b>${E(h.gname)}さん</b> <small>${md(h.t)}</small> ${dueTag(h)} <span class="kqsti">${sent&&sent.id===h.id?'<i class="kqnew">🆕 いま送った</i> ':''}${liveH(h)?'📝 出ています':over(h)?'✔ 期限で終わり':'✔ 終わり'}</span></div>${liveH(h)&&!seenByG(h)?'<div class="kqnosee">👀 担当外のゲストなので、ゲストの画面には出ていません（担当トレーナーの宿題だけが出ます）</div>':''}<div class="muted kqtx">${E(h.text)}</div>${liveH(h)?`<div class="kqmb"><button type="button" class="kqundo" data-kqclose="${E(h.id)}">終わりにする</button><button type="button" class="kqundo" data-kqundo="${E(h.id)}">取り消す</button></div>`:''}</div>`).join(''):'<div class="card muted">まだありません。</div>'}</details>
 `;
  // 2026-11-28 宿題の欄を1つに：前の「宿題を出す」（会員・テンプレート・項目・まとめて送る）は、トレーナーでログインしている時は出さず、
  //   テンプレートのボタンは②の中に、項目からえらぶ所は②の「📚 くわしい宿題」の中に入れた（送るボタンは④の1つだけ）
@@ -329,7 +339,7 @@ function awarded(){try{return JSON.parse(localStorage.getItem(awKey())||'[]')}ca
 function setAw(a){try{localStorage.setItem(awKey(),JSON.stringify(a.slice(-500)))}catch(e){}}
 async function gLoad(force){if(G.busy||(!force&&(kqFresh('hwG')||Date.now()-G.at<FRESH)))return;G.busy=1;
  try{const d=fs(),[a,b]=await Promise.all([d.collection('hw').where('uid','==',uid()).get(),d.collection('hwRep').where('uid','==',uid()).get()]),L=[],R=[];
-  a.forEach(x=>L.push(Object.assign({id:x.id},x.data())));b.forEach(x=>R.push(Object.assign({id:x.id},x.data())));
+  a.forEach(x=>{const h=Object.assign({id:x.id},x.data());if(fromCoach(h,myCoach()))L.push(h)});b.forEach(x=>R.push(Object.assign({id:x.id},x.data())));
   L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();kqMark('hwG');award();expPop(L.filter(h=>over(h)&&Date.now()-dueT(h.due)<8*D),'g')}
  catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw()}
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
@@ -354,14 +364,16 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
  const cnt=h=>{const rs=R.filter(r=>r.hid===h.id),st=rs.filter(r=>r.st==='stamped'),w=rs.length-st.length,td=rs.filter(r=>ymd(r.t)===ymd(Date.now())).length;
   const lw=rs.find(r=>r.st==='wait'&&Date.now()-(r.t||0)<12*36e5);
   return `${lw?`<div class="kqgok">✅ ${hm(lw.t)} に「1回やった！」を${E(h.tn||'トレーナー')}さんへ送りました（届いています）</div>`:''}<div class="kqgcnt">これまで <b>${rs.length}回</b>${td?`（今日 ${td}回）`:''}　${st.length?st.slice(0,12).map(r=>skOf(r)[0]).join(''):''}${w?` <small>スタンプ待ち ${w}</small>`:''}</div>`};
- d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}</div>
+ d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}${op.length?(()=>{const y=op.filter(h=>!R.some(r=>r.hid===h.id)).length;return y?`<small class="kqyet">まだやっていない ${y}</small>`:'<small class="kqyet ok">ぜんぶ1回以上やりました！</small>'})():''}</div>
   ${op.length?op.map(h=>`<div class="card kqgc"><div class="kqgw">${E(h.tn||'トレーナー')}さんより・${md(h.t)} ${dueTag(h)}</div><div class="kqgt">${E(h.text)}</div>${cnt(h)}
    <div class="kqgb"><button type="button" class="kqrec" data-kqrec="${E(h.id)}">✏ 宿題の記録をつける</button><button type="button" class="btn-main" data-kqdid="${E(h.id)}">✅ 1回やった！</button></div></div>`).join(''):`<div class="card muted kqg0">今出ている宿題はありません。よくがんばりました！</div>`}
   <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。「📅 ○/○まで」は、その日まで続ける宿題という意味です（その日までは何回やってもOK。期限がすぎると「これまでの宿題」に移ります）。［✏ 記録をつける］でトレーニングの記録もできます。</small>
   ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回${over(h)?'・⏰ 期限で終了':''}</small></span></div>`).join('')}</details>`:''}`;
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
- const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=op.length?`宿題 <i class="nbadge in">${op.length}</i>`:'宿題'}
+ // 2026-11-30 MITSUさん「一回やったらトップの数字は消える方がわかりやすい」：上の［宿題］の数は、まだ1回もやっていない宿題だけ
+ const yet=op.filter(h=>!R.some(r=>r.hid===h.id)).length;
+ const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=yet?`宿題 <i class="nbadge in" title="まだやっていない宿題">${yet}</i>`:'宿題'}
 // その月の宿題の提出（hana.js の「今月がんばりました式典」で使う。読みこみずみの分だけ・読みこみは増やさない）
 // 宿題の数＝その月に出ていた宿題（その月より前に出て、まだ終わっていない宿題も入れる）。提出＝その宿題に、その月に1回以上「やった！」の報告があること。
 // まだ読みこめていない時は null（決めない）。
@@ -391,7 +403,7 @@ const css=document.createElement('style');css.textContent=`
 .kqtx{white-space:pre-wrap;max-height:7.5em;overflow:auto;font-size:13px}
 .kqrc{margin-bottom:2px}.kqsk{display:flex;gap:6px;margin-top:8px}.kqskb{flex:1;border:2px solid #f2c230;background:#fffbea;border-radius:12px;padding:6px 2px;font-size:13px;font-weight:700;color:#5a4200;display:flex;flex-direction:column;align-items:center;line-height:1.3}
 .kqskb span{font-size:26px}.kqskb b{font-weight:700;word-break:keep-all}.kqskb small{font-size:11px;color:#8a6a00;font-weight:600}.kqskb.hana{border-color:#f2a0b8;background:#fff0f5}.kqskb.king{border-color:#e8a33c;background:#fff6e4}.kqskb:disabled{opacity:.5}
-.kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
+.kqyet{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:#b5472a;background:#fff3e6;border-radius:10px;padding:1px 8px}.kqyet.ok{color:#2f7a3a;background:#eaf7e8}.kqnosee{font-size:12px;color:#8a5a00;background:#fff8e1;border-radius:8px;padding:3px 8px;margin-top:4px}.kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}h2.kqoldh{display:none!important}
