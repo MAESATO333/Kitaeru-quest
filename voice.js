@@ -30,7 +30,24 @@ const SY=window.speechSynthesis,SR=window.SpeechRecognition||window.webkitSpeech
 let jaVoice=null;const pickV=()=>{try{const vs=SY.getVoices();jaVoice=vs.find(v=>/ja[-_]JP/i.test(v.lang)&&/Kyoko|O-ren|Google/i.test(v.name))||vs.find(v=>/^ja/i.test(v.lang))||null}catch(e){}};
 if(SY){pickV();try{SY.onvoiceschanged=pickV}catch(e){}}
 const rate=()=>({slow:.8,fast:1.35}[ls.get(RATE)]||1.05);
-const clean=t=>String(t||'').replace(/\p{Extended_Pictographic}|[\u{FE0F}\u{200D}]/gu,'').replace(/kg/g,'キロ').replace(/EXP/g,'イーエックスピー').replace(/Lv/g,'レベル').replace(/×/g,'かける').replace(/〜/g,'から').replace(/[「」『』（）()【】・]/g,' ').replace(/\s+/g,' ').trim();
+// ---------- 名前の読み方（2026-11-30 豊さん「しっかりした声で名前の読み間違いが多い」）----------
+// 漢字の名前は、声にする前にカタカナに直す（費用0）。① 下の YOMI（スタッフの名前）② 代表者が管理ページで足す辞書 kqcfg/yomi {map}
+// （会員も読める所なので、ゲストの本名は入れない。ゲストの名前はもともとカタカナ）。辞書は端末に12時間とっておく（Firestore の読み込みを増やさない）。
+// 読み方がまだ確かでない名前は、名字だけ入れてある（下の名前は確かめてから足す）。
+const YOMI={'川満 由希夫':'カワミツ ユキオ','垣花 豊':'カキノハナ ユタカ','佐々木 美香':'ササキ ミカ','佐藤 みやこ':'サトウ ミヤコ','前田 悟':'マエダ サトル','前里 光秀':'マエサト ミツヒデ',
+  '川満':'カワミツ','垣花':'カキノハナ','團野':'ダンノ','団野':'ダンノ','石井':'イシイ','前里':'マエサト','佐々木':'ササキ','前田':'マエダ','佐藤':'サトウ',
+  '由希夫さん':'ユキオさん','豊さん':'ユタカさん','悟さん':'サトルさん','光秀さん':'ミツヒデさん','美香さん':'ミカさん'};
+const YK='kq-yomi';let yomiX={},yomiRe=null;
+function yomiBuild(){const m=Object.assign({},YOMI,yomiX),ks=Object.keys(m).filter(Boolean).sort((a,b)=>b.length-a.length);
+  const esc=k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'[\\s　]*');yomiRe=ks.length?{re:new RegExp(ks.map(esc).join('|'),'g'),m:Object.fromEntries(ks.map(k=>[k.replace(/[\s　]+/g,''),m[k]]))}:null}
+try{const c=JSON.parse(ls.get(YK)||'null');if(c&&c.map)yomiX=c.map}catch(e){}yomiBuild();
+async function yomiLoad(force){try{const c=JSON.parse(ls.get(YK)||'null');if(!force&&c&&Date.now()-c.t<12*3600e3)return;const d=fs();if(!d||!(window.AUTH&&AUTH.user))return;
+  const x=await d.doc('kqcfg/yomi').get();yomiX=(x.exists&&x.data().map)||{};ls.set(YK,JSON.stringify({t:Date.now(),map:yomiX}));yomiBuild()}catch(e){}}
+const ABC='エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット'.split(' ');
+const yomi=t=>{t=String(t||'');if(yomiRe)t=t.replace(yomiRe.re,k=>yomiRe.m[k.replace(/[\s　]+/g,'')]||k);
+  // 同じ名前のゲストの「T・ユウコ」は「ティー ユウコ」と読む
+  return t.replace(/(^|[^A-Za-zＡ-Ｚ])([A-ZＡ-Ｚ])[・･.．]\s*(?=[ァ-ヶ])/g,(a,b,c)=>b+ABC[(c.charCodeAt(0)>=0xFF21?c.charCodeAt(0)-0xFF21:c.charCodeAt(0)-65)]+' ')};
+const clean=t=>yomi(t).replace(/\p{Extended_Pictographic}|[\u{FE0F}\u{200D}]/gu,'').replace(/kg/g,'キロ').replace(/EXP/g,'イーエックスピー').replace(/Lv/g,'レベル').replace(/×/g,'かける').replace(/〜/g,'から').replace(/[「」『』（）()【】・]/g,' ').replace(/\s+/g,' ').trim();
 // ---------- しっかりした声（Talkの女神と同じ ElevenLabs の声、2026-11-30 MITSUさん「声1つ＋文を固定」）----------
 // ・1文ずつ megami-apps の /api/kq/tts で声（mp3）にする。声のキーはサーバーの中だけ。
 //   サーバーが、キタエルのログインと「音声だけモード ON（またはトレーナー）」を確かめる。
@@ -536,7 +553,7 @@ async function home(){
 
 // ---------- 起動・ON/OFF ----------
 function hide(){hidden=true;if(root)root.hidden=true;hush();let b=document.getElementById('vxback2');if(!b){b=document.createElement('button');b.id='vxback2';b.type='button';b.textContent='🔊 音声モードにもどる';b.setAttribute('aria-label','音声モードにもどる');b.onclick=()=>{b.remove();start(1)};document.body.appendChild(b)}}
-function start(now){build();hidden=false;const b2=document.getElementById('vxback2');if(b2)b2.remove();root.hidden=false;document.body.classList.add('vxon');
+function start(now){build();yomiLoad();hidden=false;const b2=document.getElementById('vxback2');if(b2)b2.remove();root.hidden=false;document.body.classList.add('vxon');
   if(started&&!now)return;
   const go=()=>{started=true;const nm=myName();speak(`キタエル・クエスト、音声モードです。${nm?nm+'さん、':''}${greet()}。${timeSay()}${isTr()?'':statusSay()}${hint===0?'ボタンは1回タップで読み上げ、もう一度タップで決定です。上のはしは、もどる。下のはしは、声で言うです。':''}`);
     afterSpeak().then(()=>{if(!cur)home()})};
@@ -577,10 +594,17 @@ function vaDraw(){const s=document.getElementById('vxadm');if(!s)return;
   s.innerHTML=`<details ${vaOpen?'open':''}><summary><b>🔊 音声だけモード</b> <small>目が見えない・見えにくい人のための、全部 音声で読み上げる画面${on.length?`（ON：${on.map(x=>E(x.name)).join('・')}）`:''}</small></summary>
    <p class="vxap">ON にした人だけ、ログインすると <b>音声だけの画面</b> になります（ほかの人は今まで通り）。<br>大きなボタンを<b>1回タップで読み上げ・もう1回で決定</b>。上のはし＝もどる、下のはし＝🎤声で言う。<br>トレーナー：今日の予定・入室・メッセージ（声で送れる）・宿題の花マル・自分のトレーニングの記録・お知らせ。<br>ゲスト：今日のわたし・記録・予約の承認・メッセージ・宿題。<br><small>※ 最初の1回のログインだけ、介助の方がしてください。次からは自動で入れます。</small></p>
    <div class="vxar"><button type="button" class="vxat" id="vxtry">▶ この端末で ためしてみる</button></div>
+   ${AUTH.owner?`<details class="vxyo"><summary><b>📖 名前の読み方</b> <small>（代表者だけ）しっかりした声が読みまちがえる名前を、カタカナで教えます</small></summary>
+   <p class="vxap">1行に1人「<b>漢字=カタカナ</b>」で書いて［保存］。例：<code>石井 麻美=イシイ アサミ</code>／<code>麻美さん=アサミさん</code><br>スタッフの名前だけ入れてください（ゲストの名前はもともとカタカナなので不要。ここはゲストも読める所です）。</p>
+   <textarea id="vxyt" rows="5" style="width:100%;box-sizing:border-box;font-size:15px;border-radius:10px;border:2px solid #ccc;padding:8px">${E(Object.entries(yomiX).map(([k,v])=>k+'='+v).join('\n'))}</textarea>
+   <div class="vxar"><button type="button" class="vxat" id="vxys">保存</button> <button type="button" class="vxat" id="vxyh" style="background:#fff;color:#111;border:2px solid #111">▶ 聞いてみる</button></div></details>`:''}
    ${VA==null?'<p class="muted">読みこみ中…</p>':`<input type="search" id="vxq" placeholder="🔍 名前でさがす" value="${E(vaQ)}">
    <ul class="vxal">${L.slice(0,vaQ?60:20).map(x=>`<li><span><small>${x.role==='trainer'?'トレーナー':'ゲスト'}</small> ${E(x.name)}</span><button type="button" class="${x.voice?'on':''}" data-va="${E(x.ids.join(','))}" data-on="${x.voice?0:1}">${x.voice?'🔊 ON（押すとOFF）':'OFF（押すとON）'}</button></li>`).join('')||'<li class="muted">見つかりません</li>'}</ul>${!vaQ&&L.length>20?`<small class="muted">ほか${L.length-20}人は、名前でさがしてください</small>`:''}`}</details>`;
   const dt=s.querySelector('details');dt.addEventListener('toggle',()=>{vaOpen=dt.open;if(vaOpen&&VA==null)vaLoad()});
   const q=s.querySelector('#vxq');if(q)q.oninput=()=>{const p=q.selectionStart;vaQ=q.value.trim();vaDraw();const n=document.getElementById('vxq');n.focus();try{n.setSelectionRange(p,p)}catch(e){}};
+  const yp=()=>{const m={};(s.querySelector('#vxyt').value||'').split(/\n/).forEach(l=>{const a=l.split(/[=＝]/);if(a.length<2)return;const k=a[0].trim().slice(0,30),v=a.slice(1).join('').trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60)).slice(0,40);if(k&&v)m[k]=v});return m};
+  const ys=s.querySelector('#vxys');if(ys)ys.onclick=async()=>{const m=yp();ys.disabled=true;try{await fs().doc('kqcfg/yomi').set({map:m,by:TN(),t:Date.now()});yomiX=m;ls.set(YK,JSON.stringify({t:Date.now(),map:m}));yomiBuild();toast(`📖 名前の読み方を${Object.keys(m).length}件保存しました`)}catch(e){alert('保存できませんでした：'+(e.code||e.message))}ys.disabled=false};
+  const yh=s.querySelector('#vxyh');if(yh)yh.onclick=()=>{yomiX=yp();yomiBuild();const k=Object.keys(yomiX);speak(k.length?k.map(x=>x.replace(/さん$/,'')+'さん').join('、')+'。':'まだ入っていません。')};
   s.querySelector('#vxtry').onclick=()=>{start(1);speak('ためしの音声モードです。設定と使い方の「ふつうの画面にする」で もどれます。',1)};
   s.querySelectorAll('[data-va]').forEach(b=>b.onclick=async()=>{const on=b.dataset.on==='1',ids=b.dataset.va.split(','),x=(VA||[]).find(y=>y.ids.join(',')===b.dataset.va);
     if(!confirm(on?`${x.name}さんを「音声だけモード」にしますか？\n次にその人がアプリを開くと、音声だけの画面になります。`:`${x.name}さんの「音声だけモード」をやめますか？`))return;b.disabled=true;
