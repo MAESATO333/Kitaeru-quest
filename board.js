@@ -119,7 +119,10 @@ async function showOnline(){if(!isTr()){alert('オンライン参加の合言葉
 // =====================================================================
 // 📋 今日の予定ボード（トレーナー）
 // =====================================================================
-const BD={bk:[],ci:[],gs:[],stats:{},meals:{},body:{},kk:[],lg:{},at:0,err:'',busy:0,f:'all'};
+const BD={bk:[],ci:[],gs:[],stats:{},meals:{},body:{},kk:[],lg:{},tk:[],gev:[],gmap:{},at:0,err:'',busy:0,f:'all'};
+// 2026-12-03 MITSUさん「佐々木美香のGoogleと連携ができてない」：予約をGoogleカレンダーだけで管理しているトレーナーの予定も、今日の予定ボードに出す
+//   予定表の今日の予定（shifts kind:'task'、取り込んだGoogleの予定も）＋ まだ取り込んでいない今日のGoogleカレンダーの予定（司令塔がトレーナーかを確かめてから返す。キタエルには保存しない）
+const GCAL_API='https://line-shireitou.goal0531.workers.dev/api/kq/cal/events';
 async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&(kqFresh('board')||Date.now()-BD.at<60000))return;BD.busy=1;BD.err='';const td=today();
   const safe=async(f,label)=>{try{return await f()}catch(e){console.warn(label,e);BD.err=BD.err||`${label}：${e.code||e.message||e}`;return null}};
   await Promise.all([
@@ -129,6 +132,9 @@ async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&(kqFresh('
    safe(async()=>{const q=await kqCol('stats');const o={};q.forEach(d=>o[d.id]=d.data());BD.stats=o},'成長カルテ'),
    safe(async()=>{const from=dkey(Date.now()-6*864e5);const q=await db().collection('meals').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();if(!x.uid)return;(o[x.uid]=o[x.uid]||[]).push(x)});BD.meals=o},'カロリー美人'),
    safe(async()=>{const from=dkey(Date.now()-120*864e5);const q=await db().collection('body').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();const k=x.uid||(x.gid?'r:'+x.gid:'n:'+nz(x.gname));(o[k]=o[k]||[]).push(x)});BD.body=o},'からだ美人'),
+   safe(async()=>{const q=await db().collection('shifts').where('date','==',td).get();const a=[];q.forEach(d=>{const x=d.data();if(x.kind==='task')a.push(Object.assign({id:d.id},x))});BD.tk=a},'予定表'),
+   safe(async()=>{const d=await db().collection('shifts').doc('_gname').get();BD.gmap=(d.exists&&d.data().map)||{}},'ゲストの名前あわせ'),
+   (async()=>{try{const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:td,to:td})});const j=await r.json().catch(()=>({}));BD.gev=j.ok&&Array.isArray(j.items)?j.items.filter(g=>g.date===td):[];BD.gevErr=j.failed&&j.failed.length?j.failed.join('、'):(j.ok?'':(j.error==='quota'?'読み込みの上限（17時ごろに戻ります）':'読めませんでした'))}catch(e){console.warn('Googleカレンダー',e);BD.gev=[];BD.gevErr='通信できませんでした'}})(),
    (window.kgMe&&kgMe())?safe(async()=>{const q=await kqCol('kango');const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
   ]);
   BD.at=Date.now();BD.busy=0;kqMark('board');
@@ -184,6 +190,16 @@ function detail(r){const L=[],s=statsOf(r.uid,r.name),lm=localOf(r.name);
   // 🏆 今月がんばりました式典の賞状（hana.js → stats.awards。読みこみは増やさない）
   const aw=s&&Array.isArray(s.awards)?s.awards:[];if(aw.length){const la=aw.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)))[0];L.push(['🏆',`<b>がんばりました式典の賞状</b> ${aw.length}枚 <small>最新 ${E(String(la.d||'').replace(/-/g,'/'))}</small>`])}
   return L}
+function sched(){const td=today(),out=[],gids=new Set(BD.tk.map(t=>t.gid).filter(Boolean)),used=new Set();const tm=t=>{const m=String(t||'').match(/(\d+):(\d+)/);return m?(+m[1])*60+(+m[2]):-1};
+  const gA=t=>window.kqGApply?window.kqGApply(t,BD.gmap||{}):t;
+  BD.bk.forEach(b=>used.add(nz(b.tr)+'|'+tm(b.time)));
+  BD.tk.forEach(t=>{if(['cxl','fu'].includes(t.mk))return;used.add(nz(t.name)+'|'+tm(t.s));out.push({n:t.name,s:t.s||'',e:t.e||'',text:gA(t.text||t.memo||'予定'),pl:t.pl||'',allDay:!t.s})});
+  BD.gev.forEach(g=>{if(gids.has(g.id+':'+g.date))return;const k=nz(g.n)+'|'+(g.allDay?-1:tm(g.s));if(!g.allDay&&used.has(k))return;used.add(k);out.push({n:g.n,s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:gA(g.text),pl:'',allDay:!!g.allDay,g:1})});
+  return out.sort((a,b)=>(a.allDay?-1:tm(a.s))-(b.allDay?-1:tm(b.s))||String(a.n).localeCompare(String(b.n),'ja'))}
+function schedBox(){if(!isTr())return '';const me0=TNm(),all=sched(),L=BD.f==='mine'?all.filter(i=>nz(i.n)===nz(me0)):all;
+  return `<div class="kdc" style="border-color:#4a6a8a"><div class="kdh"><div class="kdn"><b>📅 今日のスケジュール（${BD.f==='mine'?'わたし':'みんな'}・${L.length}件）</b><div class="kdm">予定表と、社員それぞれのGoogleカレンダーの今日の予定（📅＝Googleカレンダー、見るだけ）</div></div></div>
+   ${L.length?`<ul class="kdl">${L.map(i=>`<li><i>${i.g?'📅':'🗓'}</i><span><b>${i.allDay?'終日':E(i.s)+(i.e?'〜'+E(i.e):'')}</b>　${E(i.text)}${i.pl?'　'+E(i.pl):''}${BD.f==='mine'?'':`<br><small>${E(i.n||'')}</small>`}</span></li>`).join('')}</ul>`:'<div class="kdempty" style="margin:6px 0">今日の予定はありません</div>'}
+   ${BD.gevErr?`<p class="kdnote" style="color:#a8321c">📅 Googleカレンダー：${E(BD.gevErr)}${/上限|読めません|通信/.test(BD.gevErr)?'':'さんのカレンダーが読めませんでした（係への共有を確かめてください）'}</p>`:''}</div>`}
 function drawBoard(){const v=document.getElementById('view');if(!v)return;const td=today();
   let R=rows();const me0=TNm();if(BD.f==='mine')R=R.filter(r=>r.coach===me0);
   const all=rows(),nIn=all.filter(r=>r.ci).length;
@@ -201,6 +217,7 @@ function drawBoard(){const v=document.getElementById('view');if(!v)return;const 
        <div class="kdin">${ci?`<span class="ok">✅ ${hmOf(ci.t)} ${ci.via==='online'||(b&&ONL(b.studio))?'参加':'入室'}</span><small style="font-size:11px;color:#7a8460">${ci.via==='online'?'💻オンライン':ci.via==='qr'?'📱QRで'+(ci.studio?'・'+E(stShort(ci.studio)):''):ci.via==='local'?'🚪この端末':`🚪${E(ci.by||'トレーナー')}`}</small>`:(b&&r.uid&&isTr()?`<button type="button" data-kin="${E(b.id)}">${ONL(b.studio)?'参加':'入室'}</button>`:'')}</div></div>
       <ul class="kdl">${detail(r).map(x=>`<li><i>${x[0]}</i><span>${x[1]}</span></li>`).join('')}</ul></div>`}).join('')
     :`<div class="kdempty">${BD.f==='mine'?'今日の担当ゲストの予約・入室はまだありません。':'今日の予約・入室はまだありません。<br>トレーニング予約が入るか、ゲストが入室すると、ここに並びます。'}</div>`}
+   ${schedBox()}
    <p class="kdnote">・予約は「📅トレーニング予約」、入室は「📱QR」または「入室」ボタンの記録です。1分ごとに自動で更新します。<br>・🔐記録簿は担当トレーナーだけ、🩺体調は健康管理室（團野さん）だけに表示されます。<br>・宿題は、この端末で出した宿題が表示されます。</p></div>`;
   v.querySelector('#subback').onclick=()=>{tab='guild';render();window.scrollTo(0,0)};
   v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{BD.f=b.dataset.f;drawBoard()});
