@@ -341,7 +341,10 @@ async function gLoad(force){if(G.busy||(!force&&(kqFresh('hwG')||Date.now()-G.at
  try{const d=fs(),[a,b]=await Promise.all([d.collection('hw').where('uid','==',uid()).get(),d.collection('hwRep').where('uid','==',uid()).get()]),L=[],R=[];
   a.forEach(x=>{const h=Object.assign({id:x.id},x.data());if(fromCoach(h,myCoach()))L.push(h)});b.forEach(x=>R.push(Object.assign({id:x.id},x.data())));
   L.sort((p,q)=>(q.t||0)-(p.t||0));R.sort((p,q)=>(q.t||0)-(p.t||0));G.L=L;G.R=R;G.err='';G.at=Date.now();kqMark('hwG');award();expPop(L.filter(h=>over(h)&&Date.now()-dueT(h.due)<8*D),'g')}
- catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw()}
+ catch(e){console.warn('hw',e);G.err='読みこめませんでした'}G.busy=0;gDraw();gBadge()}
+// 上の［宿題］の数字（2026-12-03 MITSUさん）：数え方は hwcount.js の kqHwCount.yet だけ。どのページを見ていても直す（前は冒険者ページを開いた時しか直らず、古い数字が残った）
+function gBadge(){if(!isG()||!G.L)return;const hb=document.getElementById('hwBtn');if(!hb)return;const y=kqHwCount.yet((G.L||[]).filter(liveH),G.R||[]);
+ const h=y?`宿題 <i class="nbadge in" title="いまやる宿題（まだの分）">${y}</i>`:'宿題';if(hb.innerHTML!==h)hb.innerHTML=h}
 // スタンプの EXP は、ゲスト本人の端末で1回だけ
 function award(){const m=typeof me==='function'?me():null;if(!m||m.tr)return;const A=awarded();const nw=G.R.filter(r=>r.st==='stamped'&&!A.includes(r.id));if(!nw.length)return;let xp=0;
  nw.forEach(r=>{A.push(r.id);const s=skOf(r),x=Math.min(100,+r.xp||s[2]);xp+=x;try{gain(m,'grit',x,`${r.stT||'トレーナー'}さんから宿題「${line1(r.text).slice(0,40)}」に${s[0]}「${s[1]}」スタンプ！`,{by:'trainer',tn:r.stT||'トレーナー'})}catch(e){console.warn(e)}});
@@ -353,7 +356,7 @@ async function did(id){const h=(G.L||[]).find(x=>x.id===id);if(!h)return;if(!liv
  try{const r=await fs().collection('hwRep').add(it);G.R.unshift(Object.assign({id:r.id},it))}catch(e){alert('送れませんでした：'+(e.code||e.message));gDraw();return}
  // すぐ担当トレーナーへ（管理画面の💌・LINEメニューの「💌 ゲストから新着」。通数は使わない）
  if(h.tn&&h.tn!==OWNER_NAME)fs().collection('gMsgs').add({uid:uid(),gname:nm,dir:'g2t',from:nm,fromUid:uid(),owner:false,tr:h.tn,kind:'hw',text:`✅ 宿題を1回やりました！ スタンプをお願いします🌸\n${line1(h.text).slice(0,80)}`,t:Date.now(),readG:0,readT:{}}).then(r=>{/* 担当トレーナーのLINEメニュー💌＋スマホ通知 */if(window.kqLineNotify)kqLineNotify(r.id)}).catch(e=>console.warn(e));
- gDraw();cheer('did',{tn:h.tn||'',h})}
+ gDraw();gBadge();cheer('did',{tn:h.tn||'',h})}
 function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const v=document.getElementById('view');if(!v)return;
  const L=G.L||[],R=G.R||[],op=L.filter(liveH),past=L.filter(h=>!liveH(h));let d=document.getElementById('kqhwg');
  // 古い「トレーナーからの宿題」（この端末の中だけの見本データ）はゲストには出さない。宿題は上の1か所だけ（MITSUさん 2026-11-27）
@@ -364,16 +367,14 @@ function gDraw(){if(!isG()||typeof tab==='undefined'||tab!=='hero')return;const 
  const cnt=h=>{const rs=R.filter(r=>r.hid===h.id),st=rs.filter(r=>r.st==='stamped'),w=rs.length-st.length,td=rs.filter(r=>ymd(r.t)===ymd(Date.now())).length;
   const lw=rs.find(r=>r.st==='wait'&&Date.now()-(r.t||0)<12*36e5);
   return `${lw?`<div class="kqgok">✅ ${hm(lw.t)} に「1回やった！」を${E(h.tn||'トレーナー')}さんへ送りました（届いています）</div>`:''}<div class="kqgcnt">これまで <b>${rs.length}回</b>${td?`（今日 ${td}回）`:''}　${st.length?st.slice(0,12).map(r=>skOf(r)[0]).join(''):''}${w?` <small>スタンプ待ち ${w}</small>`:''}</div>`};
- d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}${op.length?(()=>{const y=op.filter(h=>!R.some(r=>r.hid===h.id)).length;return y?`<small class="kqyet">まだやっていない ${y}</small>`:'<small class="kqyet ok">ぜんぶ1回以上やりました！</small>'})():''}</div>
-  ${op.length?op.map(h=>`<div class="card kqgc"><div class="kqgw">${E(h.tn||'トレーナー')}さんより・${md(h.t)} ${dueTag(h)}</div><div class="kqgt">${E(h.text)}</div>${cnt(h)}
+ d.innerHTML=`<div class="kqhwgh">📝 トレーナーからの宿題${op.length?` <b>${op.length}</b>`:''}${op.length?(()=>{const y=kqHwCount.yet(op,R);return y?`<small class="kqyet">まだ ${y}（上の［宿題］の数字）</small>`:'<small class="kqyet ok">いまやる分は、ぜんぶやりました！</small>'})():''}</div>
+  ${op.length?op.map(h=>`<div class="card kqgc"><div class="kqgw">${E(h.tn||'トレーナー')}さんより・${md(h.t)} ${dueTag(h)}</div><div class="kqgt">${E(h.text)}</div>${cnt(h)}${kqHwCount.todo(h,R)?'':`<div class="kqgdone">✅ ${kqHwCount.per(h)?kqHwCount.per(h)+'の分は':''}やりました（数字から外れました）</div>`}
    <div class="kqgb"><button type="button" class="kqrec" data-kqrec="${E(h.id)}">✏ 宿題の記録をつける</button><button type="button" class="btn-main" data-kqdid="${E(h.id)}">✅ 1回やった！</button></div></div>`).join(''):`<div class="card muted kqg0">今出ている宿題はありません。よくがんばりました！</div>`}
   <small class="muted kqgn">1回やるたびに［✅ 1回やった！］を押すと、すぐ担当トレーナーに届いて、スタンプでEXPがもらえます。「📅 ○/○まで」は、その日まで続ける宿題という意味です（その日までは何回やってもOK。期限がすぎると「これまでの宿題」に移ります）。［✏ 記録をつける］でトレーニングの記録もできます。</small>
   ${past.length?`<details class="kqpast"><summary>これまでの宿題（${past.length}）</summary>${past.map(h=>`<div class="kqpi"><span>✔</span><span>${E(line1(h.text))}<small>${md(h.t)}・${E(h.tn||'')}・${R.filter(r=>r.hid===h.id).length}回${over(h)?'・⏰ 期限で終了':''}</small></span></div>`).join('')}</details>`:''}`;
  d.querySelectorAll('[data-kqdid]').forEach(b=>b.onclick=()=>{b.disabled=true;did(b.dataset.kqdid)});
  d.querySelectorAll('[data-kqrec]').forEach(b=>b.onclick=()=>{const h=L.find(x=>x.id===b.dataset.kqrec);window.kqRecHw=1;logType=recType(h&&h.text);tab='log';render();window.scrollTo(0,0)});
- // 2026-11-30 MITSUさん「一回やったらトップの数字は消える方がわかりやすい」：上の［宿題］の数は、まだ1回もやっていない宿題だけ
- const yet=op.filter(h=>!R.some(r=>r.hid===h.id)).length;
- const hb=document.getElementById('hwBtn');if(hb)hb.innerHTML=yet?`宿題 <i class="nbadge in" title="まだやっていない宿題">${yet}</i>`:'宿題'}
+ gBadge()}
 // その月の宿題の提出（hana.js の「今月がんばりました式典」で使う。読みこみずみの分だけ・読みこみは増やさない）
 // 宿題の数＝その月に出ていた宿題（その月より前に出て、まだ終わっていない宿題も入れる）。提出＝その宿題に、その月に1回以上「やった！」の報告があること。
 // まだ読みこめていない時は null（決めない）。
@@ -403,7 +404,7 @@ const css=document.createElement('style');css.textContent=`
 .kqtx{white-space:pre-wrap;max-height:7.5em;overflow:auto;font-size:13px}
 .kqrc{margin-bottom:2px}.kqsk{display:flex;gap:6px;margin-top:8px}.kqskb{flex:1;border:2px solid #f2c230;background:#fffbea;border-radius:12px;padding:6px 2px;font-size:13px;font-weight:700;color:#5a4200;display:flex;flex-direction:column;align-items:center;line-height:1.3}
 .kqskb span{font-size:26px}.kqskb b{font-weight:700;word-break:keep-all}.kqskb small{font-size:11px;color:#8a6a00;font-weight:600}.kqskb.hana{border-color:#f2a0b8;background:#fff0f5}.kqskb.king{border-color:#e8a33c;background:#fff6e4}.kqskb:disabled{opacity:.5}
-.kqyet{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:#b5472a;background:#fff3e6;border-radius:10px;padding:1px 8px}.kqyet.ok{color:#2f7a3a;background:#eaf7e8}.kqnosee{font-size:12px;color:#8a5a00;background:#fff8e1;border-radius:8px;padding:3px 8px;margin-top:4px}.kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
+.kqyet{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:#b5472a;background:#fff3e6;border-radius:10px;padding:1px 8px}.kqyet.ok{color:#2f7a3a;background:#eaf7e8}.kqgdone{font-size:13px;font-weight:700;color:#2f7a3a;background:#eaf7e8;border-radius:8px;padding:3px 8px;margin-top:4px;display:inline-block}.kqnosee{font-size:12px;color:#8a5a00;background:#fff8e1;border-radius:8px;padding:3px 8px;margin-top:4px}.kqmine{margin:10px 0}.kqmine summary,.kqpast summary{cursor:pointer;font-weight:700;padding:6px 2px}.kqmi{margin-top:6px;font-size:14px}.kqsti{font-size:12px;font-weight:700}
 .kqmb{display:flex;gap:8px;margin-top:6px}.kqundo{font-size:12px;padding:4px 10px;border:1px solid #d9b2a8;background:#fff;border-radius:8px;color:#b3402a}
 .kqdue{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eef6ea;color:#2f7d32}.kqdue.today{background:#fff3d6;color:#a86400}.kqdue.over{background:#ffe6e0;color:#b3402a}.kqdue.n{background:#f1f3f1;color:#6a746a}
 .kqold{margin-top:22px}h2.kqoldh{display:none!important}
@@ -435,6 +436,6 @@ document.head.appendChild(css);
 
 const _r=render;render=function(){const r=_r.apply(this,arguments);
  try{if(isTr()&&tab==='guild'){tDraw();tLoad();setTimeout(pDraw,0);setTimeout(pDraw,400)}else if(isTr())tBadge();
-  if(isG()){if(tab==='hero')gDraw();gLoad();streakCheer();gymCheer()}}catch(e){console.warn('hw',e)}return r};
+  if(isG()){if(tab==='hero')gDraw();gBadge();gLoad();streakCheer();gymCheer()}}catch(e){console.warn('hw',e)}return r};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{gymCheer()}catch(e){}try{if(isTr()&&tab==='guild')tLoad();if(isG())gLoad()}catch(e){}});
 })();

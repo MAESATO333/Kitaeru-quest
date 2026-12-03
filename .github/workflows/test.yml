@@ -1,0 +1,13 @@
+name: テスト
+# PRを出した時・mainに入れた時に動く。✗ があれば PR に赤い印が出る（公開の許可を出す前に見る）
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: テスト（宿題の数字の数え方など）
+        run: for f in tests/*.test.js; do TZ=Asia/Tokyo node "$f" || exit 1; done
