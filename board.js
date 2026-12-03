@@ -133,7 +133,7 @@ async function loadBoard(force){if(!isTr()||BD.busy)return;if(!force&&(kqFresh('
    safe(async()=>{const from=dkey(Date.now()-6*864e5);const q=await db().collection('meals').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();if(!x.uid)return;(o[x.uid]=o[x.uid]||[]).push(x)});BD.meals=o},'カロリー美人'),
    safe(async()=>{const from=dkey(Date.now()-120*864e5);const q=await db().collection('body').where('d','>=',from).get();const o={};q.forEach(d=>{const x=d.data();const k=x.uid||(x.gid?'r:'+x.gid:'n:'+nz(x.gname));(o[k]=o[k]||[]).push(x)});BD.body=o},'からだ美人'),
    safe(async()=>{const q=await db().collection('shifts').where('date','==',td).get();const a=[];q.forEach(d=>{const x=d.data();if(x.kind==='task')a.push(Object.assign({id:d.id},x))});BD.tk=a},'予定表'),
-   safe(async()=>{const d=await db().collection('shifts').doc('_gname').get();BD.gmap=(d.exists&&d.data().map)||{}},'ゲストの名前あわせ'),
+   safe(async()=>{if(window.kqGMapAll){BD.gmap=await window.kqGMapAll();return}const d=await db().collection('shifts').doc('_gname').get();BD.gmap=(d.exists&&d.data().map)||{}},'ゲストの名前あわせ'),
    (async()=>{try{const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:await AUTH.user.getIdToken(),from:td,to:td})});const j=await r.json().catch(()=>({}));BD.gev=j.ok&&Array.isArray(j.items)?j.items.filter(g=>g.date===td):[];BD.gevErr=j.failed&&j.failed.length?j.failed.join('、'):(j.ok?'':(j.error==='quota'?'読み込みの上限（17時ごろに戻ります）':'読めませんでした'))}catch(e){console.warn('Googleカレンダー',e);BD.gev=[];BD.gevErr='通信できませんでした'}})(),
    (window.kgMe&&kgMe())?safe(async()=>{const q=await kqCol('kango');const a=[];q.forEach(d=>a.push(d.data()));BD.kk=a},'看護記録'):null
   ]);
