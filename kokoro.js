@@ -240,6 +240,8 @@ function css(){if(document.getElementById('kkrcss'))return;const st=document.cre
 .kkadm .kkhint{font-size:12.5px;color:#555;margin-top:4px;line-height:1.5}.kkadm .kksum{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}.kkadm .kksum span{font-size:12px;background:#f3f3f3;border-radius:8px;padding:3px 7px}
 .kkadm .kkf{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.kkadm .kkf button{width:auto;display:inline-block;margin:0;border:1px solid #ccc;background:#fff;border-radius:9px;padding:4px 9px;font-size:12px;cursor:pointer}.kkadm .kkf button.on{background:#5aa52a;color:#fff;border-color:#5aa52a}
 .kkchart{width:100%;height:auto;display:block;margin-top:5px}
+/* 成長カルテ・健康管理室のカルテは1人分だけなので、横はばいっぱいに（2026-12-03 MITSUさん①） */
+.kkadm .kkl.kkone{grid-template-columns:1fr}.kkadm .kkl.kkone .kkg{max-width:none}
 .kkline{display:block;margin:4px 0;padding:6px 10px;border-radius:10px;background:#f6f0fb;color:#5b3a8a;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #dccbee;text-align:left;width:100%;box-sizing:border-box}
 `;document.head.appendChild(st)}
 
@@ -392,7 +394,7 @@ async function karteMood(box,g){if(!box||!g)return;css();let x=null;
   if(g.uid&&ready()){try{const d=await FS().doc('mood/'+g.uid).get();if(d.exists)x=Object.assign({uid:g.uid},d.data())}catch(e){}}
   else if(g.local){const m=(S.members||[]).find(y=>y.id===g.local);if(m&&(m.mood||[]).length)x={name:m.name,list:m.mood,help:m.moodHelp}}
   const s=document.createElement('div');s.className='kkadm';s.style.marginTop='10px';
-  s.innerHTML=`<div class="hnt">🌈 こころの天気（感情22段階）</div>${x&&(x.list||[]).length?`<div class="kkl">${guestHTML(Object.assign({name:g.name},x),1)}</div>`:'<p class="muted" style="font-size:13px">まだ気持ちの記録はありません。</p>'}`;
+  s.innerHTML=`<div class="hnt">🌈 こころの天気（感情22段階）</div>${x&&(x.list||[]).length?`<div class="kkl kkone">${guestHTML(Object.assign({name:g.name},x),1)}</div>`:'<p class="muted" style="font-size:13px">まだ気持ちの記録はありません。</p>'}`;
   box.appendChild(s)}
 
 // ---------- 描画のたびに ----------
