@@ -297,6 +297,8 @@ function vClock(){const k=today(),w=myWork(k),s=stOf(w),L=ST_L[s],me0=TNm();cons
   ${vClockTop()}
   <div class="ksc"><h3>📅 わたしの今日の予定</h3>
    ${sh.length?sh.map(x=>`<div>${shiftLabel(x)}</div>`).join(''):'<div class="ksnote" style="margin:0">今日のシフトは入っていません（📅 スケジュールで入れられます）</div>'}
+   ${(()=>{/* 2026-12-03 MITSUさん「佐々木美香のGoogleと連携ができてない」：予定表の自分の予定（取り込んだ予定・📅Googleカレンダー）もここに出す */const L=allItems(me0,k).filter(i=>!i.bk);
+     return L.length?`<ul class="ksl">${L.map(i=>`<li><b>${i.allDay?'終日':E(i.s)}</b><span>${i.g?'📅':''}${i.pk&&PM[i.pk]?PM[i.pk][0]:''}${E(i.text)}${i.pl?'　'+E(i.pl):''}${i.e&&!i.allDay?`<br><small>〜${E(i.e)}</small>`:''}</span></li>`).join('')}</ul>`:''})()}
    ${nextB?`<div class="ksmsg" style="background:#fffbe6;border-color:#f6c445">⏭ 次は <b>${E(nextB.time)}</b> ${E(nextB.gname||'')}さん（${E(PK(nextB.prog))}${ONL(nextB.studio)?'・💻オンライン':''}）　あと${Math.max(0,Math.round((at(k,nextB.time)-now())/6e4))}分</div>`:''}
    ${bks.length?`<ul class="ksl">${bks.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）<br><small>${ONL(b.studio)?'💻 オンライン':'🏠 '+E(b.studio||'')}　${b.st==='rai'?'✅ 来館':b.st==='fu'?'✕ 不在':b.st==='kaku'?'本予約':'仮予約・承認まち'}</small></span></li>`).join('')}</ul>`:'<div class="ksnote">今日のトレーニング予約（担当）はありません</div>'}
   </div>
@@ -383,7 +385,7 @@ function allItems(n,k){const it=[];
   // Googleカレンダーの予定：キタエルの予約・予定と同じ開始時刻のものは同じ予定なので出さない（二重にしない）
   const used=new Set(it.map(i=>toMin(i.s||'0:00')));
   const gids=new Set(taskOf(n,k).map(t=>t.gid).filter(Boolean));
-  gevOf(n,k).forEach(g=>{if(gids.has(g.id+':'+g.date)||(!g.allDay&&used.has(toMin(g.s)))||(g.allDay&&it.some(i=>i.allDay&&i.text===g.text)))return;it.push({s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:g.text,pl:'',g:1,allDay:g.allDay,pk:progKey(g.text)})});
+  gevOf(n,k).forEach(g=>{if(gids.has(g.id+':'+g.date)||(!g.allDay&&used.has(toMin(g.s)))||(g.allDay&&it.some(i=>i.allDay&&i.text===g.text)))return;it.push({s:g.allDay?'':g.s,e:g.allDay?'':g.e,text:gApply(g.text,D.gname||{}),pl:'',g:1,allDay:g.allDay,pk:progKey(g.text)})});
   return it.sort((a,b)=>(a.allDay?-1:toMin(a.s))-(b.allDay?-1:toMin(b.s)))}
 const gevOf=(n,k)=>(D.gev||[]).filter(g=>g.date===k&&same(g.n,n));
 // 2026-11-28 MITSUさん「各項目が1行でおさまり、見た目がスッキリ」：時刻・名前・場所・✕を1行に。長い文は「…」で切り、押すと全文が出る（自分の予定は押すと直せる）
@@ -432,14 +434,17 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     await load(1);say(`📥 ${n}件の予定を取り込みました`);draw();alert(`📥 ${n}件の予定を取り込みました`)}
   catch(e){const pd=(e.code||'').includes('permission');alert('取り込めませんでした：'+(e.code||e.message||e)+(pd?'\n\nFirestoreのルールがまだ古いままのようです。新しいルール（firestore_rules_test_touroku.txt）を貼りかえて［公開］してから、もう一度押してください。':''))}finally{btn.disabled=false;btn.textContent=lab}}
 // 漢字は旧字・異体字（藤﨑の「﨑」など、互換漢字 F900-FAFF・拡張A 3400-4DBF）も名前に入れる（2026-11-27 「藤﨑智美さん」が「智美」だけになっていた）
-const G_NAME_RE=/([\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF々〆ヵヶぁ-んァ-ヶー]{2,10})[ 　]?(さん|様|さま|サン)/g;
-const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x));
+// 2026-12-03 佐々木美香トレーナーのカレンダーは「白石由希　第1」「内山かおり　３B」のように「さん」がない：場所（3B・第1・4F）の前の名前もゲスト名として読む
+const G_PL='(?:3B|３B|３Ｂ|3Ｂ|第[1１一]|4F|４F|４Ｆ|4Ｆ)';
+const G_NAME_RE=new RegExp('([\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF々〆ヵヶぁ-んァ-ヶー]{2,10})(?:[ 　]?(さん|様|さま|サン)|(?<!さん|様|さま|サン)[ 　]+(?='+G_PL+'))','g');
+const gNames=t=>[...String(t||'').matchAll(G_NAME_RE)].map(m=>m[1]).filter(x=>!/^[ァ-ヶー]+$/.test(x)&&!NOT_TR.test(x)&&!/体験|見学|予約|トレ|レッスン/.test(x));
 // 社員・トレーナー・看護師の名前はカタカナにしない（2026-11-27 MITSUさん「社員、トレーナー、看護師は普通の名前。ゲストのみカタカナ」）
 //   トレーナー名簿（TRAINERS）の姓名・下の名前（名簿の名前の終わりと同じ）・よく使う呼び名は、名前あわせに出さない。名前あわせで「社員」にした名前は map に '=' で残す
 const G_STAFF_NICK=['ゆきい','ゆきぃ','ゆっきー','ミツ','みつ','ミツさん'];
 function gIsStaff(n){const x=nz(n);if(!x)return false;if(G_STAFF_NICK.includes(x))return true;
   return [...STAFF(),typeof SITE_ADMIN!=='undefined'?SITE_ADMIN:''].map(nz).filter(Boolean).some(t=>t===x||(x.length>=2&&t.endsWith(x)))}
-function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]&&map[n]!=='='&&!gIsStaff(n)?map[n]+'さん':all)}
+function gApply(t,map){return String(t||'').replace(G_NAME_RE,(all,n,sfx)=>map[n]&&map[n]!=='='&&!gIsStaff(n)?map[n]+'さん'+(sfx?'':'　'):all)}
+window.kqGApply=gApply;
 // ゲストの名前あわせ：カレンダーの漢字の名前 → キタエルのゲスト名（下の名前のカタカナ。同じ名前の人がいる時だけ「名字の頭文字・名前」＝T・ユウコ、2026-11-29 MITSUさん）
 //   漢字の読みは自動では決められないので、代表者が1回だけ入れる（ひらがなで打ってもカタカナに直す）。対応は shifts/_gname {map} に残し、次からは自動。
 //   空のままの名前は置きかえない。「3B」などの場所や「体験」は名前の外なのでそのまま残る。
@@ -518,14 +523,14 @@ function taskForm(o0){o0=o0||{};const ed=o0.edit||null,me0=TNm(),k=ed?ed.date:(o
 //   数えるもの：予約（来館・遅刻、または過ぎた本予約。欠席・キャンセルは数えない）＋ 予定（今日まで・欠席/キャンセルでない・種類マークか入室マークか「〇〇さん」があるもの）
 //   代表者は番付に入れない（ルール8）。読み込みは増やさない（すでに読んだ予約・予定で数える）
 const TR_XP=10,GU_XP=30,BANZ=['横綱','大関','関脇','小結'];
-const tkGuest=t=>{const m=String(t||'').match(/([^\s　（(]{1,12})[ 　]?(さん|様|さま)/);return m?nz(m[1]):''};
+const tkGuest=t=>{const m=String(t||'').match(/([^\s　（(]{1,12})[ 　]?(さん|様|さま)/);if(m)return nz(m[1]);const g=gNames(t)[0];return g?nz(g):''};/* 2026-12-03 「白石由希　第1」のように「さん」がない予定も、場所の前の名前をゲストとして数える */
 // 2026-11-30 佐々木美香トレーナー「スケジュールが同期されたが、私のトレーニング数・時間が数えられない」：
 //   ① 予定の文に、知っているゲストの名前（担当ゲスト一覧の名前・名前あわせの漢字の名前）があればトレーニングとして数える（「さん」がなくても）
 //   ② まだ取り込んでいないGoogleカレンダーの予定（📅、見るだけ）も、同じ決まりで数える（取り込んだ予定・予約と同じ日・同じ時刻のものは2重にしない）
 //   ③ 数えなかった自分の予定は、成績の下に「数えていない予定」として出す（予定を押して「トレーニングの種類」をえらぶと数える）
 const NOT_TR=/^(休|休憩|有休|有給)|会議|ミーティング|MTG|mtg|研修|打ち?合わ?せ|面談|面接|掃除|清掃|買い?出し|チラシ|ポスティング|勉強会|移動|休み|病院|通院|歯医者|ランチ|昼食|お昼/;
 function gKnown(){if(D._gk&&D._gk.at===D.at)return D._gk.L;const L=new Set();(D.gs||[]).forEach(g=>{const n=nz(g&&g.name);if(n.length>=2&&!gIsStaff(n))L.add(n)});Object.entries(D.gname||{}).forEach(([k,v])=>{if(v==='=')return;[k,v].forEach(x=>{x=nz(x);if(x.length>=2&&!gIsStaff(x))L.add(x)})});D._gk={at:D.at,L:[...L]};return D._gk.L}
-const trLike=t=>{const x=String(t.text||'');if(NOT_TR.test(x))return false;if(t.prog||progKey(x)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(x))return true;const n=nz(x);return gKnown().some(g=>n.includes(g))};
+const trLike=t=>{const x=String(t.text||'');if(NOT_TR.test(x))return false;if(t.prog||progKey(x)||['rai','late'].includes(t.mk)||/(さん|様|さま)/.test(x)||new RegExp(G_PL).test(x))return true;const n=nz(x);return gKnown().some(g=>n.includes(g))};
 function trItems(name,mon,all){const td=today(),bk=(D.bkAll||D.bk).filter(b=>same(b.tr,name)&&b.date&&b.date.startsWith(mon)&&bkDone(b)&&b.st!=='fu');
   const mine=D.shifts.filter(t=>t.kind==='task'&&same(t.name,name)&&t.date&&t.date.startsWith(mon)&&t.date<=td&&!['fu','cxl'].includes(t.mk));
   const tk=mine.filter(trLike),skip=mine.filter(t=>!trLike(t)&&!/^(休|休憩)/.test(t.text||''));
