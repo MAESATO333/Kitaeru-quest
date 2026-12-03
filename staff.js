@@ -77,7 +77,7 @@ async function load(force){if(!isTr()||D.busy)return;if(!force&&(kqFresh('staff'
    safe(async()=>{D.gThanks=await all(db().collection('gThanks').where('date','>=',addD(td,-400)))},'ゲストからのありがとう'),
    safe(async()=>{D.bkMine=(await all(db().collection('bookings').where('tr','==',TNm()))).filter(b=>!['tori','cxl'].includes(b.st))},'わたしの担当'),
    safe(async()=>{D.gs=await all(db().collection('guests'))},'担当ゲスト'),
-   safe(async()=>{const d=await db().collection('shifts').doc('_gname').get();D.gname=(d.exists&&d.data().map)||{}},'ゲストの名前あわせ'),
+   safe(async()=>{D.gname=await gMapAll()},'ゲストの名前あわせ'),
    safe(async()=>{D.body=await all(db().collection('body').where('d','>=',addD(td,-60)))},'からだ美人'),
    safe(async()=>{D.skills=await all(db().collection('skills'))},'スキルの木'),
    safe(async()=>{D.quest=await all(db().collection('squest'))},'クエスト'),
@@ -296,11 +296,14 @@ function vClock(){const k=today(),w=myWork(k),s=stOf(w),L=ST_L[s],me0=TNm();cons
   </div>
   ${vClockTop()}
   <div class="ksc"><h3>📅 わたしの今日の予定</h3>
-   ${sh.length?sh.map(x=>`<div>${shiftLabel(x)}</div>`).join(''):'<div class="ksnote" style="margin:0">今日のシフトは入っていません（📅 スケジュールで入れられます）</div>'}
-   ${(()=>{/* 2026-12-03 MITSUさん「佐々木美香のGoogleと連携ができてない」：予定表の自分の予定（取り込んだ予定・📅Googleカレンダー）もここに出す */const L=allItems(me0,k).filter(i=>!i.bk);
+   ${(()=>{/* 2026-12-03 MITSUさん「佐々木美香のGoogleと連携ができてない」：予定表の自分の予定（取り込んだ予定・📅Googleカレンダー）もここに出す
+      2026-12-03 MITSUさん「予定が出ているのに『シフトは入っていません』『予約はありません』と書いてあって分かりにくい」→ 予定が1つでもあれば「ない」の文は出さない */
+     const L=allItems(me0,k).filter(i=>!i.bk),none=!sh.length&&!bks.length&&!L.length,hasG=L.some(i=>i.g||gNames(i.text).some(n=>!gIsStaff(n)));
+     return `${sh.length?sh.map(x=>`<div>${shiftLabel(x)}</div>`).join(''):''}${none?'<div class="ksnote" style="margin:0">今日の予定はありません（📅 スケジュールで入れられます）</div>':`<div class="ksnote" style="margin:0 0 4px">今日の予定 ${L.length+bks.length}件${hasG?'（📅＝Googleカレンダー）':''}</div>`}${hasG?'<button type="button" class="ksbtn w sm" data-act="gimport" data-mine="1">📥 わたしのGoogleカレンダーを取り込む（名前をカタカナに）</button>':''}`})()}
+   ${(()=>{const L=allItems(me0,k).filter(i=>!i.bk);
      return L.length?`<ul class="ksl">${L.map(i=>`<li><b>${i.allDay?'終日':E(i.s)}</b><span>${i.g?'📅':''}${i.pk&&PM[i.pk]?PM[i.pk][0]:''}${E(i.text)}${i.pl?'　'+E(i.pl):''}${i.e&&!i.allDay?`<br><small>〜${E(i.e)}</small>`:''}</span></li>`).join('')}</ul>`:''})()}
    ${nextB?`<div class="ksmsg" style="background:#fffbe6;border-color:#f6c445">⏭ 次は <b>${E(nextB.time)}</b> ${E(nextB.gname||'')}さん（${E(PK(nextB.prog))}${ONL(nextB.studio)?'・💻オンライン':''}）　あと${Math.max(0,Math.round((at(k,nextB.time)-now())/6e4))}分</div>`:''}
-   ${bks.length?`<ul class="ksl">${bks.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）<br><small>${ONL(b.studio)?'💻 オンライン':'🏠 '+E(b.studio||'')}　${b.st==='rai'?'✅ 来館':b.st==='fu'?'✕ 不在':b.st==='kaku'?'本予約':'仮予約・承認まち'}</small></span></li>`).join('')}</ul>`:'<div class="ksnote">今日のトレーニング予約（担当）はありません</div>'}
+   ${bks.length?`<ul class="ksl">${bks.map(b=>`<li><b>${E(b.time)}</b><span>${E(b.gname||'')}さん　${E(PK(b.prog))}（${+b.min||60}分）<br><small>${ONL(b.studio)?'💻 オンライン':'🏠 '+E(b.studio||'')}　${b.st==='rai'?'✅ 来館':b.st==='fu'?'✕ 不在':b.st==='kaku'?'本予約':'仮予約・承認まち'}</small></span></li>`).join('')}</ul>`:''}
   </div>
   <div class="ksc"><h3>👥 いま出勤しているスタッフ（${nowL.length}人）</h3>
    ${nowL.length?`<ul class="ksl">${nowL.map(n=>`<li><b style="color:${n.st==='brk'?'#f39a1e':'#3f7d20'}">${n.st==='brk'?'☕休憩':'出勤中'}</b><span>${E(n.name)}さん${n.place==='online'?'　💻':''}　<small>${hm(n.t)}〜</small></span></li>`).join('')}</ul>`:'<div class="ksnote" style="margin:0">まだだれも出勤していません</div>'}
@@ -399,7 +402,7 @@ function allCol(n,k,forPrint){const sh=shiftOf(n,k),it=allItems(n,k);
   return `<div class="ksall-c"><div class="ksall-h">${E(n)}${add}${head?`<small>${E(head)}</small>`:''}</div><ul>${it.length?it.map(li).join(''):'<li class="none">—</li>'}</ul></div>`}
 function vAll(){const td=today(),k=X.date||td;
   return `<div class="ksbar"><button type="button" class="nav" data-mv="-1" aria-label="前の日">‹</button><b>${jpDay(k)}${isClosed(k)?'（定休日）':''}${k===td?'　今日':''}</b><button type="button" class="nav" data-mv="1" aria-label="次の日">›</button>${k!==td?'<button type="button" data-mv="0">今日</button>':''}</div>
-   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button><button type="button" class="ksbtn w sm" data-act="allbig" aria-pressed="${X.big?'true':'false'}">${X.big?'🔎 もとの大きさ':'🔍 拡大して見る'}</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（代表者だけ）</button>':''}</div>
+   <div class="ksbar"><button type="button" class="ksbtn sm" data-act="tkadd">＋ 予定を入れる</button><button type="button" class="ksbtn w sm" data-act="tkcopy">📄 前の週の同じ曜日からコピー</button><button type="button" class="ksbtn g sm" data-act="allprint">🖨 印刷・PDF</button><button type="button" class="ksbtn w sm" data-act="allbig" aria-pressed="${X.big?'true':'false'}">${X.big?'🔎 もとの大きさ':'🔍 拡大して見る'}</button>${isOwn()?'<button type="button" class="ksbtn sm" data-act="gimport" style="background:#4a6a8a">📥 社員のGoogleカレンダーから取り込む（みんなの分）</button>':`<button type="button" class="ksbtn sm" data-act="gimport" data-mine="1" style="background:#4a6a8a">📥 わたしのGoogleカレンダーを取り込む</button>`}</div>
    <div class="ksall${X.big?' big':''}">${STAFF().map(n=>allCol(n,k)).join('')}</div>
    <div class="ksleg">${Object.values(PM).map(([m,l])=>`<span>${m}${l}</span>`).join('')}<br>${['rai','late','fu','cxl'].map(k=>`<span><b class="mk mk-${k}">${SM[k][2]}</b>${SM[k][1]}</span>`).join('')}<span>📅Googleカレンダー</span></div>
    ${rankBox()}
@@ -409,11 +412,11 @@ function vAll(){const td=today(),k=X.date||td;
 // 📥 社員それぞれのGoogleカレンダーの予定を、キタエルの「予定」（shifts kind:'task'）として、その人の列に移す（代表者だけ。2026-11-27 MITSUさん「全てキタエル・クエストに移動し、担当トレーナーに振り分けて」）
 //   だれの予定かは、どのカレンダーか（司令塔 /gcal ④の「名前,カレンダーID」）で決める。何回押しても同じ予定は2回入らない（gid＝Googleの予定ID:日付）。
 //   キタエルの予約・予定と同じ日・同じ開始時刻のものは入れない（二重にしない）。範囲は30日前〜120日先。
-async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30),to=addD(td,120),staff=STAFF();
+async function gImport(btn,mine){if(!isOwn())mine=true;const td=today(),from=addD(td,-30),to=addD(td,120),staff=STAFF();
   btn.disabled=true;const lab=btn.textContent;btn.textContent='⏳ Googleカレンダーを読んでいます…';
   try{const t=await AUTH.user.getIdToken(),items=[],failed=new Set();
     for(let a=from;a<=to;a=addD(a,60)){const b=addD(a,59)<to?addD(a,59):to;const r=await fetch(GCAL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fb_token:t,from:a,to:b})});const j=await r.json().catch(()=>({}));
-      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':j.error==='quota'?'キタエルのデータベース（Firestore）の、今日の無料の読み込み回数が上限に達しています。毎日17時ごろに元に戻るので、そのあとにもう一度押してください。':j.error==='not_trainer'?'トレーナーとして確かめられませんでした。一度ログアウトして、ログインし直してください。':j.error==='login'?'Googleカレンダーの係の鍵が使えません（司令塔の /gcal の①を確かめてください）。':'Googleカレンダーを読めませんでした（'+(j.error||r.status)+'）')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]))}
+      if(!j.ok){throw new Error(j.off?'取り込むカレンダーがまだ登録されていません（司令塔の /gcal の④）':j.error==='quota'?'キタエルのデータベース（Firestore）の、今日の無料の読み込み回数が上限に達しています。毎日17時ごろに元に戻るので、そのあとにもう一度押してください。':j.error==='not_trainer'?'トレーナーとして確かめられませんでした。一度ログアウトして、ログインし直してください。':j.error==='login'?'Googleカレンダーの係の鍵が使えません（司令塔の /gcal の①を確かめてください）。':'Googleカレンダーを読めませんでした（'+(j.error||r.status)+'）')}(j.failed||[]).forEach(x=>failed.add(x));items.push(...(j.items||[]).filter(g=>!mine||same(g.n,TNm())))}
     const all=(q)=>q.get().then(s=>{const x=[];s.forEach(d=>x.push(d.data()));return x});
     const sh=await all(db().collection('shifts').where('date','>=',from).where('date','<=',to)),bk=(await all(db().collection('bookings').where('date','>=',from).where('date','<=',to))).filter(x=>!['tori','cxl'].includes(x.st));
     const have=new Set(sh.map(x=>x.gid).filter(Boolean)),todo=[];
@@ -425,7 +428,7 @@ async function gImport(btn){if(!isOwn())return;const td=today(),from=addD(td,-30
     const gm=await gNameMap(todo);if(gm===null)return;
     todo.forEach(x=>{x.text=gApply(x.text,gm)});
     // 新しい予定がない時は、取り込みずみの予定の名前をカタカナに直す（2026-11-27 ボタンを1つにまとめた。MITSUさんが灰色の［直す］を押して迷ったため）
-    if(!todo.length){btn.disabled=false;btn.textContent=lab;return await gFix(btn)}
+    if(!todo.length){btn.disabled=false;btn.textContent=lab;return await gFix(btn,mine)}
     const per={};todo.forEach(x=>per[x.name]=(per[x.name]||0)+1);
     if(!confirm(`${jpDay(from)}〜${jpDay(to)} の予定 ${todo.length}件を、キタエルの予定に移します。\n${Object.entries(per).map(([k,v])=>k+'：'+v+'件').join('\n')}${failed.size?'\n（読めなかった：'+[...failed].join('、')+'）':''}\nよろしいですか？`))return;
     // 2026-11-27 まとめて書く（100件ずつ）。1件ずつだと400件で数分かかり、止まったように見えたため
@@ -451,7 +454,13 @@ window.kqGApply=gApply;
 const kata=t=>String(t||'').trim().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
 //   保存先は shifts/_gname（トレーナーだけが読める。日付がないので予定の一覧には出ない）。kqcfg は会員も読めるので、ゲストの本名は置かない（前に kqcfg/gname に入った分はここへ移して消す）。
 const GNREF=()=>db().collection('shifts').doc('_gname');
-async function gMapLoad(){let map={};try{const d=await GNREF().get();map=(d.exists&&d.data().map)||{}}catch(e){console.warn('gname',e)}
+// 2026-12-03 MITSUさん「佐々木さんが［取り込む］の場所が分からない」：トレーナー本人も自分のカレンダーを取り込めるようにした。
+//   トレーナーの名前あわせは shifts/_gname_{本人ID}（kind:'gname'・name＝自分の名前。今のFirestoreルールのまま本人が書ける）に残し、読む時は代表者の _gname とあわせる（代表者の分が優先）
+const GNMY=()=>db().collection('shifts').doc('_gname_'+uid());
+async function gMapAll(){let map={};try{const q=await db().collection('shifts').where('kind','==','gname').get();q.forEach(d=>Object.assign(map,d.data().map||{}))}catch(e){console.warn('gname(trainer)',e)}
+  try{const d=await GNREF().get();Object.assign(map,(d.exists&&d.data().map)||{})}catch(e){console.warn('gname',e)}return map}
+window.kqGMapAll=gMapAll;
+async function gMapLoad(){let map=await gMapAll();if(!isOwn())return map;
   try{const o=await db().doc('kqcfg/gname').get();if(o.exists){map=Object.assign({},o.data().map||{},map);await GNREF().set({map,by:TNm(),byUid:uid(),t:Date.now()},{merge:true});await db().doc('kqcfg/gname').delete()}}catch(e){console.warn('gname move',e)}
   return map}
 async function gNameDialog(names,map,title,okLabel){
@@ -467,15 +476,15 @@ async function gNameDialog(names,map,title,okLabel){
       const by={};names.forEach(n=>{const v=m2[n];if(v&&v!=='=')(by[v]=by[v]||[]).push(n)});const dup=Object.entries(by).filter(([,v])=>v.length>1);
       if(dup.length&&!confirm('同じカタカナの名前になる人がいます：\n'+dup.map(([k,v])=>k+'（'+v.join('・')+'）').join('\n')+'\n同じ人なら［OK］。別の人なら［キャンセル］して、名字の頭文字をつけた形（例：T・ユウコ）にしてください。'))return;
       const b=o.querySelector('#gnok');b.disabled=true;
-      try{await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
+      try{if(isOwn())await GNREF().set({map:m2,by:TNm(),byUid:uid(),t:Date.now()},{merge:true});else{const mine={};names.forEach(n=>{if(m2[n])mine[n]=m2[n]});await GNMY().set({kind:'gname',name:TNm(),map:mine,by:TNm(),byUid:uid(),t:Date.now()},{merge:true})}}catch(e){alert('名前あわせを保存できませんでした：'+(e.code||e.message||e));b.disabled=false;return}
       o.remove();res(m2)}})}
 async function gNameMap(todo){const map=await gMapLoad();// まだカタカナが入っていない名前（前に「そのまま」にした名前も）を出す。2026-11-27 MITSUさん「全員ゲストなので全部カタカナに」
   const names=[...new Set(todo.flatMap(x=>gNames(x.text)))].filter(n=>!map[n]&&!gIsStaff(n)).sort((a,b)=>a.localeCompare(b,'ja'));if(!names.length)return map;
   return await gNameDialog(names,map,'👥 ゲストの名前あわせ（1回だけ）','保存して取り込みへ進む')}
 // 🔤 取り込みずみの予定のゲスト名を、あとから直す（代表者だけ。2026-11-27 MITSUさん「ゲストが正式なフルネーム。カタカナ表記に、名前のみを」）
 //   取り込んだ予定（gid あり）の、もとの文（otext。無ければ今の文）から名前を集め、名前あわせのあと文を書きかえる。何回でもやり直せる。
-async function gFix(btn){if(!isOwn())return;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
-  try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid)L.push({id:d.id,x})});
+async function gFix(btn,mine){if(!isOwn())mine=true;const td=today(),from=addD(td,-60),to=addD(td,180),lab=btn.textContent;btn.disabled=true;btn.textContent='⏳ 読んでいます…';
+  try{const L=[];(await db().collection('shifts').where('date','>=',from).where('date','<=',to).get()).forEach(d=>{const x=d.data();if(x.gid&&(!mine||same(x.name,TNm())))L.push({id:d.id,x})});
     const map0=await gMapLoad(),names=[...new Set(L.flatMap(r=>gNames(r.x.otext||r.x.text)))].filter(n=>!map0[n]&&!gIsStaff(n)).sort((a,b)=>a.localeCompare(b,'ja'));
     if(!L.length){alert('取り込める予定はありませんでした。');return}
     if(!names.length){alert(`✅ 取り込みずみの予定 ${L.length}件は、名前もそろっています。`);return}
@@ -879,7 +888,7 @@ function draw0(){if(tab!=='kqstaff')return;const v=document.getElementById('view
     else if(a==='mood'){const w=myWork(today());const stt={g:0,y:0};const o=ov(`<h3 style="text-align:center">💖 いまの気分</h3>${faces('g','からだの元気',G_L,0)}${faces('y','こころのやる気',Y_L,0)}<div class="ksf"><label>ひとこと（なくてもOK）<input id="ksw" maxlength="200"></label><button type="button" class="ksbtn" id="mok">記録する</button></div>`);bindFaces(o,stt);
       o.querySelector('#mok').onclick=async()=>{if(!stt.g&&!stt.y){alert('顔をえらんでね');return}stt.w=o.querySelector('#ksw').value.trim();o.remove();await saveMoti(w&&w.out?'out':'in',stt);await load(1);say('💖 気分を記録しました　+5EXP');if(stt.g<=2||stt.y<=2||NEG.test(stt.w||''))care();draw()}}
     else if(a==='shadd')shiftForm();
-    else if(a==='tkadd')taskForm();else if(a==='tkcopy')taskCopy();else if(a==='gimport')gImport(b);else if(a==='gfix')gFix(b);else if(a==='allprint')allPrint();
+    else if(a==='tkadd')taskForm();else if(a==='tkcopy')taskCopy();else if(a==='gimport')gImport(b,b.dataset.mine==='1');else if(a==='gfix')gFix(b);else if(a==='allprint')allPrint();
     else if(a==='allbig'){X.big=!X.big;try{localStorage.setItem('kq-allbig',X.big?'1':'0')}catch(e){}draw()}
     else if(a==='thx')thxForm();
     else if(a==='gadd'){const i=v.querySelector('#gnew'),x=i&&i.value.trim();if(!x)return;const g=D.goals.find(z=>z.mon===monOf(today()));try{await goalSave(((g&&g.items)||[]).concat([{x,done:false}]))}catch(e){alert('保存できませんでした：'+(e.code||e.message||e))}}});
