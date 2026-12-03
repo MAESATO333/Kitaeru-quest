@@ -10,6 +10,9 @@ jobs:
       SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
+      # 公開の前に必ず通すテスト（2026-12-03 MITSUさん「2度と同じ間違いがないように」）。1つでも ✗ なら、ここで止まって公開しない
+      - name: テスト（宿題の数字の数え方など）
+        run: for f in tests/*.test.js; do TZ=Asia/Tokyo node "$f" || exit 1; done
       # 鍵(FIREBASE_SERVICE_ACCOUNT)と .firebaserc がそろうまでは公開をスキップする
       - if: env.SA != '' && hashFiles('.firebaserc') != ''
         uses: FirebaseExtended/action-hosting-deploy@v0

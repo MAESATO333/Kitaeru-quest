@@ -528,6 +528,11 @@ body.trmode header{background:linear-gradient(180deg,#ffd27a,#ffe9b0)!important}
 .yb{border:0;border-radius:12px;padding:10px 14px;font-weight:900;font-size:14px;background:#e8452c;color:#fff;box-shadow:0 3px 0 #a8301c}.yb.w{background:#fff;color:#33501a;border:2px solid #d7e7b4;box-shadow:none}.yb:disabled{opacity:.4}
 .yrow3{display:flex;gap:8px;flex-wrap:wrap}.yrow3 .yb{flex:1}
 .ycbig{font-size:22px;font-weight:900;color:#33501a;line-height:1.4}.ycbig small{display:block;font-size:13px;color:#6f7a5c;font-weight:800}
+.ycn{display:inline-block;margin-left:8px;background:#1e6fb8;color:#fff;border-radius:999px;padding:2px 10px;font-size:14px;vertical-align:middle}
+.yclist{margin:8px 0;padding-left:26px;display:flex;flex-direction:column;gap:6px}.yclist li{background:#f4f9ff;border-radius:10px;padding:6px 8px;font-size:15px}.yclist li.ng{background:#fde3df}.yclist .ywarn{margin-top:4px}
+.ymore{display:flex;flex-direction:column;gap:8px;margin:6px 0}.ymr{display:grid;grid-template-columns:24px minmax(0,1.45fr) minmax(0,1fr) 36px;gap:5px;align-items:end;background:#f4f9ff;border-radius:10px;padding:6px}.ymr label{min-width:0}.ymr input{width:100%;box-sizing:border-box;font-size:16px;padding-left:6px;padding-right:4px}.ymr .ydw{grid-column:2/5;font-size:12px}
+.ymn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#1e6fb8;color:#fff;font-weight:800;font-size:13px;margin-bottom:8px}.ymx{min-height:40px;padding:0}.yadd{width:100%;margin-top:4px}.ymoreh{display:block;margin:4px 0 8px}
+.gyall{margin:8px 0 6px;padding-left:24px;font-size:15px;font-weight:700;color:#3a3a2a}.gyall li{margin:3px 0}.gyall small{font-weight:400;color:#5a6a4a}.gyallb{width:100%;font-size:17px;padding:12px 10px}
 .ywarn{background:#fff1d6;border:2px solid #f5a524;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:800;color:#8a5200}.ywarn.err{background:#fde3df;border-color:#e8452c;color:#9b2414}
 .ychk{display:flex;flex-direction:column;gap:6px;background:#fffbe6;border-radius:10px;padding:8px}.ychk b{font-size:13px;color:#8a5200}.ychk label{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;font-size:14px;font-weight:800;color:#2a3a17}.ychk input{width:22px;height:22px;flex:none;margin:1px 0 0}
 .ylist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.yrow{background:#fff;border:2px solid #d7e7b4;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
@@ -3261,7 +3266,12 @@ async function loadAdmin(force){const d=db();if(!d||!isTr())return;if(!force&&(b
   }catch(e){console.warn('bookings',e);BK=BK||[];window._bkErr=String(e&&e.code||e)}busy=0;lastLoad=Date.now();drawAdmin()}
 async function loadGuest(force){const d=db();if(!d||!window.AUTH||!AUTH.user||AUTH.role!=='member')return;if(!force&&(busy||GB&&(kqFresh('bk')||Date.now()-lastLoad<25000)))return;busy=1;await rmLoad();
   try{const q=await d.collection('bookings').where('uid','==',AUTH.user.uid).get(),a=[];q.forEach(x=>a.push(Object.assign({id:x.id},x.data())));GB=a;kqMark('bk')}catch(e){console.warn('bookings',e);GB=GB||[]}busy=0;lastLoad=Date.now();drawGuest()}
-window.kqMyBk=()=>GB;/* ゲスト本人の予約（読みこみずみの分だけ。hana.js が使う・読みこみは増やさない） */
+window.kqMyBk=()=>GB;
+/* 2026-12-03 MITSUさん「新着が来ただけで、タップしても予約を確定する画面が出ない」：予約が届いたお知らせ（gMsgs kind:'bk'）を押したら、
+   予約を読み直して（時間割で読みこみずみでも）冒険者ページの［✅ 承認する］のカードへ移る。押した時だけ動く（ルール3） */
+window.kqBkGo=async()=>{if(ADMIN)return;tab='hero';render();await loadGuest(1);setTimeout(()=>{const g=document.getElementById('gyoy');if(g&&!g.hidden)g.scrollIntoView({behavior:'smooth',block:'start'})},120)};
+/* 新しい「予約が届きました」があるのに、まだ読んでいない予約なら1回だけ読み直す（メッセージの読みこみのついで・読みこみ1回） */
+window.kqBkNew=t=>{if(ADMIN||!window.AUTH||AUTH.role!=='member')return;if(t>lastLoad&&!busy)loadGuest(1)};/* ゲスト本人の予約（読みこみずみの分だけ。hana.js が使う・読みこみは増やさない） */
 // 自動の読み直しは時間割（autoup.js）。予約を入力中は読み直さない
 kqAuto('bk',()=>{if(ADMIN&&window._bkD)return;if(ADMIN)loadAdmin();else loadGuest()});
 // 予約を変えた直後：司令塔が「333GYM予約 キタエル・クエスト」Googleカレンダーに書き直す（トレーナーの時だけ。2026-11-27 MITSUさん）
@@ -3362,38 +3372,49 @@ function bindRows(s){const F=id=>BK.find(x=>x.id===id);
     if(r.st==='hen')go('ゲストからの変更の希望'+(r.want?'（'+jp(r.want.date,r.want.time)+'）':'')+(r.req?'：'+r.req:''));else askWhy(r.id,r.st==='kari'?'組みなおす理由（ゲストに届きます）':'承認ずみの予約を変える理由（ゲストに届きます）',go)})}
 function form(){const A=document.getElementById('yform');if(!A)return;const ed=window._bkEdit,D=window._bkD;
   if(!D){A.innerHTML=`<button type="button" class="ynew" id="ynew">＋ 予約を組む</button><small class="muted ynewh">LINEでゲストと決めた日時を入れて送ります。ゲストが［✅ 承認する］を押すと、その場で決定（本予約）です。最終承認はいりません。</small>`;A.querySelector('#ynew').onclick=()=>{window._bkD={_back:1};drawAdmin()};return}
-  if(!D._back){const f=D,skip=ed&&ed.id,c=BK.find(r=>r.id!==skip&&r.tr===f.tr&&ov(r,f)),me2=BK.find(r=>r.id!==skip&&r.uid===f.uid&&ov(r,f)),fu=BK.filter(r=>r.id!==skip&&r.studio===f.studio&&ov(r,f)),full=fu.length>=cap(f.studio),
-      p=new Date(f.date+'T'+f.time)<new Date(),cl=closed(f.date),late=end(f.time,f.min)>CLOSE,bad=c||me2||full||p||cl||late;
+  if(!D._back){const f=D,skip=ed&&ed.id;
+    /* 2026-12-03 MITSUさん「1回ずつしか送れないのが不便。月4回、多い人は8回。全部入力して一度に送れたら便利」：日にちを何回分でもまとめて送る（12回まで） */
+    const FL=[{date:f.date,time:f.time}].concat(ed?[]:(f.more||[])).filter(x=>x.date&&x.time).map(x=>Object.assign({},f,{date:x.date,time:x.time})).sort((p,q)=>(p.date+p.time).localeCompare(q.date+q.time));
+    const chk=(g,i)=>{const others=BK.filter(r=>r.id!==skip),c=others.find(r=>r.tr===g.tr&&ov(r,g)),me2=others.find(r=>r.uid===g.uid&&ov(r,g)),fu=others.filter(r=>r.studio===g.studio&&ov(r,g)),
+       dup=FL.some((h,j)=>j!==i&&ov(Object.assign({st:'kari'},h),g)),e=[];
+      if(c)e.push(`${E(g.tr)}さんは ${E(c.gname)}さんの予約（${c.time}〜${end(c.time,c.min)}）があります（トレーナー1人にゲスト1人）`);
+      if(me2)e.push(`${E(g.gname)}さんは別の予約（${me2.time}〜${end(me2.time,me2.min)}）があります`);
+      if(fu.length>=cap(g.studio))e.push(`${E(g.studio)}は同じ時間${cap(g.studio)}名まで（もう ${fu.map(r=>E(r.gname)+'さん').join('・')}）`);
+      if(closed(g.date))e.push('火曜日・水曜日はお休みです');if(end(g.time,g.min)>CLOSE)e.push('終わりが22:00をこえています');
+      if(new Date(g.date+'T'+g.time)<new Date())e.push('過去の日時です');if(dup)e.push('同じ日時が2つ入っています');return {e,fu:fu.length}};
+    const CK=FL.map(chk),bad=CK.some(x=>x.e.length),N=FL.length;
     A.innerHTML=`<div class="yconf"><div class="muted">${ed?'✏ 組みなおし（送ると、ゲストの承認からやりなおしです）':'送る前に、もう一度よく見てください'}</div>
-     <div class="ycbig">${E(f.gname)}さん<br>${jp(f.date,f.time)}〜${end(f.time,f.min)}<small>${ONL(f.studio)?'💻':'🏠'} ${E(f.studio)}（${menL(f.studio)}）　${E(f.prog)}　担当：${E(f.tr)}${f.memo?'　メモ：'+E(f.memo):''}</small></div>
-     ${c?`<div class="ywarn err">⛔ ${E(f.tr)}さんは、この時間に ${E(c.gname)}さんの予約（${c.time}〜${end(c.time,c.min)}）があります。トレーナー1人にゲスト1人がルールです。</div>`:''}
-     ${me2?`<div class="ywarn err">⛔ ${E(f.gname)}さんは、この時間に別の予約（${me2.time}〜${end(me2.time,me2.min)}）があります。</div>`:''}
-     ${full?`<div class="ywarn err">⛔ ${E(f.studio)}は${cap(f.studio)}面なので、同じ時間は${cap(f.studio)}名までです。もう ${fu.map(r=>E(r.gname)+'さん').join('・')} が入っています。</div>`:''}
-     ${cl?'<div class="ywarn err">⛔ 火曜日・水曜日はお休みです。トレーニングは組めません。</div>':''}
-     ${late?'<div class="ywarn err">⛔ 終わりが22:00をこえています。営業は9:00〜22:00です。</div>':''}
-     ${p?'<div class="ywarn err">⛔ 過去の日時です。</div>':''}
+     <div class="ycbig">${E(f.gname)}さん${N>1?`<b class="ycn">${N}回分</b>`:''}<small>${ONL(f.studio)?'💻':'🏠'} ${E(f.studio)}（${menL(f.studio)}）　${E(f.prog)}　${f.min}分　担当：${E(f.tr)}${f.memo?'　メモ：'+E(f.memo):''}</small></div>
+     <ol class="yclist">${FL.map((g,i)=>`<li class="${CK[i].e.length?'ng':''}"><b>${jp(g.date,g.time)}〜${end(g.time,g.min)}</b>${CK[i].e.map(x=>`<div class="ywarn err">⛔ ${x}</div>`).join('')}</li>`).join('')}</ol>
+     ${bad?'<div class="ywarn err">⛔ の日時を［‹ もどって直す］で直すか消してください。⛔ があると送れません。</div>':''}
      ${ed&&ed.why?`<div class="ywarn">理由：${E(ed.why)}</div>`:''}
      <div class="ychk"><b>🟡 5つ確かめてから送ってください</b>
       <label><input type="checkbox" class="yck"> 🟡 どのスタジオか（${E(f.studio)}）</label>
       <label><input type="checkbox" class="yck"> 🟡 トレーニングは合っているか（${E(f.prog)}）</label>
-      <label><input type="checkbox" class="yck"> 🟡 時間は合っているか（${jp(f.date,f.time)}〜${end(f.time,f.min)}）</label>
+      <label><input type="checkbox" class="yck"> 🟡 日にちと時間は合っているか（${N}回分・上の一覧）</label>
       <label><input type="checkbox" class="yck"> 🟡 担当トレーナーは合っているか（${E(f.tr)}）</label>
-      <label><input type="checkbox" class="yck"> 🟡 3名になっていないか・トレーナー1人にゲスト1人か（今 ${fu.length}名／${cap(f.studio)}名まで）</label></div>
-     <div class="yrow3"><button type="button" class="yb w" id="yback">‹ もどって直す</button><button type="button" class="yb ysend" id="ysend" disabled>📩 ゲストに送る（仮予約）</button></div></div>`;
+      <label><input type="checkbox" class="yck"> 🟡 3名になっていないか・トレーナー1人にゲスト1人か（⛔ がないか）</label></div>
+     <div class="yrow3"><button type="button" class="yb w" id="yback">‹ もどって直す</button><button type="button" class="yb ysend" id="ysend" disabled>📩 ゲストに送る（${N>1?N+'回分まとめて・':''}承認まち）</button></div></div>`;
     const cks=[...A.querySelectorAll('.yck')],sb=A.querySelector('#ysend');cks.forEach(x=>x.onchange=()=>sb.disabled=!!bad||!cks.every(y=>y.checked));
     A.querySelector('#yback').onclick=()=>{D._back=1;drawAdmin()};
-    sb.onclick=async()=>{sb.disabled=true;await loadAdmin(1);const again=BK.find(r=>r.id!==skip&&((r.tr===f.tr||r.uid===f.uid)&&ov(r,f)))||BK.filter(r=>r.id!==skip&&r.studio===f.studio&&ov(r,f)).length>=cap(f.studio);
-      if(again){alert('今、ほかの予約が入りました。もう一度確認してください。');window._bkD=f;drawAdmin();return}
-      const o={uid:f.uid,gname:f.gname,studio:f.studio,date:f.date,time:f.time,min:f.min,prog:f.prog,tr:f.tr,memo:f.memo||'',st:'kari',by:tnm(),t:Date.now(),why:ed&&ed.why||'',req:''};
-      try{if(ed){const old=BK.find(r=>r.id===ed.id)||{};o.hist=(old.hist||[]).concat([`${jp(old.date,old.time)} ${old.studio}→${jp(f.date,f.time)} ${f.studio}（${tnm()}）`]);await db().doc('bookings/'+ed.id).set(o);news('booking',`📅 予約の組みなおし：${f.gname}さん ${jp(f.date,f.time)} ${f.studio}（${f.prog}・担当 ${f.tr}）理由：${ed.why}`)}
-        else{await db().collection('bookings').doc().set(o);news('booking',`📅 仮予約を送りました：${f.gname}さん ${jp(f.date,f.time)} ${f.studio}（${f.prog}・担当 ${f.tr}／${tnm()}）`)}
-        window._bkD=null;window._bkEdit=null;calSync();say('📩 ゲストに仮予約を送りました');}catch(e){alert('送れませんでした：'+(e.code||e));sb.disabled=false}loadAdmin(1)};return}
+    sb.onclick=async()=>{sb.disabled=true;sb.textContent='⏳ 送っています…';await loadAdmin(1);
+      if(FL.some((g,i)=>chk(g,i).e.length)){alert('今、ほかの予約が入りました。もう一度確認してください。');window._bkD=f;drawAdmin();return}
+      const grp=FL.length>1?'g'+Date.now().toString(36):'',now=Date.now();let sent=0;
+      try{for(const g of FL){const o={uid:f.uid,gname:f.gname,studio:f.studio,date:g.date,time:g.time,min:f.min,prog:f.prog,tr:f.tr,memo:f.memo||'',st:'kari',by:tnm(),t:now,why:ed&&ed.why||'',req:''};if(grp)o.grp=grp;
+          if(ed){const old=BK.find(r=>r.id===ed.id)||{};o.hist=(old.hist||[]).concat([`${jp(old.date,old.time)} ${old.studio}→${jp(g.date,g.time)} ${f.studio}（${tnm()}）`]);await db().doc('bookings/'+ed.id).set(o)}
+          else await db().collection('bookings').doc().set(o);sent++}
+        news('booking',ed?`📅 予約の組みなおし：${f.gname}さん ${jp(FL[0].date,FL[0].time)} ${f.studio}（${f.prog}・担当 ${f.tr}）理由：${ed.why}`:`📅 予約を送りました：${f.gname}さん ${FL.map(g=>jp(g.date,g.time)).join('・')} ${f.studio}（${f.prog}・担当 ${f.tr}／${tnm()}）`);
+        /* ゲストの「💌 トレーナーからの新着」に届ける。押すと冒険者ページの予約のカード（［✅ 承認する］）へ移る（kind:'bk'） */
+        try{await db().collection('gMsgs').add({uid:f.uid,gname:f.gname,dir:'t2g',from:tnm(),fromUid:AUTH.user.uid,owner:!!AUTH.owner,tr:tnm(),kind:'bk',text:`📅 予約を${FL.length>1?FL.length+'回分':''}送りました。ここを押して［✅ ${FL.length>1?'ぜんぶ承認する':'承認する'}］で決定です：${FL.map(g=>jp(g.date,g.time)).join('・')}`.slice(0,300),t:Date.now(),readG:0,readT:{}})}catch(e){console.warn('bk msg',e)}
+        window._bkD=null;window._bkEdit=null;calSync();window._bkSent={n:FL.length,g:f.gname,t:Date.now()};say(`📩 ${f.gname}さんに${FL.length>1?FL.length+'回分の':''}予約を送りました`)}
+      catch(e){alert(`送れませんでした（${sent}/${FL.length}件まで送れています）：`+(e.code||e));sb.disabled=false;sb.textContent='📩 ゲストに送る'}loadAdmin(1)};return}
   const v=Object.assign({uid:'',date:nextOpen(),time:'10:00',min:60,studio:'3Bスタジオ',prog:'加圧トレ',tr:tnm(),memo:''},D),G=GU||[];
   A.innerHTML=`<div class="yform">${ed?`<div class="ywarn">✏ ${E(v.gname)}さんの予約を組みなおしています${ed.why?'（'+E(ed.why)+'）':''}</div>`:'<b class="yft">＋ 予約を組む</b>'}
    ${ed?'':`<label>ゲスト<input type="search" id="yq" placeholder="🔍 名前でさがす"><select id="yg" size="1"><option value="">ゲストを選んでください</option>${G.map(g=>`<option value="${E(g.uid)}" ${g.uid===v.uid?'selected':''}>${E(g.name)}さん${g.coach?'（担当 '+E(g.coach)+'）':''}</option>`).join('')}</select></label>${G.length?'':'<small class="muted">ログインできるゲスト（在籍）がまだいません。</small>'}`}
    <label>🏠 スタジオ<select id="ys">${SD.map(x=>`<option value="${x[0]}" ${x[0]===v.studio?'selected':''}>${x[0]}（${ONL(x[0])?'自宅から参加':x[1]+'面・同じ時間'+x[1]+'名まで'}）</option>`).join('')}</select></label>
    <div class="yg2"><label>日付<input type="date" id="yd" min="${today()}" value="${v.date}"></label><label>開始（手入力OK・例 17:05）<input type="time" id="yt" min="09:00" max="21:55" step="300" value="${E(v.time)}" required></label></div>
    <div class="ydw" id="ydw"></div>
+   ${ed?'':`<div class="ymore" id="ymore"></div><button type="button" class="yb w yadd" id="yadd">＋ 日にちを足す（まとめて送る）</button><small class="muted ymoreh">月4回・8回の人も、日にちを足して1回で送れます（12回まで）。スタジオ・時間の長さ・トレーニング・担当は全部同じになります。</small>`}
    <div class="yg2"><label>時間の長さ<select id="ym">${[...new Set([...Array.from({length:10},(_,i)=>45+i*5),+v.min||60])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===v.min?'selected':''}>${n}分</option>`).join('')}</select></label>
     <label>トレーニング<select id="yp">${PRG.map(p=>`<option ${p===v.prog?'selected':''}>${p}</option>`).join('')}</select></label></div>
    <label>担当トレーナー<select id="yr">${TRAINERS.map(t=>`<option ${t===v.tr?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -3403,9 +3424,15 @@ function form(){const A=document.getElementById('yform');if(!A)return;const ed=w
   if($y('yq'))$y('yq').oninput=()=>{const q=$y('yq').value.trim(),sel=$y('yg');[...sel.options].forEach(o=>{if(o.value)o.hidden=!!q&&!o.textContent.includes(q)});const vis=[...sel.options].filter(o=>o.value&&!o.hidden);if(vis.length===1){sel.value=vis[0].value;sel.onchange()}};
   if($y('yg'))$y('yg').onchange=()=>{const g=G.find(x=>x.uid===$y('yg').value);if(g&&g.coach&&TRAINERS.includes(g.coach))$y('yr').value=g.coach};
   ['ys','yd','yt','ym','yp','yr','yo','yg'].forEach(k=>{const el=$y(k);if(el)el.addEventListener('change',()=>{const m={ys:'studio',yd:'date',yt:'time',ym:'min',yp:'prog',yr:'tr',yo:'memo',yg:'uid'}[k];D[m]=k==='ym'?+el.value:el.value})});
+  /* まとめて送る日にち（2026-12-03 MITSUさん）。D.more=[{date,time}] */
+  const MO=$y('ymore');if(MO){D.more=D.more||[];const mdraw=()=>{MO.innerHTML=D.more.map((x,i)=>`<div class="ymr"><span class="ymn">${i+2}</span><label>日付<input type="date" min="${today()}" value="${E(x.date)}" data-md="${i}"></label><label>開始<input type="time" min="09:00" max="21:55" step="300" value="${E(x.time)}" data-mt="${i}"></label><button type="button" class="yb w ymx" data-mx="${i}" aria-label="${i+2}回目を消す">✕</button><small class="ydw">${x.date?(closed(x.date)?'<b class="ycl">⛔ 火曜・水曜はお休み</b>':jp(x.date)):''}</small></div>`).join('');
+     MO.querySelectorAll('[data-md]').forEach(el=>el.onchange=()=>{D.more[+el.dataset.md].date=el.value;mdraw()});MO.querySelectorAll('[data-mt]').forEach(el=>el.onchange=()=>{D.more[+el.dataset.mt].time=(el.value||'').slice(0,5)});
+     MO.querySelectorAll('[data-mx]').forEach(el=>el.onclick=()=>{D.more.splice(+el.dataset.mx,1);mdraw()});const ad=$y('yadd');if(ad){ad.disabled=D.more.length>=11;ad.textContent=D.more.length>=11?'12回までです':`＋ 日にちを足す（まとめて送る・いま${D.more.length+1}回分）`}};
+    $y('yadd').onclick=()=>{const last=D.more.length?D.more[D.more.length-1]:{date:$y('yd').value,time:($y('yt').value||'10:00').slice(0,5)};let nd='';if(last.date){const d=new Date(last.date+'T00:00');d.setDate(d.getDate()+7);nd=iso(d)}D.more.push({date:nd,time:last.time||'10:00'});mdraw()};mdraw()}
   $y('ycx').onclick=()=>{window._bkD=null;window._bkEdit=null;drawAdmin()};
   $y('ynext').onclick=()=>{const uid=ed?v.uid:$y('yg').value;if(!uid){alert('ゲストを選んでください');return}if(!$y('yd').value){alert('日付を選んでください');return}const tv=($y('yt').value||'').slice(0,5);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(tv)||tv<'09:00'||tv>'21:55'){alert('開始の時間を 9:00〜21:55 で入れてください（例：17:05）');return}$y('yt').value=tv;
-    const g=ed?{name:v.gname}:G.find(x=>x.uid===uid);window._bkD={uid,gname:g.name,studio:$y('ys').value,date:$y('yd').value,time:$y('yt').value,min:+$y('ym').value,prog:$y('yp').value,tr:$y('yr').value,memo:$y('yo').value.trim()};drawAdmin();
+    const mo=(D.more||[]).filter(x=>x.date||x.time);if(mo.some(x=>!x.date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time||'')||x.time<'09:00'||x.time>'21:55')){alert('足した日にちの「日付」と「開始（9:00〜21:55）」を入れてください。いらない行は ✕ で消せます');return}
+    const g=ed?{name:v.gname}:G.find(x=>x.uid===uid);window._bkD={uid,gname:g.name,studio:$y('ys').value,date:$y('yd').value,time:$y('yt').value,min:+$y('ym').value,prog:$y('yp').value,tr:$y('yr').value,memo:$y('yo').value.trim(),more:ed?[]:mo};drawAdmin();
     const y=document.getElementById('yoy');if(y)y.scrollIntoView({behavior:'smooth',block:'start'})}}
 
 // ---------- ゲスト画面 ----------
@@ -3421,7 +3448,7 @@ function drawGuest(){const s=document.getElementById('gyoy');if(!s||!GB)return;c
   try{const k='kq-rm-'+today();if(mine.some(remindOn)&&!localStorage.getItem(k)){localStorage.setItem(k,'1');setTimeout(()=>say('🔔 トレーニングのお知らせが届いています'),500)}}catch(e){}
   const line=r=>`<b>${jp(r.date,r.time)}〜${end(r.time,r.min)}</b><br><small>🏠 ${E(r.studio)}・${E(r.prog)}・担当 ${E(r.tr)}</small>`;
   const RM=mine.filter(remindOn);
-  s.innerHTML=`${wait.length?`<div class="gyalert">🔔 対応が必要な予約があります（${wait.length}件）<small>下の［✅ 承認する］を押すと決定です（日時がちがう時はLINEで）</small></div>`:''}${RM.map(r=>`<div class="gyrm"><div class="gyh">🔔 トレーニングのお知らせ</div><p>${E(rmText(r))}</p><small>担当：${E(r.tr)}トレーナー</small>${aiLine(r)}${r.aiG?'':`<button type="button" class="yb yaib" data-aig="${r.id}">💗 愛だね！を返す</button>`}<small class="gyno">来られなくなったら、下の「キャンセル申請」か「日時を変えたい」で早めにお知らせください 🙏</small></div>`).join('')}${wait.map(r=>`<div class="gyn"><div class="gyh">🔔 予約の確認をお願いします</div><div class="gyw">${jp(r.date,r.time)}〜${end(r.time,r.min)}<small>🏠 ${E(r.studio)}　${E(r.prog)}　担当：${E(r.tr)}${r.memo?'<br>ひとこと：'+E(r.memo):''}${r.why?'<br>変更の理由：'+E(r.why):''}${r.nwhy?'<br>トレーナーより：'+E(r.nwhy):''}</small></div>
+  s.innerHTML=`${wait.length?`<div class="gyalert">🔔 対応が必要な予約があります（${wait.length}件）<small>${wait.length>1?'下の一覧を見て［✅ ぜんぶ承認する］を押すと、まとめて決定です（1つずつ［✅ 承認する］もできます）':'下の［✅ 承認する］を押すと決定です'}（日時がちがう時はLINEで）</small>${wait.length>1?`<ol class="gyall">${wait.map(r=>`<li>${jp(r.date,r.time)}〜${end(r.time,r.min)}<small> ${E(r.studio)}・${E(r.prog)}・担当 ${E(r.tr)}</small></li>`).join('')}</ol><button type="button" class="yb yok gyallb" id="gyall">✅ ぜんぶ承認する（${wait.length}回分をまとめて決定）</button><div class="gyalld" id="gyalld" hidden></div>`:''}</div>`:''}${RM.map(r=>`<div class="gyrm"><div class="gyh">🔔 トレーニングのお知らせ</div><p>${E(rmText(r))}</p><small>担当：${E(r.tr)}トレーナー</small>${aiLine(r)}${r.aiG?'':`<button type="button" class="yb yaib" data-aig="${r.id}">💗 愛だね！を返す</button>`}<small class="gyno">来られなくなったら、下の「キャンセル申請」か「日時を変えたい」で早めにお知らせください 🙏</small></div>`).join('')}${wait.map(r=>`<div class="gyn"><div class="gyh">🔔 予約の確認をお願いします</div><div class="gyw">${jp(r.date,r.time)}〜${end(r.time,r.min)}<small>🏠 ${E(r.studio)}　${E(r.prog)}　担当：${E(r.tr)}${r.memo?'<br>ひとこと：'+E(r.memo):''}${r.why?'<br>変更の理由：'+E(r.why):''}${r.nwhy?'<br>トレーナーより：'+E(r.nwhy):''}</small></div>
      <div class="yrow3"><button type="button" class="yb yok" data-gok="${r.id}">✅ 承認する（この日時で決定）</button></div><div data-gcf="${r.id}" hidden></div>
      <small class="muted">LINEで相談した日時と合っていたら［✅ 承認する］を押してください。押すと予約が決まります（本予約）。日時がちがう時は、担当トレーナーにLINEで教えてください。</small></div>`).join('')}
    <div class="gyl"><h3>📅 わたしの予約</h3>
@@ -3431,13 +3458,15 @@ function drawGuest(){const s=document.getElementById('gyoy');if(!s||!GB)return;c
     ${oth.length?`<h4>おしらせ</h4><ul>${oth.map(r=>`<li class="${ST[r.st][1]}"><span class="ypill ${ST[r.st][1]}">${r.st==='hen'?'変更の希望を送信中':r.st==='cxl'?'キャンセル申請中':'取り消し'}</span><span>${line(r)}${r.st==='hen'&&r.want?`<br><small>希望：${jp(r.want.date,r.want.time)}〜（トレーナーの承認まち）</small>`:''}${r.st==='cxl'?'<br><small>トレーナーが承認すると、キャンセルになります</small>':''}${r.st==='tori'&&r.cwhy?`<br><small>理由：${E(r.cwhy)}</small>`:''}</span></li>`).join('')}</ul>`:''}</div>`;
   bindNxReq(s);s.querySelectorAll('[data-gcal]').forEach(b=>b.onclick=()=>{const r=GB.find(x=>x.id===b.dataset.gcal),box=s.querySelector(`[data-gcl="${b.dataset.gcal}"]`);if(r&&box)calBox(box,r)});
   s.querySelectorAll('[data-aig]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await upd(b.dataset.aig,{aiG:Date.now()});say('💗 愛だね！を返しました')}catch(e){alert('送れませんでした：'+(e.code||e));b.disabled=false}loadGuest(1)});
-  s.querySelectorAll('[data-gok]').forEach(b=>b.onclick=async()=>{b.disabled=true;const id=b.dataset.gok,r=GB.find(x=>x.id===id)||{},at=Date.now();
-    /* 2026-11-30 MITSUさん：ゲストの承認で決定（本予約）。ルールの貼りかえ前は gok で保存し、トレーナーが開いた時に本予約にそろう */
-    try{try{await upd(id,{st:'kaku',gAt:at})}catch(e){if(e&&e.code==='permission-denied')await upd(id,{st:'gok',gAt:at});else throw e}
-      say('✅ 予約が決まりました！ 当日お待ちしています');
-      /* 担当トレーナーに「承認しました」を届ける（💌メッセージ＋スマホ通知。LINEの通数は使わない） */
-      try{const tr=r.tr&&TRAINERS.includes(r.tr)&&r.tr!==SITE_ADMIN?r.tr:'all',gn=r.gname||AUTH.name||'';const rr=await db().collection('gMsgs').add({uid:AUTH.user.uid,gname:gn,dir:'g2t',from:gn,fromUid:AUTH.user.uid,owner:false,tr,kind:'msg',text:`✅ 予約を承認しました（決定）：${jp(r.date,r.time)}〜${end(r.time,r.min)} ${r.studio||''}`,t:at,readG:0,readT:{}});if(window.kqLineNotify)kqLineNotify(rr.id)}catch(e){console.warn('bk ok msg',e)}
-    }catch(e){alert('送れませんでした：'+(e.code||e));b.disabled=false}loadGuest(1)});
+  /* 2026-11-30 MITSUさん：ゲストの承認で決定（本予約）。ルールの貼りかえ前は gok で保存し、トレーナーが開いた時に本予約にそろう。
+     2026-12-03 MITSUさん：まとめて送られた予約は［✅ ぜんぶ承認する］で1回で決定。担当トレーナーへのお知らせも1通にまとめる */
+  const okAll=async(ids)=>{const at=Date.now(),done=[];for(const id of ids){try{try{await upd(id,{st:'kaku',gAt:at})}catch(e){if(e&&e.code==='permission-denied')await upd(id,{st:'gok',gAt:at});else throw e}done.push(GB.find(x=>x.id===id)||{})}catch(e){console.warn('bk ok',e)}}
+    if(done.length){const r=done[0],tr=r.tr&&TRAINERS.includes(r.tr)&&r.tr!==SITE_ADMIN?r.tr:'all',gn=r.gname||AUTH.name||'';
+      try{const rr=await db().collection('gMsgs').add({uid:AUTH.user.uid,gname:gn,dir:'g2t',from:gn,fromUid:AUTH.user.uid,owner:false,tr,kind:'msg',text:`✅ 予約を承認しました（決定${done.length>1?'・'+done.length+'回分':''}）：${done.map(x=>`${jp(x.date,x.time)}〜${end(x.time,x.min)}`).join('・')} ${r.studio||''}`.slice(0,300),t:at,readG:0,readT:{}});if(window.kqLineNotify)kqLineNotify(rr.id)}catch(e){console.warn('bk ok msg',e)}}
+    return done.length};
+  s.querySelectorAll('[data-gok]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='⏳ 決定しています…';const n=await okAll([b.dataset.gok]);if(n)say('✅ 予約が決まりました！ 当日お待ちしています');else{alert('送れませんでした。通信を確かめて、もう一度押してください');b.disabled=false}loadGuest(1)});
+  const ga=s.querySelector('#gyall');if(ga)ga.onclick=async()=>{ga.disabled=true;ga.textContent='⏳ 決定しています…';const ids=wait.map(r=>r.id),n=await okAll(ids),d=s.querySelector('#gyalld');
+    if(n===ids.length)say(`✅ ${n}回分の予約が決まりました！ 当日お待ちしています`);else{alert(`${n}/${ids.length}件だけ決まりました。残りはもう一度押してください`);ga.disabled=false}loadGuest(1)};
   const R0=id=>GB.find(x=>x.id===id);
   s.querySelectorAll('[data-gch]').forEach(b=>b.onclick=()=>{const id=b.dataset.gch,r=R0(id),box=s.querySelector(`[data-gcf="${id}"]`);box.hidden=false;box.className='gyreq';
     box.innerHTML=`<b>🗓 希望の日と時間をトレーナーに送る</b><div class="yg2"><label>希望日<input type="date" min="${today()}" value="${r.date}"></label><label>開始<select>${SLOTS.map(t=>`<option ${t===r.time?'selected':''}>${t}</option>`).join('')}</select></label></div><small class="gydw"></small><textarea rows="2" maxlength="80" placeholder="ひとこと（なくてもOK）" aria-label="ひとこと"></textarea><div class="yrow3"><button type="button" class="yb w">やめる</button><button type="button" class="yb">トレーナーに送る</button></div><small class="muted">トレーナーが承認すると、新しい日時で予約が決まります。</small>`;
@@ -3549,7 +3578,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 // ゲストは自分の分だけ。ゲストから前里光秀（サイト管理人）へは送れない。
 (function(){
  const SITE='前里光秀',DAY=86400000;
- const KIND={hw:['📝','宿題','#e65100'],biz:['📋','業務事項','#2f6d2a'],msg:['💬','メッセージ','#5b4b96'],iwai:['㊗','お祝いメッセージ','#e8452c'],thx:['😊','ありがとうございます','#f39a1e']};
+ const KIND={hw:['📝','宿題','#e65100'],bk:['📅','予約','#1e6fb8'],biz:['📋','業務事項','#2f6d2a'],msg:['💬','メッセージ','#5b4b96'],iwai:['㊗','お祝いメッセージ','#e8452c'],thx:['😊','ありがとうございます','#f39a1e']};
  const fs=()=>firebase.firestore();
  const ready=()=>window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length;
  const isTr=()=>ready()&&AUTH.role==='trainer';
@@ -3582,7 +3611,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  const me=()=>TN();
  const tt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
  const canUndo=x=>x.fromUid===(AUTH.user&&AUTH.user.uid)&&Date.now()-(x.t||0)<DAY;
- const kindSel=(id,v)=>`<select id="${id}">${Object.entries(KIND).filter(([k])=>k!=='hw').map(([k,a])=>`<option value="${k}" ${v===k?'selected':''}>${a[0]} ${a[1]}</option>`).join('')}</select>`;
+ const kindSel=(id,v)=>`<select id="${id}">${Object.entries(KIND).filter(([k])=>k!=='hw'&&k!=='bk').map(([k,a])=>`<option value="${k}" ${v===k?'selected':''}>${a[0]} ${a[1]}</option>`).join('')}</select>`;
  const left=x=>{const h=Math.max(0,Math.ceil((DAY-(Date.now()-x.t))/3600000));return `あと${h}時間`};
  let TM=[],GM=[],GU=[],ok=0,busy=0,started=0;
  // メッセージは最近90日分だけ読む（2026-11-28 軽さ）。前の分は［📂］を押した時だけ
@@ -3597,7 +3626,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
      if(!GU.length){try{const r=await kqRoles();const u=[];r.forEach(d=>{const x=d.data();if(x.role==='member'&&!d.id.startsWith('g_'))u.push({uid:d.id,name:x.name||x.email||'（名前なし）',coach:x.coach||''})});GU=u.sort((p,q)=>p.name.localeCompare(q.name,'ja'))}catch(e){console.warn(e)}}}
    else if(isG()){const b=await fs().collection('gMsgs').where('uid','==',AUTH.user.uid).get();GM=[];b.forEach(d=>GM.push(Object.assign({id:d.id,_c:'gMsgs'},d.data())))}
    ok=1}catch(e){console.warn('msgs',e);ok=-1}
-  TM.sort((x,y)=>(y.t||0)-(x.t||0));GM.sort((x,y)=>(y.t||0)-(x.t||0));busy=0;draw(1);if(ok===1){kqMark('msgs');gSync()}}
+  TM.sort((x,y)=>(y.t||0)-(x.t||0));GM.sort((x,y)=>(y.t||0)-(x.t||0));busy=0;draw(1);if(ok===1){kqMark('msgs');gSync();if(isG()){const bk=GM.find(x=>x.kind==='bk'&&x.dir==='t2g'&&!x.readG);if(bk&&window.kqBkNew)kqBkNew(bk.t||0)}}}
  function start(){if(started||!ready())return;started=1;load();kqAuto('msgs',load)}
 
  // ---------- 未読 ----------
@@ -3619,7 +3648,8 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
   d.innerHTML=`<b>💌 トレーナーからの新着${U.length?'！':''}</b><span>${ok===-1?(isTr()?'ルールの貼りかえが必要です':'読みこめませんでした'):n?`${esc(who(n))}：${esc(n.text)}`:(isTr()?'トレーナー・ゲストからの連絡はここに届きます':'トレーナーからのメッセージはここに届きます')}</span>${U.length?`<i class="nbadge in">${U.length}</i>`:''}`;
   if(isTr())d.querySelector('b').textContent=`💌 ${U.some(x=>x._c==='gMsgs')&&!U.some(x=>x._c==='trMsgs')?'ゲスト':'トレーナー'}からの新着${U.length?'！':''}`;
   const h=document.querySelector('header');if(h&&d.parentNode!==h)h.appendChild(d);
-  d.onclick=()=>{tab=ADMIN?'guild':'hero';render();setTimeout(()=>{const p=document.getElementById('trmsg');if(p){p.open=true;p.scrollIntoView({behavior:'smooth',block:'start'});markRead()}},80)}}
+  d.onclick=()=>{/* 予約が届いたお知らせ（kind:'bk'）は、［✅ 承認する］のカードへ（2026-12-03） */if(!ADMIN&&n&&n.kind==='bk'&&window.kqBkGo){kqBkGo();markRead();return}
+   tab=ADMIN?'guild':'hero';render();setTimeout(()=>{const p=document.getElementById('trmsg');if(p){p.open=true;p.scrollIntoView({behavior:'smooth',block:'start'});markRead()}},80)}}
  function badge(){if(!ADMIN)return;/* 2026-11-28 トレーナーでログイン中は、端末の中の見本の「宿題完了のお知らせ」の数は出さない（本物の報告の数は hw.js が出す） */if(window.AUTH&&AUTH.on&&AUTH.role==='trainer'){const b0=document.getElementById('hmbar');if(b0)b0.remove();return}const b=document.getElementById('admBadge');if(!b)return;b.textContent=(window.AUTH&&AUTH.on&&AUTH.role==='trainer')?(AUTH.owner?`👑 代表者 ${me()} 専用管理ページ`:`トレーナー ${me()} 専用管理ページ`):'トレーナー管理ページ';b.classList.toggle('owb',!!(window.AUTH&&AUTH.owner))}
 
  // ---------- 1件の表示 ----------
@@ -4245,6 +4275,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="staffchar.js"></script>
 <script src="recmsg.js"></script>
 <script src="hwmsg.js"></script>
+<script src="hwcount.js"></script>
 <script src="hw.js"></script>
 <script src="hanataba.js"></script>
 <script src="hana.js"></script>
