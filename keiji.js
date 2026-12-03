@@ -11,7 +11,7 @@ function FS(){return firebase.firestore()}
 K.on=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&window.firebase&&firebase.apps&&firebase.apps.length);
 K.uid=()=>K.on()?AUTH.user.uid:'';
 K.tr=()=>!!(window.AUTH&&AUTH.on&&AUTH.role==='trainer');
-function fromDoc(d){const x=d.data()||{};return {id:d.id,fs:1,uid:x.uid||'',name:x.nm||'',byT:x.byT||null,hk:!!x.hk,anon:!!x.anon,cat:x.cat||'etc',text:x.text||'',img:x.img||'',vid:x.vid?1:0,love:Array.isArray(x.love)?x.love:[],t:x.t||0}}
+function fromDoc(d){const x=d.data()||{};return {id:d.id,fs:1,uid:x.uid||'',name:x.nm||'',byT:x.byT||null,hk:!!x.hk,anon:!!x.anon,cat:x.cat||'etc',text:x.text||'',img:x.img||'',vid:x.vid?1:0,love:Array.isArray(x.love)?x.love:[],t:x.t||0,ed:x.ed||0}}
 function paint(){try{if(typeof tab!=='undefined'&&tab==='board'&&window.bList)window.bList()}catch(e){console.warn('board paint',e)}try{if(window.kqEntRow&&document.getElementById('entrow'))window.kqEntRow()}catch(e){}}
 // 匿名の投稿の本人（トレーナーだけ）。読んだものは覚えておく
 function askWho(){if(!K.tr()||!K.list)return;const ids=K.list.filter(x=>x.anon&&!(x.id in K.who)&&!K.whoAsk[x.id]).map(x=>x.id).slice(0,30);if(!ids.length)return;
@@ -41,5 +41,9 @@ K.love=async function(id){const x=(K.list||[]).find(x=>x.id===id);if(!x||x.uid==
 K.del=async function(id){const x=(K.list||[]).find(x=>x.id===id);if(!x)return;const b=FS().batch();b.delete(FS().doc('board/'+id));if(x.anon)b.delete(FS().doc('boardWho/'+id));
   try{await b.commit()}catch(e){if(!x.anon)throw e;await FS().doc('board/'+id).delete()}
   K.list=K.list.filter(y=>y.id!==id);paint()};
+// ✏️ 自分の投稿を直す（2026-12-03 MITSUさん⑤）。直せるのは本人だけ・文と写真だけ（ルールでも text・img・ed 以外は変えられない）。1回の保存で書き込み1回
+K.edit=async function(id,y){const x=(K.list||[]).find(x=>x.id===id);if(!x||x.uid!==K.uid())throw {code:'not-own'};
+  const img=await small(y.img||'');if(y.img&&!img)throw {code:'img-big'};const text=(y.text||'').slice(0,300);if(!text&&!img&&!x.vid)throw {code:'empty'};
+  const ed=Date.now();await FS().doc('board/'+id).update({text,img,ed});Object.assign(x,{text,img,ed});paint();return x};
 window.KQB=K;
 })();
