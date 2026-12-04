@@ -261,10 +261,16 @@ async function doQrIn(code,on,sk){const sn=on?'':stName(sk);const m=me();if(!m)r
     catch(e1){if(!(sn&&e1.code==='permission-denied'))throw e1;console.warn('checkin studio（ルール未対応？）',e1);await ref.set(rec)}/* ルールが studio を許していない時は、今まで通りスタジオなしで記録 */
     applyLocal(m,1,on);celebrate(m.name,false,on,sn);return true}
   catch(e){console.warn('checkin',e);alert(e.code==='permission-denied'?(on?'この合言葉は使えません。\nトレーナーが見せた・伝えた合言葉を、もう一度たしかめてください。':'このQRコードは使えません。\n受付の新しいQRコードを読みとってください。（QRは毎日かわります）'):'入室を記録できませんでした：'+(e.code||e.message||e))}}
-function applyLocal(m,toastIt,on){if(localIn(m))return;if(typeof doCheckin!=='function')return;doCheckin(m);try{save();render()}catch(e){}if(toastIt)sayT(on?'💻 オンラインで参加しました　根性+20':'🚪 入室しました　根性+20')}
+function applyLocal(m,toastIt,on){window.KQ_IN_OK=today();if(localIn(m))return;if(typeof doCheckin!=='function')return;window._kqApplyIn=1;try{doCheckin(m)}finally{window._kqApplyIn=0}try{save();render()}catch(e){}if(toastIt)sayT(on?'💻 オンラインで参加しました　根性+20':'🚪 入室しました　根性+20')}
 // トレーナーが入室を押した時も、ゲストのアプリに反映
 let syncedDay='';async function syncIn(){if(!isGuest())return;const m=me();if(!m||m.tr)return;const td=today();if(syncedDay===td)return;
-  try{const d=await db().doc(`checkins/${td}_${AUTH.user.uid}`).get();if(d.exists){syncedDay=td;if(!localIn(m)){applyLocal(m);sayT(d.data().via==='online'?'💻 オンライン参加を記録しました　根性+20':'🚪 トレーナーが入室を記録しました　根性+20')}}}catch(e){}}
+  try{const d=await db().doc(`checkins/${td}_${AUTH.user.uid}`).get();if(d.exists){syncedDay=td;if(!localIn(m)){const x=d.data()||{};applyLocal(m);sayT(x.via==='online'?'💻 オンライン参加を記録しました　根性+20':x.via==='qr'?'🚪 QRの入室を記録しました　根性+20':`🚪 ${x.by?x.by+'さん（トレーナー）':'トレーナー'}が入室を記録しました　根性+20`)}else window.KQ_IN_OK=td}
+    // 2026-12-04 MITSUさん②：入室の記録が無いのに、この端末だけ今日が「来館」になっていたら、来館を外す（同じ端末でトレーナーの操作をした時などの残り）
+    else{window.KQ_IN_OK='';if(localIn(m))unIn(m)}}
+  // まだ記録が無い日は、ルールで読めない（permission-denied）＝今日の入室の記録は無い。前はここで黙って止まっていた
+  catch(e){if(e&&e.code==='permission-denied'){window.KQ_IN_OK='';if(localIn(m))unIn(m)}}}
+function unIn(m){const vk=ymd(new Date());m.visits=(m.visits||[]).filter(x=>String(x)!==vk);if(m.inAt)delete m.inAt[vk];if(m.times)delete m.times[vk];try{if(Array.isArray(m.streak))m.streak[(new Date().getDay()+6)%7]=0}catch(e){}try{save();render()}catch(e){}console.warn('入室の記録（checkins）が無いので、今日の来館を外しました')}
+window.kqInOk=()=>!!window.KQ_IN_OK&&window.KQ_IN_OK===today();
 // 📷 アプリの中でQRを読む
 async function scan(){const ov=document.createElement('div');ov.className='kqov';
   ov.innerHTML=`<div class="kqbox"><button type="button" class="x" aria-label="閉じる">✕</button><h3>📷 QRを読む</h3><p>受付の「入室QRコード」か、オンラインの画面に出ているQRをカメラに写してね</p><video playsinline muted></video><p class="msg" style="font-size:12px;color:#7a8460">カメラを起動しています…</p></div>`;

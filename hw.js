@@ -322,7 +322,8 @@ function gymCheer(){if(!isG())return;const m=me();if(!m)return;let dk='';try{dk=
  // トレーニングの翌日：「昨日はありがとうございました！」（その日はじめて開いた時に1回）
  {const y=new Date(Date.now()-D),yk=`${y.getFullYear()}-${y.getMonth()+1}-${y.getDate()}`,TK='kq-thx-'+uid();let td='';try{td=localStorage.getItem(TK)||''}catch(e){}
   if(VS.includes(yk)&&td!==dk){try{localStorage.setItem(TK,dk)}catch(e){}setTimeout(()=>waitOv(()=>cheer('thanks',{n:3,icon:'🙏✨',title:'昨日はありがとうございました！',tn:coachName(m),h:{text:'昨日のトレーニング'}})),1500)}}
- if(!VS.includes(dk))return;
+ // 2026-12-04 MITSUさん②：「ジムに来てくれました」「トレーニングおつかれさま」は、今日の入室の記録（checkins）を確かめてから（board.js kqInOk）
+ if(!VS.includes(dk)||!(window.kqInOk&&kqInOk()))return;
  const K='kq-gym-'+uid();let o={};try{o=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}if(o.d!==dk)o={d:dk};
  const put=()=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
  if(!o.a){o.a=Date.now();put();
@@ -334,6 +335,8 @@ function gymCheer(){if(!isG())return;const m=me();if(!m)return;let dk='';try{dk=
 
 // ================= ゲスト =================
 const G={L:null,R:[],at:0,busy:0,err:''};
+// 2026-12-04 ⑥ トレーナーからのクエスト「宿題を○回」：自分の宿題の報告（［✅ 1回やった！］の時刻）を quest.js で数える。読みこみは増えない
+window.kqHwReps=()=>isG()?(G.R||[]).map(r=>+r.t||0).filter(Boolean):[];
 const awKey=()=>'kq-hwaw-'+uid();
 function awarded(){try{return JSON.parse(localStorage.getItem(awKey())||'[]')}catch(e){return []}}
 function setAw(a){try{localStorage.setItem(awKey(),JSON.stringify(a.slice(-500)))}catch(e){}}

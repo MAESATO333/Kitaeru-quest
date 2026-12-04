@@ -55,10 +55,12 @@ const myBk=()=>{try{return (window.kqMyBk&&kqMyBk())||null}catch(e){return null}
 const live=r=>r&&r.date&&r.st!=='tori'&&r.st!=='cxl';
 const endOf=r=>{const [h,mi]=String(r.time||'10:00').split(':').map(Number);return new Date(r.date+'T00:00').getTime()+((h||0)*60+(mi||0)+(+r.min||60))*6e4};
 const startOf=r=>endOf(r)-(+r.min||60)*6e4;
-function todayBk(){const B=myBk();if(!B)return null;const t=ymd(new Date());return B.filter(r=>live(r)&&r.st!=='fu'&&r.date===t).sort((a,b)=>(a.time||'').localeCompare(b.time||''))}
+// 2026-12-04 MITSUさん②：お花・一句は、決まった予約（本予約・来館）だけ。送信中の仮予約（kari）や変更の希望中（hen）では出さない
+const sure=r=>['kaku','gok','rai'].includes(r.st);
+function todayBk(){const B=myBk();if(!B)return null;const t=ymd(new Date());return B.filter(r=>live(r)&&sure(r)&&r.date===t).sort((a,b)=>(a.time||'').localeCompare(b.time||''))}
 const visited=(m,d)=>(m.visits||[]).map(String).includes(vk(d));
 function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
-function trainedIn(m,a,b){const B=myBk()||[],now=Date.now();if(B.some(r=>live(r)&&r.st!=='fu'&&endOf(r)<=now&&startOf(r)>=a&&startOf(r)<b))return true;for(let t=a;t<b&&t<=now;t+=D)if(visited(m,new Date(t)))return true;return false}
+function trainedIn(m,a,b){const B=myBk()||[],now=Date.now();if(B.some(r=>live(r)&&sure(r)&&endOf(r)<=now&&startOf(r)>=a&&startOf(r)<b))return true;for(let t=a;t<b&&t<=now;t+=D)if(visited(m,new Date(t)))return true;return false}
 function hwIn(m,a,b){return (S.feed||[]).some(f=>f.who===m.id&&f.t>=a&&f.t<b&&/宿題/.test(String(f.text||'')))}
 
 // ---------------- 端末に残す（m.hana）----------------

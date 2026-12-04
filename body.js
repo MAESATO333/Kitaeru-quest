@@ -160,10 +160,17 @@ async function pushGoal(m){if(!isGuestLogin())return;const g=GOAL(m);try{await F
 // トレーナーからのスタンプ・プレゼントを受けとる
 const GIFTS=[['exp30','🎁 +30 EXP'],['exp50','🎁 +50 EXP'],['card','🃏 お野菜カード']];
 const STAMPS=[['🌸','花マル'],['👏','すごい'],['💪','ナイス'],['🌟','キラキラ'],['🥦','お野菜パワー'],['💗','美人']];
-function claimFb(m){if(!canAward(m))return;m.bbGot=m.bbGot||{};let n=0;REC(m).forEach(r=>(r.fb||[]).forEach(f=>{const key=r.id+':'+f.t;if(m.bbGot[key])return;m.bbGot[key]=1;n++;
+// 2026-12-04 MITSUさん⑤「何の野菜が届いたか分からない」：お野菜カードは野菜（30種類）から、記録のIDと送った時刻で決める（kqrules.js vegCard）。
+// ゲストにもトレーナーにも同じ名前が見える。届いた時はゲストの画面に「🃏 ○○トレーナーから『にんじん』の野菜カードが届きました！」
+const VEGS=()=>Object.keys(FOODS).filter(k=>{try{return FSUB(k)==='veg'}catch(e){return false}});
+function cardOf(r,f){if(!f||f.k!=='gift'||f.v!=='card')return null;const k=window.kqR?kqR.vegCard(r.id,f.t,VEGS()):null;return k&&FOODS[k]?k:null}
+const giftName=(r,f)=>{const k=cardOf(r,f);return k?`🃏「${FOODS[k].name}」の野菜カード`:(GIFTS.find(x=>x[0]===f.v)||['',''])[1]};
+function claimFb(m){if(!canAward(m))return;m.bbGot=m.bbGot||{};let n=0;const cards=[];REC(m).forEach(r=>(r.fb||[]).forEach(f=>{const key=r.id+':'+f.t;if(m.bbGot[key])return;m.bbGot[key]=1;n++;
   if(f.k==='stamp'){try{gain(m,'grit',5,`💗 からだ美人：${f.from}トレーナーから「${f.v}」スタンプ`,{by:f.from})}catch(e){}}
-  else if(f.k==='gift'){if(f.v==='card'){const ks=Object.keys(FOODS).filter(k=>FOODS[k].cat!=='yoga');const ck=ks[Math.floor(Math.random()*ks.length)];f.card=ck;try{giveFood(m,ck)}catch(e){}try{gain(m,'grit',5,`🎁 ${f.from}トレーナーから、からだ美人に「${FOODS[ck].name}」カード`,{by:f.from})}catch(e){}}
-    else{const xp=f.v==='exp50'?50:30;try{gain(m,'grit',xp,`🎁 ${f.from}トレーナーから、からだ美人にプレゼント +${xp}EXP`,{by:f.from})}catch(e){}}}}));if(n)save();return n}
+  else if(f.k==='gift'){if(f.v==='card'){const ck=cardOf(r,f);if(ck){f.card=ck;try{giveFood(m,ck)}catch(e){}try{gain(m,'grit',5,`🎁 ${f.from}トレーナーから、からだ美人に「${FOODS[ck].name}」の野菜カード`,{by:f.from})}catch(e){}cards.push([f.from,ck])}}
+    else{const xp=f.v==='exp50'?50:30;try{gain(m,'grit',xp,`🎁 ${f.from}トレーナーから、からだ美人にプレゼント +${xp}EXP`,{by:f.from})}catch(e){}}}}));if(n)save();
+  // ほかのお知らせ（#ov）が出ている時は、閉じてから出す（上書きして見のがさないように）
+  if(cards.length){let n2=0;const show=()=>{const o=document.getElementById('ov'),c=document.getElementById('bbcel');/* ほかのお祝い（#ov・からだ美人のお祝い #bbcel）を閉じてから出す */if((o&&!o.hidden||c&&!c.hidden)&&n2++<90)return setTimeout(show,1000);try{overlay('🃏 野菜カードが届きました！',(()=>{/* トレーナーごとに1文にまとめる（何まいでも読みやすく） */const by={};cards.forEach(([fr,k])=>{(by[fr]=by[fr]||[]).push(`「${FOODS[k].name}」`)});return Object.keys(by).map(fr=>`${fr}トレーナーから${by[fr].join('')}の野菜カードが届きました！`).join(' ')+` 図鑑に入りました（+${cards.length*5} EXP）`})())}catch(e){try{toast(`🃏「${FOODS[cards[0][1]].name}」の野菜カードが届きました！`)}catch(e2){}}};setTimeout(show,600)}return n}
 const unseenFb=m=>{const s=m.bbSeen||0;return REC(m).reduce((n,r)=>n+(r.fb||[]).filter(f=>f.t>s).length+(r.by&&r.by!=='本人'&&(r.t||0)>s&&r.c?1:0),0)};
 
 // ---------- グラフ（SVG） ----------
@@ -214,11 +221,11 @@ function tableCard(L,o){const all=sorted(L).reverse();if(!all.length)return '';c
   const prevOf=(r,k)=>{const s=sorted(L).filter(x=>x.d<r.d||(x.d===r.d&&(x.t||0)<(r.t||0))).reverse().find(x=>x.v&&x.v[k]!=null);return s?s.v[k]:null};
   return `<div class="bbc"><div class="bbh">📋 記録の表 <small>${all.length}件</small></div><div class="bbtw"><table class="bbt"><thead><tr><th>日付</th>${cols.map(mt=>`<th>${mt.ic}<br>${mt.l}<small>${mt.u==='レベル'?'':mt.u}</small></th>`).join('')}<th>測った人</th></tr></thead><tbody>
    ${all.slice(0,lim).map(r=>`<tr data-rid="${E(r.id)}"><td class="dt">${ls(r.d)}<small>${WD[dOf(r.d).getDay()]}</small></td>${cols.map(mt=>{const v=r.v&&r.v[mt.k];if(v==null)return '<td class="na">—</td>';const p=prevOf(r,mt.k),d=p==null?null:v-p;return `<td><b>${fmt(v,mt.k)}</b>${d!=null&&Math.abs(d)>=0.05?`<small class="${isGood(mt.k,d)?'good':'bad'}">${d<0?'▼':'▲'}${fmt(Math.abs(d),mt.k)}</small>`:''}</td>`}).join('')}
-    <td class="by">${r.by==='本人'?'🏠 自分':`👔 ${E(r.by)}`}${(r.fb||[]).length?`<br>${r.fb.map(f=>f.k==='stamp'?E(f.v):f.k==='gift'?'🎁':'💬').join('')}`:''}</td></tr>`).join('')}</tbody></table></div>
+    <td class="by">${r.by==='本人'?'🏠 自分':`👔 ${E(r.by)}`}${(r.fb||[]).length?`<br>${r.fb.map(f=>f.k==='stamp'?E(f.v):f.k==='gift'?(cardOf(r,f)?'🃏'+E(FOODS[cardOf(r,f)].name):'🎁'):'💬').join('')}`:''}</td></tr>`).join('')}</tbody></table></div>
    ${!o.full&&all.length>lim?`<button type="button" class="bbadd" data-tfull>ぜんぶ見る（${all.length}件）</button>`:''}
    ${o.fbList?fbListHTML(all,o):''}</div>`}
 function fbListHTML(all,o){const L=[];all.forEach(r=>{(r.fb||[]).forEach(f=>L.push({r,f}));if(r.memo)L.push({r,f:{k:'memo',text:r.memo,from:r.by,t:r.t}})});if(!L.length)return '';L.sort((a,b)=>b.f.t-a.f.t);const seen=o.seen||0;
-  return `<div class="bbfbl"><div class="bbsub">💬 トレーナーからのことば</div>${L.slice(0,12).map(({r,f})=>`<div class="bbfbi">${f.t>seen&&o.me?'<i class="bbnew">NEW</i>':''}<b>${f.k==='stamp'?`<span class="bbst">${E(f.v)}</span> ${E((STAMPS.find(x=>x[0]===f.v)||['',''])[1])}スタンプ`:f.k==='gift'?`🎁 ${E((GIFTS.find(x=>x[0]===f.v)||['',''])[1])}`:f.k==='memo'?'📝 メモ':'💬'}</b>${f.text?` 「${E(f.text)}」`:''}<small>${f.from==='本人'?'自分':E(f.from)+(f.k==='memo'?'':'トレーナー')}・${ls(r.d)}の記録</small></div>`).join('')}</div>`}
+  return `<div class="bbfbl"><div class="bbsub">💬 トレーナーからのことば</div>${L.slice(0,12).map(({r,f})=>`<div class="bbfbi">${f.t>seen&&o.me?'<i class="bbnew">NEW</i>':''}<b>${f.k==='stamp'?`<span class="bbst">${E(f.v)}</span> ${E((STAMPS.find(x=>x[0]===f.v)||['',''])[1])}スタンプ`:f.k==='gift'?`🎁 ${E(giftName(r,f))}`:f.k==='memo'?'📝 メモ':'💬'}</b>${f.text?` 「${E(f.text)}」`:''}<small>${f.from==='本人'?'自分':E(f.from)+(f.k==='memo'?'':'トレーナー')}・${ls(r.d)}の記録</small></div>`).join('')}</div>`}
 function badgeCard(L,goal){const g=goal.g||{};const rows=MET.map(mt=>{const x=sumK(L,mt.k,g);if(!x||x.s.length<2)return null;const th=MILE[mt.k]||[];const got=th.filter(t=>x.gain>=t-1e-9),nx=th.find(t=>x.gain<t-1e-9);
   return `<div class="bbbd"><span>${mt.ic} ${mt.l}</span><div class="bbbdl">${th.map(t=>`<i class="${x.gain>=t-1e-9?'on':''}" title="${dstr(x.dir*t,mt.k)}">${dstr(x.dir*t,mt.k).replace(mt.u,'')}</i>`).join('')}</div>${nx?`<small>次の🏅まで あと${fmt(nx-Math.max(0,x.gain),mt.k)}${mt.u==='レベル'?'':mt.u}</small>`:'<small>🏆 ぜんぶ達成！</small>'}</div>`}).filter(Boolean);
   if(!rows.length)return '';return `<div class="bbc"><div class="bbh">🏅 達成バッジ <small>はじめてからの変化</small></div>${rows.join('')}<div class="bbnote">バッジを取ると +50〜300 EXP。自己ベスト更新 +15、測った日 +10、目標達成 +300 EXP！</div></div>`}
@@ -333,7 +340,7 @@ function guestHTML(h){const L=recsOf(h),goal=goalOf(h),prev=lastVals(L),all=sort
      <div class="bbstp">${STAMPS.map(s=>`<button type="button" data-stp="${s[0]}">${s[0]}<small>${s[1]}</small></button>`).join('')}</div>
      <div class="bbrow"><input class="bbin" data-cmt maxlength="200" placeholder="ひとこと（例：ウエスト順調！この調子！）"><button type="button" class="bbbig g sm" data-cmts>送る</button></div>
      <div class="bbrow">${GIFTS.map(g=>`<button type="button" class="bbadd" data-gift="${g[0]}">${g[1]}</button>`).join('')}</div>
-     ${(rs.fb||[]).length?`<div class="bbfbl">${rs.fb.map(f=>`<div class="bbfbi"><b>${f.k==='stamp'?E(f.v):f.k==='gift'?'🎁 '+E((GIFTS.find(x=>x[0]===f.v)||['',''])[1]):'💬'}</b> ${f.text?E(f.text):''}<small>${E(f.from)}・${new Date(f.t).getMonth()+1}/${new Date(f.t).getDate()}</small></div>`).join('')}</div>`:''}
+     ${(rs.fb||[]).length?`<div class="bbfbl">${rs.fb.map(f=>`<div class="bbfbi"><b>${f.k==='stamp'?E(f.v):f.k==='gift'?'🎁 '+E(giftName(rs,f)):'💬'}</b> ${f.text?E(f.text):''}<small>${E(f.from)}・${new Date(f.t).getMonth()+1}/${new Date(f.t).getDate()}</small></div>`).join('')}</div>`:''}
      <button type="button" class="bblink del" data-rdel>🗑 この記録を消す（まちがえたとき）</button></div>`:''}
    <div class="bbc"><div class="bbh">🎯 目標と身長 <small>${goal.by?`最後に決めた人：${E(goal.by)}`:'ゲストと一緒に決めてください'}</small></div>${AD.ged?`${goalForm(goal,'ad')}<button type="button" class="bbbig g" data-tgsave>目標を保存</button>`:`<div class="bbgset">${MET.filter(mt=>goal.g[mt.k]!=null).map(mt=>`<span>${mt.ic} ${mt.l} <b>${fmt(goal.g[mt.k],mt.k)}</b>${mt.u==='レベル'?'':mt.u}</span>`).join('')||'<span>まだ目標はありません</span>'}${goal.h?`<span>身長 <b>${E(goal.h)}</b>cm</span>`:''}</div><button type="button" class="bbadd" data-tged>🎯 目標・身長を決める／変える</button>`}</div>`}
 function okHTML(h){const o=AD.ok;return `<div class="bbok"><div class="bbsub">✅ ${E(lsy(o.d))} の測定を保存しました</div><div class="bbokl">${o.rows.map(x=>`<span class="${x.cls}">${MK(x.k).ic} ${MK(x.k).l} <b>${fmt(x.v,x.k)}</b>${x.d!=null?` <em>${Math.abs(x.d)<0.05?'±0':dstr(x.d,x.k)}</em>`:''}</span>`).join('')}</div>
@@ -389,7 +396,7 @@ function adDraw(){const box=document.getElementById('bbadm');if(!box)return;cons
   const nx=box.querySelector('[data-next]');if(nx)nx.onclick=()=>{AD.sel='';AD.ok=null;AD.q='';adDraw();const q2=document.getElementById('bbq');if(q2)q2.focus()};
   const all=sorted(L).reverse(),cur=()=>all.find(r=>r.id===AD.rsel)||all[0];
   const rsl=box.querySelector('[data-rsel]');if(rsl)rsl.onchange=()=>{AD.rsel=rsl.value;adDraw()};
-  const send=async f=>{const r=cur();if(!r)return;try{await addFb(h,r,f);say(f.k==='stamp'?`${f.v} スタンプを送りました`:f.k==='gift'?'🎁 プレゼントを送りました':'💬 送りました');adDraw()}catch(err){console.warn(err);say(err&&err.code==='permission-denied'?'送れませんでした（Firebaseのルールの貼りかえが必要です）':'送れませんでした')}};
+  const send=async f=>{const r=cur();if(!r)return;try{await addFb(h,r,f);say(f.k==='stamp'?`${f.v} スタンプを送りました`:f.k==='gift'?(cardOf(r,f)?`🃏「${FOODS[cardOf(r,f)].name}」の野菜カードを送りました`:'🎁 プレゼントを送りました'):'💬 送りました');adDraw()}catch(err){console.warn(err);say(err&&err.code==='permission-denied'?'送れませんでした（Firebaseのルールの貼りかえが必要です）':'送れませんでした')}};
   box.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>send({k:'stamp',v:b.dataset.stp}));
   const cs=box.querySelector('[data-cmts]');if(cs)cs.onclick=()=>{const t=box.querySelector('[data-cmt]').value.trim();if(!t){say('ことばを入れてください');return}send({k:'cmt',text:t.slice(0,200)})};
   box.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{const g=GIFTS.find(x=>x[0]===b.dataset.gift);if(!confirm(`${h.name}さんに「${g[1]}」をプレゼントしますか？`))return;const t=(box.querySelector('[data-cmt]')||{}).value||'';send({k:'gift',v:g[0],text:t.trim().slice(0,200)})});

@@ -147,9 +147,11 @@ function growCard(m){const c=document.createElement('canvas');c.width=1080;c.hei
 // ================= ⑦ 畑のなかま =================
 function farmOf(m){return Q().farms.find(f=>f.ids.includes(m.id))}
 function farmWeek(f){return f.ids.reduce((s,id)=>{const x=byId(id);return s+(x?weekCount(x):0)},0)}
-const FARM_GOAL=8,STAMPS4=['おつかれ🌱','ナイス💪','また会おう👋','がんばろう🔥','ありがとう🙏'];
+const FARM_GOAL=4,STAMPS4=['おつかれ🌱','ナイス💪','また会おう👋','がんばろう🔥','ありがとう🙏'];
 function farmTick(f){const wk=wkKey();f.got=f.got||{};if(farmWeek(f)>=FARM_GOAL&&!f.got[wk]){f.got[wk]=1;f.ids.forEach(id=>{const x=byId(id);if(x)gain(x,'grit',80,`🌱 ${f.name}：4人で今週${FARM_GOAL}回！ 畑に野菜が実った`)});save()}}
-function vFarm(){const m=me(),f=farmOf(m);
+// 2026-12-04 MITSUさん④：ログイン中は Firestore farm/now（farm.js）。見本の画面だけ、この端末の中の畑
+const FL=()=>window.kqFarm&&kqFarm.live();
+function vFarm(){if(FL())return kqFarm.view();const m=me(),f=farmOf(m);
   if(!f)return `<h2>🌱 畑のなかま</h2><div class="card stack"><p class="q10p">同じ時間帯に来る<b>4人</b>で、ひとつの畑を育てます。4人合わせて<b>週${FARM_GOAL}回</b>来ると、畑に野菜が実って全員 +80EXP。</p><p class="q10p"><small>・入るかどうかは自分で決められます。入らなくても何も変わりません。<br>・同じ畑の4人には、おたがいの<b>名前</b>と今週の来館回数が見えます。<br>・送れるのは決まったスタンプだけ（安心のため）。<br>・組み合わせはトレーナーが決めます。1か月ごとに「つづける・組みなおす」を選べます。</small></p>
    ${ADMIN?'<p class="q10p">（管理ページの「🌱 畑のなかま」で組み分けします）</p>':m.farmWant?'<p class="q10p">✅ 申しこみました。トレーナーが組み分けするまで待っててね。 <button type="button" class="q10btn w sm" data-farm="off">やめる</button></p>':'<button type="button" class="q10btn g" data-farm="on">畑のなかまに入る</button>'}</div>`;
   farmTick(f);const msgs=(Q().farmMsg[f.id]||[]).slice(-8).reverse(),n=farmWeek(f);
@@ -203,7 +205,7 @@ function heroBlock(){if(tab!=='hero'||document.getElementById('q10hero'))return;
     <button type="button" data-go="map"><b>🗺</b>冒険の地図<small>${E(PLACES[placeIdx(m)][0])}</small></button>
     <button type="button" data-go="matsuri"><b>🏮</b>ミドリ村まつり<small>${ev?evDate(ev):'準備中'}</small></button>
     <button type="button" data-go="book"><b>📖</b>冒険の書<small>${ymOf()[1]}月号</small></button>
-    <button type="button" data-go="farm"><b>🌱</b>畑のなかま<small>${f?E(f.name):m.farmWant?'組み分け待ち':'4人で育てる'}</small></button></div></section>`;
+    <button type="button" data-go="farm"><b>🌱</b>畑のなかま<small>${FL()?E(kqFarm.label()):f?E(f.name):m.farmWant?'組み分け待ち':'4人で育てる'}</small></button></div></section>`;
   const after=document.getElementById('bmsg')||v.querySelector('.snapbtn')||sc;after.after(d);
   d.querySelectorAll('canvas.rhycv').forEach(c=>treeCv(c,+c.dataset.c));bindCommon(d,m)}
 function bindCommon(d,m){
@@ -224,8 +226,8 @@ function drawPage(){const v=document.getElementById('view');if(!v)return;const m
   const mo=v.querySelector('[data-mapok]');if(mo)mo.onclick=()=>{delete m.mapNew;save();drawPage()};
   v.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{window._bkOff=Math.max(0,Math.min(11,(window._bkOff||0)+ +b.dataset.bk));drawPage()});
   const cd=v.querySelector('[data-card]');if(cd)cd.onclick=()=>{const c=growCard(m),o=document.getElementById('q10cardout');o.innerHTML='';const im=new Image();im.src=c.toDataURL('image/png');im.alt='成長カード';im.className='q10cardimg';o.appendChild(im);const b=document.createElement('button');b.type='button';b.className='q10btn';b.textContent='📤 共有・保存する';b.onclick=()=>shareCanvas(c,`${ymOf(window._bkOff||0)[1]}月の冒険の書 #キタエルクエスト #333GYM`,'kitaeru-card.png');o.appendChild(b)};
-  v.querySelectorAll('[data-farm]').forEach(b=>b.onclick=()=>{const k=b.dataset.farm;if(k==='on')m.farmWant=true;else if(k==='off')m.farmWant=false;else if(k==='leave'){if(!confirm('畑をぬけますか？'))return;const f=farmOf(m);if(f)f.ids=f.ids.filter(i=>i!==m.id);m.farmWant=false}save();drawPage()});
-  v.querySelectorAll('[data-st4]').forEach(b=>b.onclick=()=>{const f=farmOf(m);if(!f)return;const a=Q().farmMsg[f.id]=Q().farmMsg[f.id]||[];a.push({from:m.name,s:b.dataset.st4,t:Date.now()});if(a.length>40)a.splice(0,a.length-40);save();say('スタンプを送りました');drawPage()});
+  if(FL())kqFarm.bindView(v,drawPage);else v.querySelectorAll('[data-farm]').forEach(b=>b.onclick=()=>{const k=b.dataset.farm;if(k==='on')m.farmWant=true;else if(k==='off')m.farmWant=false;else if(k==='leave'){if(!confirm('畑をぬけますか？'))return;const f=farmOf(m);if(f)f.ids=f.ids.filter(i=>i!==m.id);m.farmWant=false}save();drawPage()});
+  if(!FL())v.querySelectorAll('[data-st4]').forEach(b=>b.onclick=()=>{const f=farmOf(m);if(!f)return;const a=Q().farmMsg[f.id]=Q().farmMsg[f.id]||[];a.push({from:m.name,s:b.dataset.st4,t:Date.now()});if(a.length>40)a.splice(0,a.length-40);save();say('スタンプを送りました');drawPage()});
   v.querySelectorAll('[data-evj]').forEach(b=>b.onclick=()=>{const e=Q().events.find(x=>x.id==b.dataset.evj);if(!e||e.joins.includes(m.id))return;e.joins.push(m.id);e.paid=e.paid||[];if(!e.paid.includes(m.id)){e.paid.push(m.id);giveFood(m,'pumpkin');gain(m,'grit',100,`🏮 ミドリ村まつり「${e.title}」に参加します`)}save();drawPage()});
   v.querySelectorAll('[data-evx]').forEach(b=>b.onclick=()=>{const e=Q().events.find(x=>x.id==b.dataset.evx);e.joins=e.joins.filter(i=>i!==m.id);delete (e.friends||{})[m.id];save();say('参加をやめました');drawPage()});
   v.querySelectorAll('[data-evf]').forEach(b=>b.onclick=()=>{const e=Q().events.find(x=>x.id==b.dataset.evf);const n=prompt('何人連れてきますか？（0〜3人）',String((e.friends||{})[m.id]||1));if(n==null)return;e.friends=e.friends||{};e.friends[m.id]=Math.max(0,Math.min(3,parseInt(n,10)||0));save();say('お友だちには、マイページの「たねをわたす」で案内を送れます');drawPage()})}
@@ -271,7 +273,7 @@ function adminBlock(){if(!ADMIN||tab!=='guild'||document.getElementById('q10adm'
     <ul class="q10ul">${G.filter(m=>m.cast).map(m=>`<li><div><b>${E(m.name)}さん</b> <small>「${E(m.cast.title)}」 ${m.cast.st==='yes'?'✅ 出る':m.cast.st==='no'?'🙅 出ない':'⌛ 返事待ち'}</small></div></li>`).join('')}</ul>`)}
   ${sec('ev','🏮 ミドリ村まつり',0,`<div class="q10form"><input id="evT" placeholder="名前（例：春のピクニックヨガ）"><input id="evD" type="date"><input id="evH" placeholder="時間（例：10:00〜12:00）"><input id="evP" placeholder="場所（例：3Bスタジオ）"><input id="evC" type="number" min="1" placeholder="定員"><input id="evI" placeholder="持ち物"><input id="evX" placeholder="ひとこと"><button type="button" class="q10btn" data-evadd>おまつりを出す</button></div>
     <ul class="q10ul">${Q().events.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>`<li><div><b>${E(e.title)}</b> <small>${evDate(e)}・参加${e.joins.length}人＋お友だち${Object.values(e.friends||{}).reduce((s,n)=>s+n,0)}人</small></div><div class="q10row"><button type="button" class="q10btn sm w" data-evsee>見る</button><button type="button" class="q10btn sm w" data-evdel="${e.id}">消す</button></div></li>`).join('')}</ul>`)}
-  ${sec('farm','🌱 畑のなかま（4人組）',fw.length,`<p class="q10p"><small>「入る」を選んだ人を、来る時間帯が近い4人ずつで組みます。</small></p>
+  ${FL()?sec('farm','🌱 畑のなかま（4人組）',kqFarm.waitN(),kqFarm.adminHtml()):sec('farm','🌱 畑のなかま（4人組）',fw.length,`<p class="q10p"><small>「入る」を選んだ人を、来る時間帯が近い4人ずつで組みます。</small></p>
     <p class="q10p">組み分け待ち：${fw.map(m=>E(m.name)).join('・')||'いません'}</p>${fw.length>=2?'<button type="button" class="q10btn g" data-fmake>おまかせで組む</button>':''}
     <ul class="q10ul">${farms.map(f=>`<li><div><b>${E(f.name)}</b> <small>今週${farmWeek(f)}/${FARM_GOAL}回：${f.ids.map(id=>E((byId(id)||{}).name||'')).join('・')}</small></div><button type="button" class="q10btn sm w" data-fdel="${f.id}">解散</button></li>`).join('')}</ul>`)}
   ${sec('seed','🌰 たねまき招待（紹介）',0,`<p class="q10p"><small>体験の電話で「たねの番号」を言われたら、ここに入れて押してください。紹介した人の畑に芽・花がつきます。</small></p>
@@ -301,9 +303,10 @@ function bindAdmin(d,sns){const val=id=>{const e=d.querySelector('#'+id);return 
   const ea=d.querySelector('[data-evadd]');if(ea)ea.onclick=()=>{const t=val('evT'),dt=val('evD');if(!t||!dt){say('名前と日にちを入れてください');return}q.events.push({id:Date.now(),title:t,date:dt,time:val('evH'),place:val('evP'),cap:+val('evC')||20,items:val('evI'),desc:val('evX'),joins:[],friends:{},by:tn()});save();say('おまつりを出しました');reAdmin('ev')};
   d.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=()=>{if(!confirm('このおまつりを消しますか？'))return;q.events=q.events.filter(e=>e.id!=b.dataset.evdel);save();reAdmin('ev')});
   d.querySelectorAll('[data-evsee]').forEach(b=>b.onclick=()=>go('matsuri'));
-  const fm=d.querySelector('[data-fmake]');if(fm)fm.onclick=()=>{const w=guests().filter(m=>m.farmWant&&!farmOf(m)).map(m=>({m,h:parseInt(((visitTime(m,new Date())||[])[0]||'12').split(':')[0],10)})).sort((a,b)=>a.h-b.h).map(x=>x.m);const gs=[];for(let i=0;i<w.length;i+=4)gs.push(w.slice(i,i+4));if(gs.length>1&&gs[gs.length-1].length<2)gs[gs.length-2].push(...gs.pop());
+  if(FL()){kqFarm.bindAdmin(d,()=>reAdmin('farm'));const fs0=d.querySelector('#q10-farm');if(fs0&&!kqFarm.F.u&&!kqFarm.F.err)kqFarm.load(0).then(()=>reAdmin(''));}
+  const fm=FL()?null:d.querySelector('[data-fmake]');if(fm)fm.onclick=()=>{const w=guests().filter(m=>m.farmWant&&!farmOf(m)).map(m=>({m,h:parseInt(((visitTime(m,new Date())||[])[0]||'12').split(':')[0],10)})).sort((a,b)=>a.h-b.h).map(x=>x.m);const gs=[];for(let i=0;i<w.length;i+=4)gs.push(w.slice(i,i+4));if(gs.length>1&&gs[gs.length-1].length<2)gs[gs.length-2].push(...gs.pop());
     gs.forEach(g=>{const used=q.farms.map(f=>f.hero),hk=(HEROES.find(h=>!used.includes(h.key))||HEROES[q.farms.length%10]).key;q.farms.push({id:Date.now()+Math.random(),hero:hk,name:HN(hk).name+'畑',ids:g.map(m=>m.id),t:Date.now()});g.forEach(m=>m.farmWant=false)});save();say(`${gs.length}つの畑ができました`);reAdmin('farm')};
-  d.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{if(!confirm('この畑を解散しますか？'))return;q.farms=q.farms.filter(f=>f.id!=b.dataset.fdel);save();reAdmin('farm')});
+  if(!FL())d.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{if(!confirm('この畑を解散しますか？'))return;q.farms=q.farms.filter(f=>f.id!=b.dataset.fdel);save();reAdmin('farm')});
   d.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{const c=val('sdC'),m=guests().find(x=>seedCode(x)===c);if(!m){say('その番号のゲストが見つかりません');return}const k=b.dataset.sd;m.seeds=m.seeds||{};m.seeds[k]=(m.seeds[k]||0)+1;if(k==='sprout')gain(m,'grit',100,'🌱 たねまき：お友だちが体験に来てくれた！');else{gain(m,'grit',300,'🌷 たねまき：お友だちが入会！ 花が咲いた');if(m.seeds.flower>=3&&!m.titles.includes('たねまき名人'))m.titles.push('たねまき名人')}save();say(`${m.name}さんの畑に${k==='sprout'?'芽🌱':'花🌷'}がつきました`);reAdmin('seed')});
   d.querySelectorAll('[data-bkt]').forEach(b=>b.onclick=()=>{const t=d.querySelector('#bkT');t.value=(t.value?t.value+' ':'')+b.dataset.bkt});
   const bs=d.querySelector('[data-bksave]');if(bs)bs.onclick=()=>{const m=byId(S.current),[y,mo]=ymOf(),t=val('bkT');if(!t){say('ひとことを入れてください');return}m.book=m.book||{};m.book[y+'-'+mo]={tn:tn(),text:t.slice(0,300),t:Date.now()};save();say(`${m.name}さんの冒険の書にのせました`);reAdmin('book')};

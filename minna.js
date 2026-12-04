@@ -12,6 +12,7 @@ if(typeof S==='undefined'||typeof render!=='function'||typeof gain!=='function')
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live=()=>!!(window.AUTH&&AUTH.on&&AUTH.user&&(AUTH.role==='member'||AUTH.role==='trainer')&&window.firebase&&firebase.apps&&firebase.apps.length);
 const db=()=>firebase.firestore();
+const R=window.kqR;
 const uid=()=>AUTH.user.uid;
 const myName=()=>{const n=(AUTH.name||'').trim();return n&&n!=='オーナー'?n:''};
 
@@ -69,6 +70,8 @@ async function settle(){
     const sc=scoresOf(u,prev),win=teamWinner(sc),tr=(teamDefs(prev).find(d=>d.k===win)||{}).tr,fk=Object.keys(FOODS),gift=fk[hashStr('gift'+prev)%fk.length];
     const mine=!!u[me0]&&teamOfRow(me0,u[me0],prev)===win;
     if(mine){const ms=myMembers(),m=ms.find(x=>x.tr)||ms[0];if(m){['str','end','tec','grit'].forEach(k=>m.stats[k]+=TEAM_GIFT/4);giveFood(m,gift)}}
+    // ③ 先週のボスをたおしていて、先週EXPを1以上とっていたら、まだもらっていない討伐のごほうび（アプリを開かなかった人も、次に開いた時にもらえる）
+    try{const pm=(S.bossMax||{})[prev];if(pm){const st=R.bossState(u,pm,(S.bossDown||{})[prev]);if(st.dead)bossGift(prev,true,u[me0])}}catch(e){console.warn('boss prev gift',e)}
     S.teamLast={wk:prev,win,winName:tName(win),tr,gift,mine,seen:false};S.teamHist=S.teamHist||{};S.teamHist[prev]={sc,win};
     S.feed.unshift({id:S.nextId++,who:'trainer',tn:tr||TN(),text:`先週のチーム対抗戦は「${tName(win)}」（${tr}トレーナー）が1位！ メンバー全員に🎁 +${TEAM_GIFT} EXP と「${FOODS[gift].name}」をプレゼント`,xp:TEAM_GIFT,stat:'grit',t:Date.now(),cheers:[]});
     save();if(typeof tab!=='undefined'&&tab==='rank')render();
@@ -93,30 +96,71 @@ const _vRank=vRank;vRank=function(){
 
 // ---- ボスの画面：ジム全員の今週EXPでダメージを数える（2026-11-30 MITSUさん「ジム全員の今週のEXPと出ているが、自分のEXPだけ」）----
 // 前は端末の中のデータ（自分＋見本）だけで数えていた。番付と同じ集計（rankAgg の1ドキュメント）を使う＝読みこみは増えない。
-// HPはジムの人数に合わせる（1人あたり BOSS_PER EXP、最低 BOSS_MIN）。見本の75000のままだと、本物の人数ではほぼ減らないため。
-const BOSS_PER=300,BOSS_MIN=3000;
-window.kqBossInfo=()=>{if(!live())return null;const u=rows();if(!u)return null;const L=Object.keys(u).map(id=>Object.assign({id},u[id]));const dmg=L.reduce((a,x)=>a+Math.max(0,+x.x||0),0),max=Math.max(BOSS_MIN,L.length*BOSS_PER);return {L,dmg,max,hp:Math.max(0,max-dmg)}};
+// 2026-12-04 MITSUさん③：
+//  ・HPは「先週EXPを1以上とった人数×300（最低3000）」で、その週はずっと同じ（kqrules.js bossMax）。
+//    前は「今週の行の数×300」で、週のとちゅうで人が増えるとHPも増え、12/3にたおしたボスが12/4にHP約15%で復活していた。
+//    先週の集計は、その週に1回だけ読む（端末に S.bossMax[週] として残す）。
+//  ・一度たおしたら、その週はずっと討伐ずみ（S.bossDown[週]）。
+//  ・たおしたら、その週にEXPを1以上とった人に 🎁 全能力+25（合計+100EXP）とごほうびごはん（1週1回、S.bossGot[週]）。
+//  ・「ボスのHPはジムの人数×300」の説明とHPの数字は、テスト期間（kqcfg/join.open）の間とトレーナーだけに出す。
+//    テスト期間が終わったら、ゲストには「残りHP ○%」だけ（ジムの人数を逆算できないように）。
+const BOSS_PER=R.BOSS_PER;
+let maxP=null;
+async function bossMaxFor(wk){S.bossMax=S.bossMax||{};if(S.bossMax[wk])return S.bossMax[wk];if(maxP)return maxP;
+  maxP=(async()=>{try{const prev=await readWk(wk-1);const mx=R.bossMax(prev);S.bossMax={[wk]:mx,[wk-1]:S.bossMax[wk-1]};save();return mx}catch(e){console.warn('rankAgg boss prev',e);return null}finally{maxP=null}})();return maxP}
+// テスト期間か（1日1回だけ読む。読めない時は「テスト期間でない」＝出さない方にたおす）
+let TOPEN=null;try{const c=JSON.parse(localStorage.getItem('kq-joinopen')||'null');if(c&&c.d===new Date().toDateString())TOPEN=c.v}catch(e){}
+async function testOpen(){if(TOPEN!=null)return TOPEN;try{const d=await db().doc('kqcfg/join').get();TOPEN=!!(d.exists&&d.data().open===true)}catch(e){TOPEN=false}try{localStorage.setItem('kq-joinopen',JSON.stringify({d:new Date().toDateString(),v:TOPEN}))}catch(e){}return TOPEN}
+const showNum=()=>AUTH.role==='trainer'||TOPEN===true;
+window.kqBossInfo=()=>{if(!live())return null;const u=rows();if(!u)return null;const wk=weekNo(),mx=(S.bossMax||{})[wk];if(!mx)return null;
+  const st=R.bossState(u,mx,(S.bossDown||{})[wk]);if(st.dead&&!(S.bossDown||{})[wk]){S.bossDown=S.bossDown||{};S.bossDown[wk]=Date.now();save()}return st};
+function bossGift(wk,dead,myR){S.bossGot=S.bossGot||{};if(!dead||S.bossGot[wk]||!R.bossGiftOk(myR))return false;const ms=myMembers(),m=ms.find(x=>x.tr)||ms[0];if(!m)return false;
+  S.bossGot[wk]=Date.now();const fk=Object.keys(FOODS).filter(k=>!FOODS[k].cat),gift=fk[hashStr('boss'+wk)%fk.length];
+  ['str','end','tec','grit'].forEach(k=>m.stats[k]+=R.BOSS_GIFT/4);try{giveFood(m,gift)}catch(e){}
+  S.feed.unshift({id:S.nextId++,who:m.id,text:`⚔ 今週のボスをジムのみんなでたおした！ 討伐のごほうび 全能力+${R.BOSS_GIFT/4}（合計+${R.BOSS_GIFT} EXP）と「${FOODS[gift].name}」`,xp:R.BOSS_GIFT,stat:'grit',t:Date.now(),cheers:[]});save();
+  let n2=0;const show=()=>{const o=document.getElementById('ov'),c=document.getElementById('bbcel');if((o&&!o.hidden||c&&!c.hidden)&&n2++<90)return setTimeout(show,1000);try{overlay('⚔ ボス討伐成功！',`ジムのみんなで今週のボスをたおしました！ 今週EXPを1以上とったあなたに、全能力+${R.BOSS_GIFT/4}（合計+${R.BOSS_GIFT} EXP）と「${FOODS[gift].name}」のごほうび！`)}catch(e){}};show();return true}
+function bossCheck(){try{const I=kqBossInfo();if(I&&I.dead)bossGift(weekNo(),true,(rows()||{})[uid()]||myRow())}catch(e){console.warn('boss gift',e)}}
+window.kqBossCheck=bossCheck;
 if(typeof vBoss==='function'){const _vBoss=vBoss;vBoss=function(){
   const r=_vBoss.apply(this,arguments);if(!live())return r;
   try{const v=document.getElementById('view'),box=v.querySelector('.card.boss');if(!box)return r;const hpEl=box.querySelector('.hp i'),txt=hpEl&&hpEl.parentNode.nextElementSibling,ct=box.querySelector('.contrib'),lab=ct&&ct.previousElementSibling,note=box.nextElementSibling;
+    const wk=weekNo();if(TOPEN==null)testOpen().then(()=>{if(typeof tab!=='undefined'&&tab==='boss')render()});
+    if(!(S.bossMax||{})[wk]){if(txt)txt.textContent='ボスのHPを読みこんでいます…';bossMaxFor(wk).then(x=>{if(x&&typeof tab!=='undefined'&&tab==='boss')render()});}
     const I=kqBossInfo();
-    if(!I){if(FAIL){if(txt)txt.textContent='⚠ いまは、みんなのEXPを読みこめませんでした（'+FAIL+'）。［🔄 最新にする］でもう一度読みます。'}else{if(txt)txt.textContent='みんなのEXPを読みこんでいます…';load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='boss')render()})}return r}
-    const ratio=I.hp/I.max,me0=uid();if(hpEl)hpEl.style.width=(ratio*100)+'%';
-    if(txt)txt.innerHTML=ratio>0?`残りHP ${I.hp.toLocaleString()}／${I.max.toLocaleString()}（${Math.round(ratio*100)}%）<br>みんなの今週EXP 合計 <b>${I.dmg.toLocaleString()}</b>`:`討伐成功！ ジムのみんなの今週EXP ${I.dmg.toLocaleString()} で、ボスをたおしました！`;
+    if(!I){if(FAIL){if(txt)txt.textContent='⚠ いまは、みんなのEXPを読みこめませんでした（'+FAIL+'）。［🔄 最新にする］でもう一度読みます。'}else if((S.bossMax||{})[wk]){if(txt)txt.textContent='みんなのEXPを読みこんでいます…';load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='boss')render()})}return r}
+    const me0=uid(),num=showNum();if(hpEl)hpEl.style.width=(I.ratio*100)+'%';
+    if(txt)txt.innerHTML=!I.dead?(num?`残りHP ${I.hp.toLocaleString()}／${I.max.toLocaleString()}（${Math.round(I.ratio*100)}%）<br>みんなの今週EXP 合計 <b>${I.dmg.toLocaleString()}</b>`:`残りHP <b>${Math.max(1,Math.round(I.ratio*100))}%</b>　みんなの力で、あと少し！`)
+      :`⚔ 討伐成功！ ジムのみんなでボスをたおしました！<br><small>今週EXPを1以上とった人に 🎁 全能力+${R.BOSS_GIFT/4}（合計+${R.BOSS_GIFT} EXP）＋ごほうびごはん（1週に1回）。今週はもう復活しません。</small>`;
     const S2=I.L.filter(x=>(+x.x||0)>0).sort((a,b)=>(b.x||0)-(a.x||0));let sh=S2.slice(0,10);const mi=S2.find(x=>x.id===me0);if(mi&&!sh.includes(mi))sh.push(mi);const mx=Math.max(1,...sh.map(x=>+x.x||0));
-    if(lab)lab.textContent=`ジムのみんなの活躍（今週EXPの多い順・${S2.length}人）`;
+    if(lab)lab.textContent=num?`ジムのみんなの活躍（今週EXPの多い順・${S2.length}人）`:'ジムのみんなの活躍（今週EXPの多い順）';
     if(ct)ct.innerHTML=sh.length?sh.map(x=>`<div><span>${E(x.n)}${x.id===me0?'（あなた）':''}</span><s style="width:${(+x.x||0)/mx*100}%"></s><span class="muted" style="text-align:right">${Math.round(+x.x||0).toLocaleString()}</span></div>`).join(''):'<div class="muted">今週はまだだれも記録していません。最初の一撃をいれよう！</div>';
-    if(note&&note.classList.contains('muted'))note.textContent=`アプリに登録したジムのみんな（ゲストとトレーナー）の今週のEXP合計が、ボスへのダメージになります（番付と同じ数字）。ボスのHPはジムの人数×${BOSS_PER}。毎週土曜の朝4時に新しいボスになります。`;
-    const bc=document.getElementById('bc');if(bc&&typeof drawBoss==='function')drawBoss(bc,ratio);
+    if(note&&note.classList.contains('muted'))note.textContent=num
+      ?`アプリに登録したジムのみんな（ゲストとトレーナー）の今週のEXP合計が、ボスへのダメージになります（番付と同じ数字）。ボスのHPは「先週EXPを1以上とった人数×${BOSS_PER}（最低${R.BOSS_MIN.toLocaleString()}）」で、週のとちゅうでは変わりません。たおしたら、今週EXPを1以上とった人にごほうび。毎週土曜の朝4時に新しいボスになります。${AUTH.role==='trainer'&&TOPEN===false?'（👔 この説明とHPの数字はトレーナーだけに見えています。ゲストには残りHPの%だけ）':''}`
+      :`ジムのみんなの今週のEXP合計が、ボスへのダメージになります。たおしたら、今週EXPを1以上とった人にごほうび！ 毎週土曜の朝4時に新しいボスになります。`;
+    const bc=document.getElementById('bc');if(bc&&typeof drawBoss==='function')drawBoss(bc,I.ratio);
+    if(I.dead)setTimeout(bossCheck,300);
   }catch(e){console.warn('minna boss',e)}
   return r}}
+
+// ---- キタ酒場：ログイン中は見本（テスト）のデータを出さない（2026-12-04 MITSUさん①「実際の利用時にどう表示されるか確認したい」）----
+// 前の一覧は、この端末の中の見本のゲスト（ゲスト06〜79など）の記録だった。ログインした人には、番付と同じ集計（rankAgg の1ドキュメント、読みこみは増えない）から、
+// 「今日EXPをもらったジムのみんな」を出す。記録の中身（体重・食事・こころの天気など）は出さない。名前・Lv・今週EXP・時刻だけ。
+// ログインしていないお試しの画面は、今まで通り見本を出す。
+if(typeof vFeed==='function'){const _vFeed=vFeed;vFeed=function(){if(!live())return _vFeed.apply(this,arguments);
+  const v=document.getElementById('view');const u=rows();const t0=new Date();t0.setHours(0,0,0,0);const me0=uid();
+  if(!u){v.innerHTML=`<h2>キタ酒場（今日の顔ぶれ）</h2><p class="muted">${FAIL?'⚠ いまは、みんなの記録を読みこめませんでした（'+E(FAIL)+'）。［🔄 最新にする］でもう一度読みます。':'みんなの記録を読みこんでいます…'}</p>`;if(!FAIL)load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='feed')render()});return}
+  const L=Object.keys(u).map(id=>Object.assign({id},u[id])).filter(x=>x.id!==me0&&(+x.t||0)>=t0.getTime()&&(+x.x||0)>0).sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,40);
+  v.innerHTML=`<h2>キタ酒場（今日の顔ぶれ）</h2><p class="muted" style="margin-top:-6px">今日キタエル・クエストでEXPをもらった、ジムのみんなです（あなたは出ません）。記録の中身（体重・食事・気持ちなど）は出ません。</p>
+  <div class="stack">${L.length?L.map(x=>`<div class="card post"><div style="min-width:0"><div class="who">${E(x.n)}${x.tr?' <span class="tag" style="background:#d9efc2">トレーナー</span>':''} <span class="muted">Lv${+x.lv||1}</span></div>
+    <div class="what">今週 <b>${Math.round(+x.x||0).toLocaleString()}</b> EXP</div><div class="meta"><span class="muted">${ago(+x.t||Date.now())}に記録</span></div></div></div>`).join(''):'<div class="card muted">今日はまだ、ほかのだれも記録していません。<br>トレーニングや宿題を記録すると、みんなのキタ酒場に名前が出ます。</div>'}</div>
+  <p class="muted" style="font-size:12px">🧪 見本（テスト）のゲストの記録は出していません。</p>`}}
 
 // ---- 記録した時：週のはじめの数字を先に決めてから、自分の1行を書きなおす ----
 const _gain=gain;gain=function(m){if(live()&&isMine(m))try{wx(m)}catch(e){}const r=_gain.apply(this,arguments);if(live()&&isMine(m))try{push()}catch(e){}return r};
 
 // ログインした人は、本当の日付の週で数える（お試しの「来週にしてみる」でずらした分はもどす）
-function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();load(1).then(()=>{if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'))render()})}
+function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();load(1).then(()=>{bossMaxFor(weekNo()).then(()=>bossCheck());if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()})}
 let tries=0;const bt=setInterval(()=>{tries++;if(live()&&AUTH.name!=null){clearInterval(bt);try{boot()}catch(e){console.warn(e)}}else if(tries>40)clearInterval(bt)},1500);
-kqAuto('minna',()=>load(0).then(()=>{if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'))render()}));
+kqAuto('minna',()=>load(0).then(()=>{if((S.bossMax||{})[weekNo()])bossCheck();if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()}));
 window.kqAggLoad=load;window.kqAggRows=rows;
 })();
