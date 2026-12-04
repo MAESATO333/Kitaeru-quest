@@ -108,7 +108,10 @@ const workShift=(name,k)=>shiftOf(name,k).find(s=>!/off/.test(s.kind||''));
 const bkOf=(name,k)=>D.bk.filter(b=>b.date===k&&same(b.tr,name)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
 const bkDone=b=>b.st==='rai'||(b.st!=='fu'&&b.date<today()&&['kaku','gok'].includes(b.st));
 function lateOf(w,name){if(!w||!w.in)return 0;const s=workShift(name,w.date);if(!s||!s.s)return 0;const d=(w.in-at(w.date,s.s))/6e4;return d>LATE?Math.round(d):0}
-function sessMin(name,days){let n=0,m=0,on=0;days.forEach(k=>bkOf(name,k).filter(bkDone).forEach(b=>{n++;m+=+b.min||60;if(ONL(b.studio))on++}));return {n,m,on}}
+// 2026-12-04 MITSUさん（佐々木さんの勤怠「トレーニング・レッスン 0回・0%」）：勤怠のトレーニング・レッスンも、トレ数番付・📊 トレーナー成績と同じ数え方（trItems）にする。
+//   予約（来館・遅刻・過ぎた本予約）＋ 予定表のトレーニングの予定（取り込んだGoogleカレンダーの予定）＋ まだ取り込んでいないGoogleカレンダーの予定（📅）。2重にしない・会議などは数えない・今日まで。
+function sessMin(name,days){const set=new Set(days);let n=0,m=0,on=0;[...new Set(days.map(monOf))].forEach(mo=>{const {bk,tk}=trItems(name,mo);
+  bk.forEach(b=>{if(!set.has(b.date))return;n++;m+=+b.min||60;if(ONL(b.studio))on++});tk.forEach(t=>{if(!set.has(t.date))return;n++;m+=tkMin(t);if(ONL(t.text))on++})});return {n,m,on}}
 function monthSum(name,mon,works){const ds=monDays(mon),W=works.filter(w=>w.date&&w.date.startsWith(mon)&&w.in);
   let wm=0,ot=0,br=0,late=0,days=0,brShort=0;W.forEach(w=>{const m=workMin(w),b=brMin(w);wm+=m;br+=b;days++;if(m>OT_DAY)ot+=m-OT_DAY;if(lateOf(w,name))late++;if((m>8*60&&b<60)||(m>6*60&&b<45))brShort++});
   let plan=0;ds.forEach(k=>{const s=workShift(name,k);if(s&&s.s&&s.e)plan+=Math.max(0,toMin(s.e)-toMin(s.s))});
@@ -620,6 +623,7 @@ function vAtt(){const td=today(),mon=X.mon||monOf(td);const own=isOwn();const wh
     <div class="ksnums"><div><b>${ms.days}日</b>出勤</div><div><b>${hrs(ms.wm)}h</b>勤務（休憩をのぞく）</div><div><b>${hrs(ms.ot)}h</b>残業（1日8hこえ）</div>
      <div><b>${hrs(ms.br)}h</b>休憩</div><div><b>${ms.late}回</b>遅刻（シフトより${LATE}分〜）</div><div><b>${hrs(ms.plan)}h</b>シフト予定</div>
      <div><b>${ms.se.n}回</b>トレーニング・レッスン</div><div><b>${hrs(ms.se.m)}h</b>その時間${ms.se.on?`<br>うち💻${ms.se.on}回`:''}</div><div><b>${ms.rate}%</b>勤務のうち<br>トレ・レッスン</div></div>
+    ${!ms.plan&&ms.se.n?`<div class="ksnote">シフト予定が0.0hなのは、［📅 スケジュール］にシフト（出勤の時間）が入っていないためです。トレーニング・レッスンの回数と時間は、予約とスケジュールの予定（Googleカレンダー📅をふくむ）から数えています。</div>`:''}
     ${ms.brShort?`<div class="ksflag org">☕ 休憩が少ない日が ${ms.brShort}日 あります（6時間こえ→45分、8時間こえ→60分）</div>`:''}
     <div class="ksbar"><button type="button" class="ksbtn sm" data-csv="me">📥 CSV（Excel）で出す</button>${own?'<button type="button" class="ksbtn sm g" data-csv="all">📥 スタッフ全員のCSV</button>':''}${same(who,TNm())?'<button type="button" class="ksbtn w sm" data-fix="new">＋ 打刻をわすれた日を追加</button>':''}</div></div>
    <div class="kswrap"><table class="kstbl"><thead><tr><th>日</th><th>シフト</th><th>出勤</th><th>退勤</th><th>休憩</th><th>勤務</th><th>残業</th><th>トレ<br>レッスン</th><th></th></tr></thead><tbody>
@@ -1131,6 +1135,8 @@ setTimeout(()=>{if(isTr())load().then(()=>{const g=document.getElementById('ksgo
    if(n&&shown!==today()){try{localStorage.setItem('kq-radar',today())}catch(e){}say(`👑 気にかけたいスタッフが${n}人います（スタッフルーム → 元気レーダー）`)}}})},7000);
 try{if(/[?&]staff=1/.test(location.search))tab='kqstaff'}catch(e){}
 render();
+// 自動テスト用（tests/kintai.test.js）：勤怠の数え方を外から確かめる。画面からは使わない
+try{window.KQ_STAFF._t={D,monthSum,sessMin,trItems,vAtt}}catch(e){}
 })();
 // ===== v205 ① ゲストの画面：💌 トレーナーにありがとう（ゲスト画面に出すのはこのカードだけ。スタッフの勤怠・シフトは出さない）=====
 (function(){
