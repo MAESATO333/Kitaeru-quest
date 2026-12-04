@@ -1847,7 +1847,7 @@ function foodSheet(k){const m=me(),f=FOODS[k];if(!f)return;const n=(m.foods||{})
   let d=document.getElementById('fsheet');if(d)d.remove();d=document.createElement('div');d.id='fsheet';d.className='fsheet';
   d.innerHTML=`<div class="fsc"><button type="button" class="fsx" aria-label="閉じる">×</button><canvas class="food" data-food="${k}" style="width:72px;height:72px"></canvas><h3>${esc(f.name)}</h3><div class="muted" style="font-size:13px">${esc(f.eff||'')}</div><div class="fsn">持っている数：<b>${n}</b>こ</div>
    ${eat?(canEat?(n>0?`<button type="button" class="btn-main" id="fseat">🍽 1こ食べた！と記録する（${STAT[f.stat].name} +${fxp(f)} EXP・のこり${n-1}こに）</button>`:`<div class="fslock">🔒 まだ持っていないので食べられません。トレーナーの宿題・おすすめでもらうと、食べて記録できます。</div>`):ADMIN?'':`<div class="fslock">🔒 食べたものの記録は「食事セラピー」です。トレーナーの許可で使えます。</div>`):''}
-   <div class="fsgift"><div class="fsh">🎁 プレゼントする</div>${n>0?`<label>だれに？<select id="fsto"><optgroup label="トレーナー・スタッフ">${TRAINERS.map(t=>`<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>${others.length?`<optgroup label="今日の顔ぶれ">${others.map(x=>`<option value="g:${x.id}">${esc(x.name)}さん</option>`).join('')}</optgroup>`:''}</select></label>
+   <div class="fsgift"><div class="fsh">🎁 プレゼントする</div>${AUTH.on&&AUTH.user?'<div class="muted kqloc" data-loc="gift" style="font-size:13px">🔒 ほかの人へのプレゼントは準備中です（いまは、この端末の中だけで相手に届かないため、ログイン中は止めています）。</div>':n>0?`<label>だれに？<select id="fsto"><optgroup label="トレーナー・スタッフ">${TRAINERS.map(t=>`<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>${others.length?`<optgroup label="今日の顔ぶれ">${others.map(x=>`<option value="g:${x.id}">${esc(x.name)}さん</option>`).join('')}</optgroup>`:''}</select></label>
     <input id="fsmsg" maxlength="40" placeholder="ひとこと（例：いつもありがとう！）"><button type="button" class="btn-main fsgo" id="fsgo">🎁 1こプレゼントする</button><small class="muted">プレゼントすると、あなたの図鑑から1こ減ります。贈った人も、もらった人も 根性+3。</small>`:'<div class="muted" style="font-size:13px">まだ持っていないので、プレゼントできません。ごはんや花マル🌸でゲットしよう！</div>'}</div></div>`;
   document.body.appendChild(d);try{paintFood(d.querySelector('canvas.food'),k)}catch(e){}const close=()=>d.remove();d.onclick=e=>{if(e.target===d)close()};d.querySelector('.fsx').onclick=close;
   const ea=document.getElementById('fseat');if(ea)ea.onclick=()=>{if(!eatFood(m,k)){toast('持っていないので食べられません');close();render();return}gain(m,f.stat,fxp(f),`食事セラピー ${f.name}（図鑑から1こ食べた）`);close();render()};
@@ -1877,7 +1877,7 @@ function snapSheet(m,a){let d=document.getElementById('snsheet');if(d)d.remove()
       try{const id=await kqSnapSend({to,msg,src:a.src});if(id){a.sent=1;save();toast(to==='all'?'📮 トレーナー全員に届けました（メッセージにもお知らせ）':`📮 ${to}トレーナーに届けました（メッセージにもお知らせ）`);close();render();return}}
       catch(err){alert('送れませんでした：'+(err&&err.code==='permission-denied'?'Firebaseのルールの貼りかえが必要かもしれません（トレーナーにお知らせください）':err&&err.code==='too-big'?'写真が大きすぎました':'電波のよい所でもう一度押してください'));b.disabled=false;b.textContent='📮 送る';return}
       b.disabled=false;b.textContent='📮 送る'}
-    S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(window.AUTH&&AUTH.on?(to==='all'?'トレーナー全員に送りました':`${to}に送りました`):'📸 このスマホに保存しました（ログインしていないので、トレーナーには届きません。ログインしてから送ってください）');close();render()};
+    S.snapIn=S.snapIn||[];S.snapIn.push({id:Date.now(),t:Date.now(),from:m.id,name:m.name,to,msg,src:a.src});if(S.snapIn.length>40)S.snapIn=S.snapIn.slice(-40);a.sent=1;save();toast(window.AUTH&&AUTH.on?'⚠ このスマホに保存しました（まだトレーナーには届いていません。アプリを開き直して、もう一度送ってください）':'📸 このスマホに保存しました（ログインしていないので、トレーナーには届きません。ログインしてから送ってください）');close();render()};
   document.getElementById('sndel').onclick=()=>{if(!confirm('この写真をアルバムから消しますか？'))return;m.album=(m.album||[]).filter(x=>x.id!==a.id);save();close();render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('#snapgo');if(b){const m=me();let src;try{src=snapCompose(m)}catch(err){toast('撮影できませんでした');return}m.album=m.album||[];const a={id:Date.now(),t:Date.now(),src};m.album.push(a);if(m.album.length>20)m.album=m.album.slice(-20);save();toast('📸 パシャ！ マイページに保存しました');snapSheet(m,a);return}
   const al=e.target.closest('[data-alb]');if(al){const m=me(),a=(m.album||[]).find(x=>x.id==al.dataset.alb);if(a)snapSheet(m,a)}});
@@ -2513,6 +2513,7 @@ boot().then(()=>{
       if(hit.length===1&&hit[0]!==name){const old=name;name=hit[0];try{await ref.update({name})}catch(e){console.warn('tr name',e)}if(em)try{const g=db.doc('roles/g_'+em),gd=await g.get();if(gd.exists&&gd.data().name!==name)await g.update({name})}catch(e){console.warn(e)}
         try{const oid=trId(old),nid=trId(name),m=S.members.find(x=>x.id===oid);if(m&&!S.members.some(x=>x.id===nid)){m.id=nid;m.name=name;(S.feed||[]).forEach(p=>{if(p.who===oid)p.who=nid;if(p.to===oid)p.to=nid});if(S.current===oid)S.current=nid;if(S.prevCur===oid)S.prevCur=nid;for(const k in _teamCache)delete _teamCache[k];save()}}catch(e){console.warn(e)}try{if(window.kqDrop)kqDrop('roles')}catch(e){}}}
     AUTH.role=role;AUTH.name=name;document.body.classList.toggle('ownerv',!!AUTH.owner);document.body.classList.remove('locked','authwait');applyRole();
+    /* 2026-12-04 前の版で端末の中だけに残っている blog・掲示板・写真館を、自動でみんなの所へ（hikkoshi.js） */try{setTimeout(()=>{if(window.kqHikkoshi)kqHikkoshi.run()},2500)}catch(e){}
     try{const hb2=document.querySelector('header'),hasPw=(u.providerData||[]).some(p=>p&&p.providerId==='password');let pb=$g('pwLinkBtn');
       if(hb2&&isG&&!hasPw&&u.email){if(!pb){pb=document.createElement('button');pb.id='pwLinkBtn';pb.className='mode';pb.type='button';pb.textContent='🔑 パスワード設定';hb2.appendChild(pb)}
         pb.onclick=async()=>{const a=prompt(`${u.email} にパスワードを設定します。\nホーム画面アプリでも「メールとパスワード」で、同じアカウントに入れるようになります。\n6文字以上のパスワードを入れてください`);if(!a)return;if(a.length<6){alert('6文字以上にしてください');return}const b=prompt('確認のため、もう一度入れてください');if(a!==b){alert('2回のパスワードがちがいます');return}
@@ -3034,37 +3035,69 @@ const PKEY='kq-photos';let PH=[];try{PH=JSON.parse(localStorage.getItem(PKEY))||
 const PVID={};
 function phSave(){try{localStorage.setItem(PKEY,JSON.stringify(PH));return true}catch(e){toast('この端末の保存容量がいっぱいです。古い写真を消してください');return false}}
 function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.72))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
-function phMedia(x){if(x.kind==='video'){const u=PVID[x.id];return u?`<video src="${u}" controls playsinline preload="metadata"></video>`:'<div class="phgone">🎬 動画（試作版では、投稿した画面を閉じると見られなくなります）</div>'}return `<img src="${x.src}" alt="" loading="lazy">`}
-function phCard(x,adm){const mine=x.by===S.current&&!x.byT;return `<figure class="phc">${phMedia(x)}<figcaption><b>${esc(x.cap||'')}</b><small>${x.byT?'📷 '+esc(x.byT)+'トレーナー':esc(x.name||'')}・${newsDate(x.t)}${x.st==='pending'?' ・ <em>承認待ち</em>':''}</small>${x.st==='ok'?(()=>{const L=x.love||[],on=L.includes(S.current),own=x.by===S.current&&!x.byT;return `<button type="button" class="phlove ${on?'on':''}" data-pl="${x.id}" ${on||own||ADMIN?'disabled':''}>💗 愛だね！ <b>${L.length}</b></button>`})():''}
-  ${adm&&x.st==='pending'?`<span class="phbtn"><button type="button" class="btn-main" data-pa="${x.id}">公開する</button><button type="button" data-pr="${x.id}">見送る</button></span>`:''}${(adm||mine)?`<button type="button" class="phdel" data-pdel="${x.id}">消す</button>`:''}</figcaption></figure>`}
-function vPhoto(){const m=me(),pub=PH.filter(x=>x.st==='ok').sort((a,b)=>b.t-a.t),mineP=PH.filter(x=>x.st==='pending'&&x.by===S.current&&!x.byT);
+function pShared(){return !!(window.KQP&&KQP.on())}
+function phMedia(x){if(x.kind==='video'){const u=PVID[x.id];return u?`<video src="${u}" controls playsinline preload="metadata"></video>`:`<div class="phgone">🎬 ${x.fs?'動画つき（動画は投稿した人の端末だけで見られます）':'動画（試作版では、投稿した画面を閉じると見られなくなります）'}</div>`}return `<img src="${x.src}" alt="" loading="lazy">`}
+// x.fs＝みんなの写真館（Firestore photo）の写真。自分の投稿か・消せるかは本人ID（uid）で決める
+function phCard(x,adm){const SH=!!x.fs,me0=SH?KQP.uid():S.current,mine=SH?x.uid===me0:(x.by===S.current&&!x.byT),canDel=SH?KQP.canDel(x):(adm||mine);
+  return `<figure class="phc">${phMedia(x)}<figcaption><b>${esc(x.cap||'')}</b><small>${x.byT?'📷 '+esc(x.byT)+'トレーナー':esc(x.name||'')}・${newsDate(x.t)}${x.st==='pending'?' ・ <em>承認待ち</em>':''}</small>${x.st==='ok'?(()=>{const L=x.love||[],on=L.includes(me0);return `<button type="button" class="phlove ${on?'on':''}" data-pl="${x.id}" ${on||mine||ADMIN?'disabled':''}>💗 愛だね！ <b>${L.length}</b></button>`})():''}
+  ${!SH&&adm&&x.st==='pending'?`<span class="phbtn"><button type="button" class="btn-main" data-pa="${x.id}">公開する</button><button type="button" data-pr="${x.id}">見送る</button></span>`:''}${canDel?`<button type="button" class="phdel" data-pdel="${x.id}">消す</button>`:''}</figcaption></figure>`}
+function vPhoto(){const m=me(),SH=pShared();
   $('#view').innerHTML=`<h2>📷 キタエル写真館</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">トレーナーやゲストの写真、トレーニング中の動画をみんなで見られます。ゲストもトレーナーも、投稿するとすぐにみんなに公開されます。よくない投稿は、トレーナーが消せます。</p>
   <div class="card stack phup"><div class="mbtn"><button type="button" data-pick="image">📷 写真を投稿</button><button type="button" data-pick="video">🎥 動画を投稿</button></div><input type="file" id="phf" accept="image/*,video/*" hidden><div id="phpv" class="phpv"></div>
    <label>ひとこと<input id="phcap" maxlength="60" placeholder="例：今日はじめてヘッドスタンドできた！"></label>
    <label class="nwchk"><input type="checkbox" id="phok"> 写っている人みんなの了解をとりました</label>
    <button type="button" class="btn-main" id="phsend">写真館に公開する</button>
-   <p class="muted" style="font-size:11px;margin:0">試作版：写真はこの端末の中だけに保存されます。動画は画面を閉じると消えます。</p></div>
-  ${mineP.length?`<h2>確認待ち（あなたの投稿）</h2><div class="phgrid">${mineP.map(x=>phCard(x,false)).join('')}</div>`:''}
-  <h2>みんなの写真・動画</h2><div class="phgrid">${pub.length?pub.map(x=>phCard(x,ADMIN)).join(''):'<p class="muted">まだありません。最初の1枚をどうぞ！</p>'}</div>
+   <p class="muted" style="font-size:11px;margin:0">${SH?'公開した写真は、ゲストとトレーナーのみんなに見えます。動画ファイルは、この端末で画面を開いている間だけ見られます（ほかの人には「🎬 動画つき」と出ます）。':'ログインしていない見本の画面です：写真はこの端末の中だけに保存されます。動画は画面を閉じると消えます。'}</p></div>
+  <div id="phwrap"></div>
   <button type="button" class="nwall" id="phBack">‹ ${ADMIN?'管理':'キタ酒場'}にもどる</button>`;
   document.querySelectorAll('.phup [data-pick]').forEach(b=>b.onclick=()=>{const f=$('#phf');f.accept=b.dataset.pick+'/*';f.click()});
   let file=null;$('#phf').onchange=e=>{file=e.target.files[0];const pv=$('#phpv');if(!file){pv.innerHTML='';return}const u=URL.createObjectURL(file);pv.innerHTML=file.type.startsWith('video')?`<video src="${u}" controls playsinline></video>`:`<img src="${u}" alt="">`};
-  $('#phsend').onclick=async()=>{if(!file){toast('写真か動画をえらんでください');return}if(!$('#phok').checked){toast('写っている人の了解をとってから、チェックを入れてください');return}
-    const x={id:Date.now(),t:Date.now(),cap:$('#phcap').value.trim(),st:'ok',by:S.current,name:m.name,byT:ADMIN?TN():null,kind:file.type.startsWith('video')?'video':'image'};
-    try{if(x.kind==='video'){PVID[x.id]=URL.createObjectURL(file)}else{x.src=await shrink(file)}}catch(e){toast('読みこめませんでした');return}
-    PH.push(x);if(!phSave()){PH.pop();return}kqAct('photo',1);
+  $('#phsend').onclick=async()=>{const sb=$('#phsend');if(sb.disabled)return;if(!file){toast('写真か動画をえらんでください');return}if(!$('#phok').checked){toast('写っている人の了解をとってから、チェックを入れてください');return}
+    const x={id:Date.now(),t:Date.now(),cap:$('#phcap').value.trim(),st:'ok',by:S.current,name:m.name,byT:ADMIN?TN():null,kind:file.type.startsWith('video')?'video':'image'};let vurl='';
+    try{if(x.kind==='video'){vurl=URL.createObjectURL(file)}else{x.src=await shrink(file)}}catch(e){toast('読みこめませんでした');return}
+    if(pShared()){sb.disabled=true;sb.textContent='⏳ 公開しています…';try{const y=await KQP.put({byT:x.byT,cap:x.cap,src:x.src||'',vid:x.kind==='video'});if(vurl)PVID[y.id]=vurl}
+      catch(e){sb.disabled=false;sb.textContent='写真館に公開する';const c=e&&e.code;toast(c==='img-big'?'写真が大きすぎて公開できませんでした':c==='no-name'?'名簿に名前が入っていません。トレーナーに名前の登録をお願いしてください':c==='permission-denied'?'公開できませんでした（Firebaseのルールの貼りかえが必要です）':'公開できませんでした。通信を確かめて、もう一度押してください');console.warn('photo put',e);return}}
+    else{if(vurl)PVID[x.id]=vurl;PH.push(x);if(!phSave()){PH.pop();return}}
+    kqAct('photo',1);
     if(ADMIN)S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📷 写真館に新しい${x.kind==='video'?'動画':'写真'}：${x.cap||''}`,xp:0,stat:'grit',t:Date.now(),cheers:[]}),save();
     autoNews('photo',`📷 写真館に新しい${x.kind==='video'?'動画':'写真'}がアップされました`,x.cap||'',x.byT?x.byT+'トレーナー':'ゲストさん');
-    toast('写真館に公開しました');vPhoto()};
+    toast(pShared()?'写真館に公開しました（みんなに見えます）':'写真館に公開しました');vPhoto()};
   $('#phBack').onclick=()=>{tab=ADMIN?'guild':'feed';render();window.scrollTo(0,0)};
-  phBind()}
-function phBind(){document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{const x=PH.find(x=>x.id==b.dataset.pl);if(!x)return;x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);phSave();const m=me();m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast(`💗 愛だね！を送りました　根性+2${to?`（${to.name}さんにも+2）`:''}`);render()});document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{PH=PH.filter(x=>x.id!=b.dataset.pdel);phSave();toast('消しました');render()});
+  phList();if(SH)KQP.load()}
+// 写真の一覧だけ描き直す（読みこみが終わった時もここだけ。書きかけのひとことは消えない・画面は動かさない）
+function phList(){const w=document.getElementById('phwrap');if(!w){phAdm();return}const SH=pShared();
+  const pub=(SH?(KQP.list||[]):PH.filter(x=>x.st==='ok')).slice().sort((a,b)=>b.t-a.t),mineP=SH?[]:PH.filter(x=>x.st==='pending'&&x.by===S.current&&!x.byT),old=SH?PH.filter(x=>x.st==='ok'&&x.kind!=='video'):[];
+  w.innerHTML=`${SH&&KQP.err&&!KQP.list?`<div class="card" style="background:#fff0f0;border:1px solid #f3b4b4">⚠ 写真館を読みこめませんでした（${esc(KQP.err)}）。通信を確かめて、上の［🔄 最新にする］を押してください。</div>`:''}
+  ${old.length?`<div class="card" style="background:#fffbe6;border:1px solid #f0d77a"><b>📦 この端末だけに残っている前の写真 ${old.length}枚</b><p class="muted" style="font-size:12px;margin:4px 0 8px">前の版の写真は、この端末の中だけにあり、ほかの人には見えていませんでした。ご自分の写真は、ログインした時に自動でみんなの写真館へ移ります。残っている写真は、押すとみんなに見えるようになります（移すと日付は押した時になります）。</p><button type="button" class="btn-main" id="phmove">☁ みんなに見えるようにする（${old.length}枚）</button></div>`:''}
+  ${mineP.length?`<h2>確認待ち（あなたの投稿）</h2><div class="phgrid">${mineP.map(x=>phCard(x,false)).join('')}</div>`:''}
+  <h2>みんなの写真・動画</h2><div class="phgrid">${pub.length?pub.map(x=>phCard(x,ADMIN)).join(''):(SH&&!KQP.list?'<p class="muted">読みこみ中…</p>':'<p class="muted">まだありません。最初の1枚をどうぞ！</p>')}</div>
+  ${SH&&KQP.more?'<button type="button" class="nwall" id="phmore">▼ 前の写真をもっと見る</button>':''}`;
+  const mv=document.getElementById('phmove');if(mv)mv.onclick=async()=>{if(mv.disabled)return;mv.disabled=true;mv.textContent='⏳ 送っています…';const r=await kqPhMove(PH.filter(x=>x.st==='ok'&&x.kind!=='video'));toast(r.ng?`${r.ok}枚をみんなに見えるようにしました（${r.ng}枚は送れませんでした）`:`${r.ok}枚をみんなに見えるようにしました`);phList()};
+  const mo=document.getElementById('phmore');if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent='⏳ 読みこみ中…';KQP.loadMore()};
+  phBind();phAdm()}
+window.phList=phList;
+// 端末の中の写真を、みんなの写真館へ移す（ボタンと自動の引っこし hikkoshi.js が使う）
+async function kqPhMove(L){let ok=0,ng=0;for(const x of L){try{await KQP.put({byT:x.byT,cap:x.cap,src:x.src||'',vid:false});PH=PH.filter(y=>y!==x);phSave();ok++}catch(e){ng++;console.warn('photo move',e);if(e&&e.code==='permission-denied')break}}return {ok,ng}}
+window.kqPhMove=kqPhMove;
+// 自動の引っこし（hikkoshi.js）が、端末の中の blog・掲示板・写真館を見るための窓口（この中の関数は外から見えないため）
+window.kqLocal={blog:()=>BLOG(),board:()=>BOARD(),ph:()=>PH};
+function phFind(id){return pShared()?(KQP.list||[]).find(x=>x.id==id):PH.find(x=>x.id==id)}
+function phBind(){document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=async()=>{const x=phFind(b.dataset.pl);if(!x)return;const m=me();
+    if(x.fs){b.disabled=true;try{if(!await KQP.love(x.id))return}catch(e){b.disabled=false;toast('送れませんでした。通信を確かめてください');return}m.stats.grit+=2;save();toast('💗 愛だね！を送りました　根性+2');return}
+    x.love=x.love||[];if(x.love.includes(S.current))return;x.love.push(S.current);phSave();m.stats.grit+=2;const to=!x.byT&&byId(x.by);if(to&&to!==m)to.stats.grit+=2;save();toast(`💗 愛だね！を送りました　根性+2${to?`（${to.name}さんにも+2）`:''}`);render()});
+  document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{const x=phFind(b.dataset.pdel);if(!x)return;
+    if(x.fs){if(!confirm('この写真を消しますか？（みんなの写真館から消えます）'))return;try{await KQP.del(x.id);toast('消しました')}catch(e){toast('消せませんでした（自分の投稿か、トレーナーだけが消せます）')}return}
+    PH=PH.filter(y=>y.id!=b.dataset.pdel);phSave();toast('消しました');render()});
   document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{const x=PH.find(x=>x.id==b.dataset.pa);x.st='ok';phSave();S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),to:x.by,text:`📷 ${x.name}さんの${x.kind==='video'?'動画':'写真'}が写真館に公開されました：${x.cap||''}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast('公開しました');render()});
   document.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{PH=PH.filter(x=>x.id!=b.dataset.pr);phSave();toast('見送りました（消しました）');render()})}
+// 管理ページの「📷 写真館：ゲストの新しい投稿」の中身だけ描き直す
+function phAdm(){const g=document.getElementById('phentg');if(!g)return;const SH=pShared(),L=(SH?(KQP.list||[]):PH).filter(x=>!x.byT).slice().sort((a,b)=>b.t-a.t).slice(0,6);
+  g.innerHTML=L.length?`<div class="phgrid">${L.map(x=>phCard(x,true)).join('')}</div>`:(SH&&!KQP.list?(KQP.err?`<div class="card" style="background:#fff0f0">⚠ 写真館を読みこめませんでした（${esc(KQP.err)}）</div>`:'<div class="card muted">読みこみ中…</div>'):'<div class="card muted">ゲストの投稿はまだありません。</div>');
+  g.querySelectorAll('[data-pl],[data-pdel]').length&&phBind()}
 function phEntry(){const v=document.getElementById('view');if(!v||document.getElementById('phent'))return;
   if(tab==='feed'){const b=document.createElement('button');b.type='button';b.id='phent';b.className='phent';b.innerHTML='📷 キタエル写真館を見る <small>写真・動画</small>';b.onclick=()=>{tab='photo';render();window.scrollTo(0,0)};const h=v.querySelector('h2');if(h)h.after(b)}
-  if(ADMIN&&tab==='guild'){PH.forEach(x=>{if(x.st==='pending')x.st='ok'});const pend=PH.filter(x=>!x.byT).sort((a,b)=>b.t-a.t).slice(0,6);const d=document.createElement('section');d.id='phent';d.innerHTML=`<h2>📷 写真館：ゲストの新しい投稿</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">ゲストの投稿はすぐ公開されます。よくないものは「消す」で消せます。</p>${pend.length?`<div class="phgrid">${pend.map(x=>phCard(x,true)).join('')}</div>`:'<div class="card muted">ゲストの投稿はまだありません。</div>'}<button type="button" class="nwall" id="phgo">📷 写真館をひらく（トレーナーとして投稿） ›</button>`;
-    const h=[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('宿題を出す'));v.insertBefore(d,h||null);d.querySelector('#phgo').onclick=()=>{tab='photo';render();window.scrollTo(0,0)};phBind()}}
+  if(ADMIN&&tab==='guild'){PH.forEach(x=>{if(x.st==='pending')x.st='ok'});const d=document.createElement('section');d.id='phent';d.innerHTML=`<h2>📷 写真館：ゲストの新しい投稿</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">ゲストの投稿はすぐ公開されます。よくないものは「消す」で消せます。</p><div id="phentg"></div><button type="button" class="nwall" id="phgo">📷 写真館をひらく（トレーナーとして投稿） ›</button>`;
+    const h=[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('宿題を出す'));v.insertBefore(d,h||null);d.querySelector('#phgo').onclick=()=>{tab='photo';render();window.scrollTo(0,0)};phAdm();if(pShared())KQP.load()}}
 // ===== キタエル掲示板 =====
 const BVID={};const BCAT=[['hw','📝 宿題','どんな宿題をやってる？'],['shop','🍽 お店','近くのいいお店'],['gift','🎁 差し入れ','差し入れをいただきました！'],['etc','💬 その他','なんでも']];let bF='all';
 function BOARD(){S.board=S.board||[];return S.board}
@@ -3602,6 +3635,8 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="board.js"></script>
 <script src="keiji.js"></script>
 <script src="blogfs.js"></script>
+<script src="photofs.js"></script>
+<script src="hikkoshi.js"></script>
 <script src="snap.js"></script>
 <script src="staff.js"></script>
 <script src="kaigi.js"></script>
