@@ -151,8 +151,8 @@ if(typeof vFeed==='function'){const _vFeed=vFeed;vFeed=function(){if(!live())ret
   if(!u){v.innerHTML=`<h2>キタ酒場（今日の顔ぶれ）</h2><p class="muted">${FAIL?'⚠ いまは、みんなの記録を読みこめませんでした（'+E(FAIL)+'）。［🔄 最新にする］でもう一度読みます。':'みんなの記録を読みこんでいます…'}</p>`;if(!FAIL)load(0).then(()=>{if(typeof tab!=='undefined'&&tab==='feed')render()});return}
   const L=Object.keys(u).map(id=>Object.assign({id},u[id])).filter(x=>x.id!==me0&&(+x.t||0)>=t0.getTime()&&(+x.x||0)>0).sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,40);
   v.innerHTML=`<h2>キタ酒場（今日の顔ぶれ）</h2><p class="muted" style="margin-top:-6px">今日キタエル・クエストでEXPをもらった、ジムのみんなです（あなたは出ません）。記録の中身（体重・食事・気持ちなど）は出ません。</p>
-  <div class="stack">${L.length?L.map(x=>`<div class="card post"><div style="min-width:0"><div class="who">${E(x.n)}${x.tr?' <span class="tag" style="background:#d9efc2">トレーナー</span>':''} <span class="muted">Lv${+x.lv||1}</span></div>
-    <div class="what">今週 <b>${Math.round(+x.x||0).toLocaleString()}</b> EXP</div><div class="meta"><span class="muted">${ago(+x.t||Date.now())}に記録</span></div></div></div>`).join(''):'<div class="card muted">今日はまだ、ほかのだれも記録していません。<br>トレーニングや宿題を記録すると、みんなのキタ酒場に名前が出ます。</div>'}</div>
+  <div class="stack">${L.length?L.map(x=>`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1 1 140px;min-width:0"><b>${E(x.n)}</b>${x.tr?' <span class="tag" style="background:#d9efc2">トレーナー</span>':''} <span class="muted">Lv${+x.lv||1}</span><div class="muted" style="font-size:12px">${ago(+x.t||Date.now())}に記録</div></div>
+    <div style="white-space:nowrap">今週 <b>${Math.round(+x.x||0).toLocaleString()}</b> EXP</div></div>`).join(''):'<div class="card muted">今日はまだ、ほかのだれも記録していません。<br>トレーニングや宿題を記録すると、みんなのキタ酒場に名前が出ます。</div>'}</div>
   <p class="muted" style="font-size:12px">🧪 見本（テスト）のゲストの記録は出していません。</p>`}}
 
 // ---- 記録した時：週のはじめの数字を先に決めてから、自分の1行を書きなおす ----
