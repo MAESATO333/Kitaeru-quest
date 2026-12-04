@@ -9,6 +9,13 @@ const say=t=>{try{toast(t)}catch(e){}};
 const tn=()=>{try{return TN()}catch(e){return ''}};
 const Q=()=>{S.q10=S.q10||{};const q=S.q10;q.events=q.events||[];q.shows=q.shows||[];q.farms=q.farms||[];q.farmMsg=q.farmMsg||{};q.sns=q.sns||{};if(q.mapW0==null)q.mapW0=weekNo();return q};
 const guests=()=>S.members.filter(m=>!m.tr&&!m.left);
+// 2026-12-04 MITSUさん「未来の不具合の可能性含めて修正して」：ログインしている時は、まだ「その端末の中だけ」で動く項目を本物のように見せない。
+//   トレーナーの項目は「🔒 まだ見本だけ」の案内にし（見本のゲストの一覧は出さない）、ゲストの「トレーナーに届く」と書いたボタンは出さない（LINEで相談の案内）。
+//   本物（Firestore）にした項目は LOCAL から外す。一覧はマニュアル（CLAUDE.md「🔁 再発防止」10番）と tests/hashi.test.js にもある。
+const LIVE=()=>!!(window.AUTH&&AUTH.on&&AUTH.user);
+const LOCAL={ok:'相棒の手紙・おかえり作戦',rhy:'予約の希望・週2・週3のご案内',inv:'招待状',show:'週刊ミドリ座の新作・出演のお願い',ev:'ミドリ村まつり',seed:'たねまき招待の芽・花',book:'冒険の書のひとこと'};
+const locNote=k=>`<div class="q10note kqloc" data-loc="${k}">🔒 <b>${E(LOCAL[k])}</b>は、まだ<b>見本の画面だけ</b>で動きます（この端末の中だけで、ゲストのアプリには届きません）。本物のゲストで使えるようにするのは準備中です。ゲストへの連絡は［💌 メッセージ］かLINEでお願いします。</div>`;
+const lineNote='<p class="q10p kqloc" data-loc="want"><small>📅 次の予約は、担当トレーナーにLINEで相談してください。決まったら、トレーナーがアプリに予約を送ります。</small></p>';
 const HN=k=>(HEROES.find(h=>h.key===k)||HEROES[0]);
 const now0=()=>Date.now()+((S.dayShift||0)*D);
 const dOf=k=>{const [y,mo,d]=String(k).split('-').map(Number);return new Date(y,mo-1,d)};
@@ -45,14 +52,14 @@ function rhyCard(m){const c=weekCount(m),wd=['月','火','水','木','金','土'
    <div class="rhyb"><canvas class="rhycv" data-c="${c}"></canvas><div class="rhyw">${wd.map((w,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=vs.has(ymd(d)),off=i===1||i===2;return `<span class="${on?'on':off?'off':''}${i===td?' td':''}">${w}</span>`}).join('')}</div></div>
    <p class="q10p">${next}<br><small>週1回＝花🌼 ／ 週2回＝実🍅 ／ 週3回＝金の実✨（火・水は定休日）。週2回を4週つづけると称号「旬の冒険者」。</small></p>
    ${c>=1&&c<3&&!ADMIN?`<div class="q10msg"><canvas data-hero="${h.key}" class="q10mini"></canvas><span>${E(h.name)}：「${c<2?'あと1回で実がなるよ！ 次はいつ来られそう？':'あと1回で金色になるよ！'}」</span></div>
-   <button type="button" class="q10btn" data-want="rhy">${m.yWant&&!m.yWant.done?'✅ 予約の希望をトレーナーに送りました':'📅 次の予約をしたい（トレーナーに届く）'}</button>`:''}
-   ${m.planInfo&&!m.planInfoSeen?`<div class="q10note">📈 <b>週2回・週3回のご案内</b>がトレーナーから届いています。くわしくは担当トレーナーに聞いてみてね。 <button type="button" data-plok>わかった</button></div>`:''}
+   ${LIVE()?lineNote:`<button type="button" class="q10btn" data-want="rhy">${m.yWant&&!m.yWant.done?'✅ 予約の希望をトレーナーに送りました':'📅 次の予約をしたい（トレーナーに届く）'}</button>`}`:''}
+   ${m.planInfo&&!m.planInfoSeen&&!LIVE()?`<div class="q10note">📈 <b>週2回・週3回のご案内</b>がトレーナーから届いています。くわしくは担当トレーナーに聞いてみてね。 <button type="button" data-plok>わかった</button></div>`:''}
   </section>`}
 // ================= ② 招待状（加圧→ヨガ など） =================
 const INV={yoga:{hero:'cabbage',place:'ヨガの森',prog:'YOGA',msg:'いつもがんばっているのね。体が少し固くなっていない？ ヨガの森で、呼吸といっしょに ゆっくり整えましょう。鍛える力と、整える力。二つそろうと、もっと強くなれるわ。'},
   lift:{hero:'pumpkin',place:'力の山',prog:'加圧トレ',msg:'しなやかな体ができてきたな！ 次は力の山で、短い時間でしっかり鍛える「加圧」に挑戦してみないか？ おいらが一緒に登るぞ。'},
   meal:{hero:'onion',place:'台所の塔',prog:'食事セラピー',msg:'体を動かしたあとは、食べるものも大切なの。台所の塔で、あなたに合う食べ方を一緒に見つけましょう。'}};
-function invCard(m){const v=m.inv;if(!v||v.st==='no'||v.st==='trial-end')return '';const I=INV[v.k];if(!I)return '';
+function invCard(m){const v=m.inv;if(LIVE()||!v||v.st==='no'||v.st==='trial-end')return '';const I=INV[v.k];if(!I)return '';
   if(v.st==='trial')return `<section class="q10c inv"><div class="q10h">🌿 ${I.place}のお試し中</div><p class="q10p">${E(I.prog)}の記録が <b>${new Date(v.until).getMonth()+1}月${new Date(v.until).getDate()}日</b> まで使えます。同じ週に「鍛える」と「整える」をすると <b>二刀流コンボ</b>！</p></section>`;
   if(v.st==='want')return `<section class="q10c inv"><div class="q10h">🌿 ${I.place}への招待状</div><p class="q10p">✅ 体験の希望をトレーナーに送りました。日時はトレーナーから連絡があります。</p></section>`;
   return `<section class="q10c inv"><div class="q10h">💌 ${I.place}への招待状 <small>${E(HN(I.hero).name)}より</small></div>
@@ -70,7 +77,7 @@ const PLAN=(m,r)=>r.some(x=>x[0]==='r')?'担当トレーナーから電話かメ
 function letterCard(m){const a=daysAway(m),show=(m.letter&&!m.letter.read)||(a!=null&&a>=7);if(!show||(window.okaeriPending&&okaeriPending(m)))return '';const h=HN(m.buddy||'carrot');const done=m.q10min===dayKey();
   return `<section class="q10c okr"><div class="q10h">💌 ${E(h.name)}からのお手紙</div>
    <div class="q10msg"><canvas data-hero="${h.key}" class="q10mini"></canvas><span>「最近いそがしいのかな？ 畑でずっと待ってるよ。今日は10分だけ、いっしょに体を動かさない？ 来られる日が決まったら、また会おうね。」</span></div>
-   <div class="q10row"><button type="button" class="q10btn g" data-min ${done?'disabled':''}>${done?'✅ 今日の10分クエスト クリア':'🏠 10分だけクエスト（+30EXP）'}</button><button type="button" class="q10btn w" data-want="okaeri">ジムの予約をしたい</button></div>
+   <div class="q10row"><button type="button" class="q10btn g" data-min ${done?'disabled':''}>${done?'✅ 今日の10分クエスト クリア':'🏠 10分だけクエスト（+30EXP）'}</button>${LIVE()?'':'<button type="button" class="q10btn w" data-want="okaeri">ジムの予約をしたい</button>'}</div>${LIVE()?lineNote:''}
    <p class="q10p"><small>10分だけクエスト：足踏み3分 → スクワット10回 → 深呼吸1分 → ストレッチ。家でOK。<br>ひさしぶりにジムに来た日は <b>おかえりの実（+200EXP）</b>！</small></p></section>`}
 // ---- 入室のとき：おかえりの実・通いのリズム ----
 {const _d=doCheckin;doCheckin=function(m){const before=lastVisit(m,true),already=vdays(m).has(todayK());const r=_d.apply(this,arguments);
@@ -117,7 +124,7 @@ function vMap(){const m=me(),s=steps(m),cur=placeIdx(m),n=openN(),nx=PLACES[cur+
   <div class="card"><b>🌉 村の道づくり</b><p class="q10p">みんなの来館を合わせて、海に橋をかけています。今月 <b>${roadPct()}%</b> 完成！</p><div class="q10bar"><i style="width:${roadPct()}%"></i></div></div>
   <h2>場所の一覧</h2><div class="q10plist">${PLACES.map((p,i)=>i<n?`<div class="${i<=cur?'got':''}"><b>${i<=cur?'✅':'・'} ${E(p[0])}</b><small>${i<=cur?E(p[4]):`${p[1]}歩で到着`}</small></div>`:`<div class="lock"><b>❔ ？？？</b><small>${i===n?'次の土曜に現れます':'まだ霧の中'}</small></div>`).join('')}</div>`}
 // ================= ⑤ 週刊ミドリ座 =================
-function showsCard(m){const sh=Q().shows.slice().sort((a,b)=>b.t-a.t).slice(0,2),t=todayK();const cast=m.cast&&m.cast.st==='ask'?m.cast:null;
+function showsCard(m){if(LIVE())return '';const sh=Q().shows.slice().sort((a,b)=>b.t-a.t).slice(0,2),t=todayK();const cast=m.cast&&m.cast.st==='ask'?m.cast:null;
   if(!sh.length&&!cast)return '';
   return `<section class="q10c sho"><div class="q10h">🎬 今週のミドリ座 新作</div>
    ${cast?`<div class="q10note">🎬 <b>あなたが出演します！</b> 「${E(cast.title)}」に村人として登場。名前はニックネームだけ、顔写真は使いません（YouTubeにも出ます。いつでも取り消しできます）。<div class="q10row"><button type="button" class="q10btn g" data-cast="yes">出る！</button><button type="button" class="q10btn w" data-cast="no">今回は出ない</button></div></div>`:''}
@@ -162,11 +169,11 @@ function vFarm(){if(FL())return kqFarm.view();const m=me(),f=farmOf(m);
    <div class="q10log">${msgs.map(x=>`<div><b>${E(x.from)}</b> ${E(x.s)} <small>${ago(x.t)}</small></div>`).join('')||'<small class="muted">まだスタンプはありません</small>'}</div>
    ${ADMIN?'':'<button type="button" class="q10btn w sm" data-farm="leave">畑をぬける</button>'}</div>`}
 // ================= ⑧ ミドリ村まつり =================
-function seedEvent(){const q=Q();if(q.evSeeded)return;q.evSeeded=1;const d=new Date(now0());d.setDate(d.getDate()+((6-d.getDay()+7)%7||7)+7);
+function seedEvent(){const q=Q();if(q.evSeeded||LIVE())return;q.evSeeded=1;const d=new Date(now0());d.setDate(d.getDate()+((6-d.getDay()+7)%7||7)+7);
   q.events.push({id:Date.now(),title:'収穫祭と絵本上映会（例）',date:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,time:'10:00〜12:00',place:'3Bスタジオ',cap:24,items:'ヨガマット・お水',desc:'朝ヨガのあと、ミドリ座の絵本をみんなで観ます。野菜スープつき。（これは見本です。管理ページで直したり消したりできます）',joins:[],friends:{},by:tn()});save()}
 function evDate(e){const d=dOf(e.date);return `${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`}
-function upEvents(){const t=new Date(now0());t.setHours(0,0,0,0);return Q().events.filter(e=>dOf(e.date)>=t).sort((a,b)=>a.date<b.date?-1:1)}
-function vMatsuri(){const m=me(),up=upEvents(),past=Q().events.filter(e=>!up.includes(e)).slice(-4).reverse();
+function upEvents(){if(LIVE())return [];const t=new Date(now0());t.setHours(0,0,0,0);return Q().events.filter(e=>dOf(e.date)>=t).sort((a,b)=>a.date<b.date?-1:1)}
+function vMatsuri(){const m=me(),up=upEvents(),past=LIVE()?[]:Q().events.filter(e=>!up.includes(e)).slice(-4).reverse();
   const card=e=>{const j=e.joins.includes(m.id),left=Math.max(0,(e.cap||0)-e.joins.length-Object.values(e.friends||{}).reduce((s,n)=>s+n,0));return `<div class="card stack q10ev"><b class="q10evt">🏮 ${E(e.title)}</b><p class="q10p">${evDate(e)} ${E(e.time||'')} ／ ${E(e.place||'')}<br>定員 ${e.cap||'—'}人 ／ のこり <b style="color:var(--accent)">${left}</b></p>${e.items?`<p class="q10p">持ち物：${E(e.items)}</p>`:''}${e.desc?`<p class="q10p">${E(e.desc)}</p>`:''}
    ${ADMIN?`<p class="q10p"><small>参加 ${e.joins.length}人＋お友だち ${Object.values(e.friends||{}).reduce((s,n)=>s+n,0)}人：${e.joins.map(id=>E((byId(id)||{}).name||'')).join('・')}</small></p>`:j?`<p class="q10p">✅ 参加します！ ${(e.friends||{})[m.id]?`（お友だち ${(e.friends||{})[m.id]}人）`:''}</p><div class="q10row"><button type="button" class="q10btn w sm" data-evf="${e.id}">お友だちも連れていく</button><button type="button" class="q10btn w sm" data-evx="${e.id}">参加をやめる</button></div>`:`<button type="button" class="q10btn" data-evj="${e.id}" ${left<=0?'disabled':''}>${left<=0?'満員です':'参加する（+100EXP）'}</button>`}</div>`};
   return `<h2>🏮 ミドリ村まつり</h2><p class="q10p" style="margin:-4px 2px 8px">アプリの物語が、ジムの外で本物のお祭りになります。参加すると <b>+100EXP</b> と、おまつり限定の図鑑カード。お友だちも連れてこられます。</p>
@@ -176,7 +183,7 @@ function vMatsuri(){const m=me(),up=upEvents(),past=Q().events.filter(e=>!up.inc
 const seedCode=m=>String(1000+hashStr('seed'+m.id)%9000);
 const seedUrl=m=>`https://kitaeru-quest.web.app/taiken?seed=${seedCode(m)}`;
 function seedBox(m){const s=m.seeds||{};const pl=['🌷'.repeat(s.flower||0),'🌱'.repeat(s.sprout||0),'🌰'.repeat(Math.max(0,(s.sent||0)-(s.sprout||0)-(s.flower||0)))].join('')||'🌰';
-  return `<section class="card stack q10seed" id="q10seed"><h3 style="margin:0">🌰 たねまき招待</h3><p class="q10p">お友だちに「たね」をわたすと、体験に来たら<b>芽🌱（+100EXP）</b>、入会したら<b>花🌷（+300EXP）</b>があなたの畑に。お友だちには、キャロットが333GYMを案内します。</p>
+  return `<section class="card stack q10seed" id="q10seed"><h3 style="margin:0">🌰 たねまき招待</h3><p class="q10p">お友だちに「たね」をわたすと、体験に来たら<b>芽🌱（+100EXP）</b>、入会したら<b>花🌷（+300EXP）</b>があなたの畑に。お友だちには、キャロットが333GYMを案内します。</p>${LIVE()?'<p class="q10p kqloc" data-loc="seed"><small>🔒 芽・花をつける仕組みは準備中です（いまは、たねのリンクを送るところまで使えます）。</small></p>':''}
    <div class="q10row"><span style="font-size:22px">${pl}</span><span class="q10pill">たねの番号 ${seedCode(m)}</span></div>
    <button type="button" class="q10btn" data-seed>🌰 たねをわたす（LINEなど）</button><button type="button" class="q10btn w" data-seedcp>リンクをコピー</button>
    <p class="q10p"><small>お友だちが電話で「たねの番号 ${seedCode(m)}」と伝えると、トレーナーがあなたの畑に芽をつけます。</small></p></section>`}
@@ -254,7 +261,7 @@ function adminBlock(){if(!ADMIN||tab!=='guild'||document.getElementById('q10adm'
   const [y,mo]=ymOf(),ymk=y+'-'+mo,cur=byId(S.current),bookMiss=G.filter(m=>!((m.book||{})[ymk])&&coachOfQ(m)===me0);
   const farms=Q().farms,fw=G.filter(m=>m.farmWant&&!farmOf(m));
   const sns=snsDrafts(),sd=Q().sns[dayKey()]||{};
-  const sec=(id,ttl,n,body,open)=>`<details class="q10d" id="q10-${id}" ${open?'open':''}><summary>${ttl}${n?` <span class="q10pill r">${n}</span>`:''}</summary><div class="q10db">${body}</div></details>`;
+  const sec=(id,ttl,n,body,open)=>{const lc=LIVE()&&LOCAL[id];return `<details class="q10d" id="q10-${id}" ${open?'open':''}><summary>${ttl}${lc?' <span class="q10pill">🔒 見本だけ</span>':n?` <span class="q10pill r">${n}</span>`:''}</summary><div class="q10db">${lc?locNote(id):body}</div></details>`};
   d.innerHTML=`<h3 class="q10adh">🌟 10の新しい冒険（トレーナー用）</h3>
   ${sec('ok','🏡 おかえり作戦',ok.length,ok.length?`<p class="q10p"><small>🟡＝7日来ていない・満足度が2回つづけて下がった・予約取り消しが続く ／ 🔴＝14日以上。おすすめの一手をして「やった」を押すと7日かくれます。</small></p><ul class="q10ul">${ok.map(({m,r})=>`<li><div><span class="q10pill ${r.some(z=>z[0]==='r')?'r':''}">${r.some(z=>z[0]==='r')?'🔴':'🟡'}</span> <b>${E(m.name)}さん</b> <small>担当：${E(coachOfQ(m)||'未設定')}</small><br><small>${r.map(z=>E(z[1])).join(' ／ ')}</small><br><small>👉 作戦：${PLAN(m,r)}</small></div><div class="q10row"><button type="button" class="q10btn sm g" data-letter="${m.id}" ${m.letter&&!m.letter.read?'disabled':''}>${m.letter&&!m.letter.read?'💌 送りずみ':'💌 相棒の手紙'}</button><button type="button" class="q10btn sm o" data-okd="${m.id}">やった</button></div></li>`).join('')}</ul>`:'<p class="q10p">今は気になる人はいません🌿</p>',ok.some(x=>x.r.some(z=>z[0]==='r')))}
   ${sec('rhy','🍅 通いのリズム（あと1回の人・予約の希望）',want.length,`${want.length?`<b>📅 予約の希望</b><ul class="q10ul">${want.map(m=>`<li><div><b>${E(m.name)}さん</b> <small>${E(m.yWant.why)}から ・ ${ago(m.yWant.t)}</small></div><button type="button" class="q10btn sm" data-ywd="${m.id}">対応した</button></li>`).join('')}</ul>`:''}
