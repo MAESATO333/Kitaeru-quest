@@ -3008,11 +3008,12 @@ function newsLine(){const old=document.getElementById('nline');if(ADMIN){if(old)
   const sn=(me()||{}).newsSeen||0,n=L.filter(x=>x.t>sn).sort((a,b)=>b.t-a.t)[0]||L[0],u=newsUnread(),d=old||document.createElement('button');d.type='button';d.id='nline';d.className='nline'+(tab==='news'?' on':'');
   d.innerHTML=`<span class="nlh">📣 ニュース${u?`<i class="nbadge in">${u}</i>`:''}</span><span class="nlt">${n.pin?'📌 ':''}${esc(n.title)}</span><span class="nlm">›</span>`;d.onclick=()=>{tab='news';render();window.scrollTo(0,0)};
   if(!old){const h=document.querySelector('header');h.after(d)}blogLine()}
-window.KQblogUnseen=()=>blogUnseen();function blogUnseen(){const m=me();return BLOG().filter(x=>x.t>((m&&m.blogSeen)||0)).length}
-function blogLine(){const old=document.getElementById('bline');if(ADMIN){if(old)old.remove();return}const L=BLOG().slice().sort((a,b)=>b.t-a.t);if(!L.length){if(old)old.remove();return}
+window.KQblogUnseen=()=>blogUnseen();function blogUnseen(){const m=me();return BLOGV().filter(x=>x.t>((m&&m.blogSeen)||0)).length}
+function blogLine(){const old=document.getElementById('bline');if(ADMIN){if(old)old.remove();return}if(gShared()&&!KQG.list)KQG.peek();const L=BLOGV().slice().sort((a,b)=>b.t-a.t);if(!L.length){if(old)old.remove();return}
   const x=L[0],u=blogUnseen(),d=old||document.createElement('button');d.type='button';d.id='bline';d.className='nline bline';
   d.innerHTML=`<span class="nlh">📝 blog${u?'<i class="bnew">新着</i>':''}</span><span class="nlt">${esc(x.title)}</span><span class="nlm">›</span>`;d.onclick=()=>{blogFocus=x.id;tab='blog';render();window.scrollTo(0,0)};
   if(!old){const n=document.getElementById('nline')||document.querySelector('header');n.after(d)}}
+window.kqBlogLine=()=>{try{blogLine();const u=blogUnseen(),bb=document.querySelector('[data-t2="blog"]');if(!ADMIN&&u&&bb&&!bb.querySelector('.nbadge')){const i=document.createElement('i');i.className='nbadge';i.textContent='新';bb.appendChild(i)}}catch(e){}};
 function newsNav(){return;if(ADMIN)return;const u=newsUnread(),t=document.querySelector('#tabs2 [data-t2="news"]');if(t&&u&&!t.querySelector('.nbadge')){const b=document.createElement('i');b.className='nbadge';b.textContent=u;t.appendChild(b)}}
 function newsAdmin(){if(!ADMIN||tab!=='guild'||document.getElementById('nwadm'))return;const v=document.getElementById('view');const h=[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('宿題を出す'));if(!h)return;
   const d=document.createElement('section');d.id='nwadm';
@@ -3142,6 +3143,9 @@ function bEdBind(w,src,SH){const get=id=>src.find(x=>String(x.id)===String(id));
 function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const ph=document.getElementById('phent');if(!ph)return;const b=document.createElement('button');b.type='button';b.id='bent';b.className='phent bent';const n=bCount();b.innerHTML=`📌 キタエル掲示板 <small>${n?n+'件の書きこみ':'みんなで情報交換'}</small>`;b.onclick=()=>{tab='board';render();window.scrollTo(0,0)};ph.after(b)}
 // ===== キタエル・blog =====
 function BLOG(){S.blog=S.blog||[];return S.blog}
+// 2026-12-04 MITSUさん「blogがゲスト・ほかのトレーナーに表示されない」：ログインしている時は Firestore blog（blogfs.js の KQG）をみんなで見る。ログインしていない見本の画面は今まで通り、その端末の中だけ
+function gShared(){return !!(window.KQG&&KQG.on())}
+function BLOGV(){return gShared()?(KQG.list||(KQG.top?[KQG.top]:[])):BLOG()}
 // 🏅 トレーナー・看護師の「活動」（写真館・掲示板・blog）を Firestore sact に1件残す（2026-11-28 MITSUさん「全て高いEXPを」「活動の分野の番付」）
 //   投稿そのものは今まで通りこの端末の中。sact には種類・日付・文字数だけ（本文・写真・ゲスト名は入れない）。EXPと1日の上限はスタッフルームで数える（staff.js ACT）
 function kqAct(kind,len){try{if(!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='trainer'&&AUTH.name&&window.firebase&&firebase.apps&&firebase.apps.length))return;const d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -3149,50 +3153,71 @@ function kqAct(kind,len){try{if(!(window.AUTH&&AUTH.on&&AUTH.user&&AUTH.role==='
 const BFILE={};
 function blogUrl(x){return location.origin+location.pathname.replace(/admin\/?$/,'')+'?blog='+x.id}
 function blogText(x){return `【キタエル・blog】${x.title}\n${(x.body||'').slice(0,100)}${(x.body||'').length>100?'…':''}`}
-function vBlog(){const L=BLOG().slice().sort((a,b)=>b.t-a.t),CAN=ADMIN||!!(window.AUTH&&AUTH.on&&AUTH.role==='trainer'),bm=me(),seen0=(bm&&bm.blogSeen)||0;
+function vBlog(){const SH=gShared(),CAN=SH?KQG.can():(ADMIN||!!(window.AUTH&&AUTH.on&&AUTH.role==='trainer'));
   $('#view').innerHTML=`<h2>📝 キタエル・blog</h2><p class="muted" style="margin:-4px 2px 8px;font-size:12px">ジムの記事を書いて、掲示板に貼ったり、LINE・X・Instagram・TikTok・YouTubeなどに送ったりできます。</p>
   ${CAN?`<div class="card stack"><label>タイトル<input id="bgti" maxlength="50" placeholder="例：11月のおすすめ野菜はかぼちゃ！"></label>
    <label>本文<textarea id="bgbo" rows="6" maxlength="3000" placeholder="記事の本文を書きます"></textarea></label>
    <label>写真・動画（なくてもOK）<input type="file" id="bgf" accept="image/*,video/*"></label>
    <label>YouTubeなどの動画リンク（なくてもOK）<input id="bgln" type="url" placeholder="https://youtu.be/..."></label>
    <label class="nwchk"><input type="checkbox" id="bghk"> 🩺 健康管理室として書く</label><button type="button" class="btn-main" id="bgsave">記事を公開する</button>
-   <p class="muted" style="font-size:11px;margin:0">試作版：記事はこの端末の中に保存されます。動画ファイルは、画面を開いている間だけ送れます。</p></div>`:''}
-  <div class="blist">${L.length?L.map(x=>`<article class="card bgpost${x.id==blogFocus?' focus':''}" id="bg-${x.id}">${!ADMIN&&x.t>seen0?'<i class="bnew">新着</i>':''}${x.img?`<img src="${x.img}" alt="">`:''}${BFILE[x.id]&&BFILE[x.id].type.startsWith('video')?`<video src="${URL.createObjectURL(BFILE[x.id])}" controls playsinline></video>`:''}
-    ${x.hk?'<span class="hkb">🩺 健康管理室</span>':''}<small>${newsDate(x.t)}・${esc(x.tn)}</small><h3>${esc(x.title)}</h3><p>${esc(x.body||'')}</p>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">▶ 動画を見る</a>`:''}
-    <div class="bgsh"><button type="button" data-bs="${x.id}" class="bgmain">📤 スマホのアプリに送る</button><button type="button" data-bline="${x.id}" class="line">LINE</button><button type="button" data-bx="${x.id}" class="xx">X</button>${CAN?`<button type="button" data-bboard="${x.id}">📌 掲示板に貼る</button>`:''}${ADMIN?`<button type="button" class="phdel" data-bgdel="${x.id}">消す</button>`:''}</div></article>`).join(''):'<div class="card muted">まだ記事はありません。</div>'}</div>
+   <p class="muted" style="font-size:11px;margin:0">${SH?'公開した記事は、ゲストとトレーナーのみんなに見えます。動画ファイルは、この端末で画面を開いている間だけ見られます（ほかの人には「🎥 動画つき」と出ます。YouTubeのリンクならみんなが見られます）。':'ログインしていない見本の画面です：記事はこの端末の中だけに保存されます。'}</p></div>`:''}
+  <div id="bgwrap"></div>
   <div class="card muted bghelp" style="font-size:12px;line-height:1.7">📤「スマホのアプリに送る」を押すと、スマホの共有画面が開きます。そこで Instagram・TikTok・YouTube・LINE などをえらべます。写真や動画も、いっしょに送れます。<br>パソコンなど共有画面が出ないときは、写真・動画を保存してから各アプリで投稿してください。</div>
   <button type="button" class="nwall" id="bgBack">‹ キタ酒場にもどる</button>`;
   const f=$('#bgf');let file=null;if(f)f.onchange=e=>{file=e.target.files[0]||null};
-  const sv=$('#bgsave');if(sv)sv.onclick=async()=>{const ti=$('#bgti').value.trim();if(!ti){toast('タイトルを入れてください');return}const hk=!!($('#bghk')&&$('#bghk').checked);const x={id:Date.now(),t:Date.now(),tn:TN(),hk,title:ti,body:$('#bgbo').value.trim(),link:$('#bgln').value.trim()};
-    if(file){BFILE[x.id]=file;if(file.type.startsWith('image'))try{x.img=await shrink(file)}catch(e){}}BLOG().push(x);save();kqAct('blog',(x.body||'').length);S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📝 blogに新しい記事：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast('記事を公開しました');vBlog()};
-  const get=id=>BLOG().find(x=>x.id==id);
-  document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bs),d={title:x.title,text:blogText(x)+(x.link?'\n'+x.link:''),url:blogUrl(x)};
+  const sv=$('#bgsave');if(sv)sv.onclick=async()=>{if(sv.disabled)return;const ti=$('#bgti').value.trim();if(!ti){toast('タイトルを入れてください');return}const hk=!!($('#bghk')&&$('#bghk').checked);const x={id:Date.now(),t:Date.now(),tn:TN(),hk,title:ti,body:$('#bgbo').value.trim(),link:$('#bgln').value.trim()};
+    let img='';if(file&&file.type.startsWith('image'))try{img=await shrink(file)}catch(e){}const vid=!!(file&&file.type.startsWith('video'));
+    if(gShared()){sv.disabled=true;sv.textContent='⏳ 公開しています…';try{const y=await KQG.put({hk,title:ti,body:x.body,img,link:x.link,vid});if(file)BFILE[y.id]=file}
+      catch(e){sv.disabled=false;sv.textContent='記事を公開する';const c=e&&e.code;toast(c==='img-big'?'写真が大きすぎて公開できませんでした':c==='no-name'?'名簿に名前が入っていません。代表者に名前の登録をお願いしてください':c==='permission-denied'?'公開できませんでした（Firebaseのルールの貼りかえが必要です）':'公開できませんでした。通信を確かめて、もう一度押してください');console.warn('blog put',e);return}}
+    else{if(file)BFILE[x.id]=file;if(img)x.img=img;BLOG().push(x);save()}
+    kqAct('blog',(x.body||'').length);S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📝 blogに新しい記事：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast(gShared()?'記事を公開しました（みんなに見えます）':'記事を公開しました');vBlog()};
+  $('#bgBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)};
+  bgList();if(SH)KQG.load()}
+// 記事の一覧だけ描き直す（読みこみが終わった時も。書きかけの文は消さない・画面は動かさない）
+function bgList(){const w=document.getElementById('bgwrap');if(!w)return;const SH=gShared(),CAN=SH?KQG.can():(ADMIN||!!(window.AUTH&&AUTH.on&&AUTH.role==='trainer')),U=SH?KQG.uid():'',OWN=SH&&KQG.owner(),bm=me(),seen0=(bm&&bm.blogSeen0)||0;
+  const L=(SH?(KQG.list||[]):BLOG()).slice().sort((a,b)=>b.t-a.t),old=SH&&CAN?BLOG():[];
+  const canDel=x=>SH?(x.uid===U||OWN):ADMIN;
+  w.innerHTML=`${SH&&KQG.err&&!KQG.list?`<div class="card" style="background:#fff0f0;border:1px solid #f3b4b4">⚠ blogを読みこめませんでした（${esc(KQG.err)}）。通信を確かめて、上の［🔄 最新にする］を押してください。</div>`:''}
+  ${old.length?`<div class="card" style="background:#fffbe6;border:1px solid #f0d77a"><b>📦 この端末だけに残っている前の記事 ${old.length}本</b><p class="muted" style="font-size:12px;margin:4px 0 8px">前の版で書いた記事は、この端末の中だけにあり、ゲストやほかのトレーナーには見えていません。押すと、みんなに見えるblogへ移します。</p><button type="button" class="btn-main" id="bgmove">☁ みんなに見えるようにする（${old.length}本）</button></div>`:''}
+  <div class="blist">${L.length?L.map(x=>{const vf=BFILE[x.id]&&BFILE[x.id].type.startsWith('video');return `<article class="card bgpost${x.id==blogFocus?' focus':''}" id="bg-${x.id}">${!ADMIN&&x.t>seen0?'<i class="bnew">新着</i>':''}${x.img?`<img src="${x.img}" alt="">`:''}${vf?`<video src="${URL.createObjectURL(BFILE[x.id])}" controls playsinline></video>`:(x.vid?'<p class="muted" style="font-size:12px">🎥 動画つき（動画は書いた人の端末だけ）</p>':'')}
+    ${x.hk?'<span class="hkb">🩺 健康管理室</span>':''}<small>${newsDate(x.t)}・${esc(x.tn)}</small><h3>${esc(x.title)}</h3><p>${esc(x.body||'')}</p>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">▶ 動画を見る</a>`:''}
+    <div class="bgsh"><button type="button" data-bs="${x.id}" class="bgmain">📤 スマホのアプリに送る</button><button type="button" data-bline="${x.id}" class="line">LINE</button><button type="button" data-bx="${x.id}" class="xx">X</button>${CAN?`<button type="button" data-bboard="${x.id}">📌 掲示板に貼る</button>`:''}${canDel(x)?`<button type="button" class="phdel" data-bgdel="${x.id}">消す</button>`:''}</div></article>`}).join(''):(SH&&!KQG.list?'<div class="card muted">読みこみ中…</div>':'<div class="card muted">まだ記事はありません。</div>')}</div>
+  ${SH&&KQG.more?'<button type="button" class="nwall" id="bgmore">▼ 前の記事をもっと見る</button>':''}`;
+  const get=id=>L.find(x=>x.id==id);
+  w.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bs),d={title:x.title,text:blogText(x)+(x.link?'\n'+x.link:''),url:blogUrl(x)};
     let fl=BFILE[x.id];if(!fl&&x.img){try{const r=await fetch(x.img);fl=new File([await r.blob()],'kitaeru.jpg',{type:'image/jpeg'})}catch(e){}}
     try{if(fl&&navigator.canShare&&navigator.canShare({files:[fl]}))await navigator.share({...d,files:[fl]});else if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.text+'\n'+d.url);toast('この機械では共有画面が出ないので、文章をコピーしました')}}catch(e){if(e&&e.name!=='AbortError')toast('送れませんでした')}});
-  document.querySelectorAll('[data-bline]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bline);window.open('https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(blogUrl(x))+'&text='+encodeURIComponent(blogText(x)),'_blank','noopener')});
-  document.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bx);window.open('https://x.com/intent/post?text='+encodeURIComponent(blogText(x))+'&url='+encodeURIComponent(blogUrl(x)),'_blank','noopener')});
+  w.querySelectorAll('[data-bline]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bline);window.open('https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(blogUrl(x))+'&text='+encodeURIComponent(blogText(x)),'_blank','noopener')});
+  w.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{const x=get(b.dataset.bx);window.open('https://x.com/intent/post?text='+encodeURIComponent(blogText(x))+'&url='+encodeURIComponent(blogUrl(x)),'_blank','noopener')});
   // 2026-12-03 MITSUさん④「掲示板に貼ったらメッセージを」「画像つきの記事は画像も一緒に」：写真もいっしょに貼り、ボタンの下に「✅ 掲示板に貼りました」と［📌 掲示板を見る］を出す（画面は動かさない）
   const bbDone=(b,ok,why)=>{const art=b.closest('.bgpost');if(!art)return;let n=art.querySelector('.bbdone');if(!n){n=document.createElement('div');n.className='bbdone';b.closest('.bgsh').after(n)}
     n.className='bbdone '+(ok?'ok':'ng');n.innerHTML=ok?'<b class="bbt">✅ 掲示板に貼りました！</b>'+(why?`<small>${esc(why)}</small>`:'')+'<button type="button" data-bbgo>📌 掲示板を見る</button>':'⚠ 掲示板に貼れませんでした。'+(why?esc(why):'通信を確かめて、もう一度押してください。');
     const g=n.querySelector('[data-bbgo]');if(g)g.onclick=()=>{tab='board';render();window.scrollTo(0,0)}};
-  document.querySelectorAll('[data-bboard]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bboard);if(!x||b.disabled)return;const text=`📝 blog「${x.title}」\n${(x.body||'').slice(0,200)}`,vid=!!(BFILE[x.id]&&BFILE[x.id].type.startsWith('video'));
+  w.querySelectorAll('[data-bboard]').forEach(b=>b.onclick=async()=>{const x=get(b.dataset.bboard);if(!x||b.disabled)return;const text=`📝 blog「${x.title}」\n${(x.body||'').slice(0,200)}`,vid=!!(BFILE[x.id]&&BFILE[x.id].type.startsWith('video'))||!!x.vid;
     b.disabled=true;const b0=b.textContent;b.textContent='⏳ 貼っています…';
     if(bShared()){try{await KQB.put({byT:ADMIN?TN():null,anon:false,cat:'etc',text,img:x.img||'',vid});b.textContent='✅ 貼りました';toast('📌 掲示板に貼りました');bbDone(b,1,x.img?'（写真もいっしょに貼りました）':'')}
       catch(e){b.disabled=false;b.textContent=b0;const c=e&&e.code;toast('掲示板に貼れませんでした');bbDone(b,0,c==='img-big'?'写真が大きすぎました。写真を小さくして記事を作り直してください。':c==='no-name'?'名簿に名前が入っていません。代表者に名前の登録をお願いしてください。':'');console.warn('board blog',e)}return}
     BOARD().push({id:Date.now(),t:Date.now(),by:S.current,name:me().name,byT:ADMIN?TN():null,anon:false,cat:'etc',text,img:x.img||'',vid,love:[]});save();b.textContent='✅ 貼りました';toast('📌 掲示板に貼りました');bbDone(b,1,x.img?'（写真もいっしょに貼りました）':'')});
-  document.querySelectorAll('[data-bgdel]').forEach(b=>b.onclick=()=>{S.blog=BLOG().filter(x=>x.id!=b.dataset.bgdel);save();toast('記事を消しました');vBlog()});
-  $('#bgBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)}}
-function bgEntry(){if(tab!=='feed'||document.getElementById('bgent'))return;const be=document.getElementById('bent');if(!be)return;const b=document.createElement('button');b.type='button';b.id='bgent';b.className='phent bgent';b.innerHTML=`📝 キタエル・blog <small>${BLOG().length?BLOG().length+'本の記事':'ジムの記事'}</small>`;b.onclick=()=>{tab='blog';render();window.scrollTo(0,0)};be.after(b)}
-let blogFocus=null;try{const q=/[?&]blog=(\d+)/.exec(location.search);if(q){tab='blog';blogFocus=+q[1]}const rt=(location.pathname.match(/^\/(blog|photo|board|news|cinema)\/?$/)||[])[1];if(rt)tab=rt}catch(e){}
+  w.querySelectorAll('[data-bgdel]').forEach(b=>b.onclick=async()=>{const id=b.dataset.bgdel;if(SH){b.disabled=true;try{await KQG.del(id);toast('記事を消しました')}catch(e){b.disabled=false;toast('消せませんでした');console.warn('blog del',e)}return}
+    S.blog=BLOG().filter(x=>x.id!=id);save();toast('記事を消しました');bgList()});
+  // 前の版で書いた記事（この端末の中だけ）を、押した時だけみんなのblogへ移す（自動では移さない）
+  const mv=document.getElementById('bgmove');if(mv)mv.onclick=async()=>{if(mv.disabled)return;mv.disabled=true;mv.textContent='⏳ 送っています…';let ok=0,ng=0;
+    for(const x of BLOG().slice()){try{const y=await KQG.put({hk:!!x.hk,title:x.title,body:x.body||'',img:x.img||'',link:x.link||'',vid:!!(BFILE[x.id]&&BFILE[x.id].type.startsWith('video'))});if(BFILE[x.id])BFILE[y.id]=BFILE[x.id];S.blog=BLOG().filter(z=>z!==x);ok++}catch(e){ng++;console.warn('blog move',e)}}
+    save();toast(ng?`${ok}本をみんなに見えるようにしました（${ng}本は送れませんでした）`:`${ok}本をみんなに見えるようにしました`);bgList()};
+  const mo=document.getElementById('bgmore');if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent='⏳ 読みこみ中…';KQG.loadMore()};
+  if(blogFocus){const el=document.getElementById('bg-'+blogFocus);if(el){setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60);blogFocus=null}else if(!SH||KQG.list)blogFocus=null}}
+window.bgList=bgList;
+function bgEntry(){if(tab!=='feed'||document.getElementById('bgent'))return;const be=document.getElementById('bent');if(!be)return;const b=document.createElement('button');b.type='button';b.id='bgent';b.className='phent bgent';b.innerHTML=`📝 キタエル・blog <small>${BLOGV().length?BLOGV().length+(gShared()&&KQG.more?'+':'')+'本の記事':'ジムの記事'}</small>`;b.onclick=()=>{tab='blog';render();window.scrollTo(0,0)};be.after(b)}
+let blogFocus=null;try{const q=/[?&]blog=([\w-]+)/.exec(location.search);if(q){tab='blog';blogFocus=q[1]}const rt=(location.pathname.match(/^\/(blog|photo|board|news|cinema)\/?$/)||[])[1];if(rt)tab=rt}catch(e){}
 // blogを開いたら既読にして、えらんだ記事までスクロール
-{const _vb=vBlog;vBlog=function(){const r=_vb.apply(this,arguments);if(blogFocus){const el=document.getElementById('bg-'+blogFocus);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60);blogFocus=null}const m=me();if(m&&!ADMIN){m.blogSeen=Date.now();save();const b=document.getElementById('bline');if(b){const i=b.querySelector('.bnew');if(i)i.remove()}const t2=document.querySelector('[data-t2="blog"] .nbadge');if(t2)t2.remove()}return r}}
+{const _vb=vBlog;vBlog=function(){const m0=me();if(m0&&!ADMIN)m0.blogSeen0=m0.blogSeen||0;const r=_vb.apply(this,arguments);const m=me();if(m&&!ADMIN){m.blogSeen=Date.now();save();const b=document.getElementById('bline');if(b){const i=b.querySelector('.bnew');if(i)i.remove()}const t2=document.querySelector('[data-t2="blog"] .nbadge');if(t2)t2.remove()}return r}}
 // ===== 冒険者ページ上の入口アイコン =====
 function qNav(){if(tab!=='hero'||document.getElementById('qnav'))return;const v=document.getElementById('view');if(!v)return;
   const it=[['news','📣','ニュース',ADMIN?0:newsUnread()],['photo','📷','写真館',0],['board','📌','掲示板',0],['blog','📝','blog',0]];
   const d=document.createElement('nav');d.id='qnav';d.className='qnav';d.innerHTML=it.map(([t,i,l,n])=>`<button type="button" data-q="${t}"><b>${i}</b><span>${l}</span>${n?`<i class="nbadge">${n}</i>`:''}</button>`).join('');
   v.insertBefore(d,v.firstChild);d.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{tab=b.dataset.q;render();window.scrollTo(0,0)})}
 function entRow(){let d=document.getElementById('entrow');if(!d){d=document.createElement('div');d.id='entrow';d.className='entrow'}
-  const nb=bCount(),ng=BLOG().length;
+  const nb=bCount(),ng=BLOGV().length;
   d.innerHTML=`<button type="button" data-ent="photo" class="${tab==='photo'?'on':''}">📷<b>キタエル<br>写真館</b><small>写真・動画</small></button><button type="button" data-ent="board" class="${tab==='board'?'on':''}">📌<b>キタエル<br>掲示板</b><small>${nb?nb+'件':'情報交換'}</small></button><button type="button" data-ent="blog" class="${tab==='blog'?'on':''}">📝<b>キタエル・<br>blog</b><small>${ng?ng+'本の記事':'ジムの記事'}</small></button><button type="button" data-ent="cinema" class="${tab==='cinema'?'on':''}">🎬<b>絵本映画館<br>ミドリ座</b><small>絵本の映画館</small></button>`;d.classList.add('e4');
   let at=document.getElementById('bline')||document.getElementById('nline')||document.querySelector('header');const kf=document.getElementById('kqfind');if(kf){if(at.nextElementSibling!==kf)at.after(kf);at=kf}/* 2026-11-28 MITSUさん：🔍 機能をさがす は写真館などのカードの上 */if(at.nextElementSibling!==d)at.after(d);
   d.querySelectorAll('[data-ent]').forEach(b=>b.onclick=()=>{tab=b.dataset.ent;render();window.scrollTo(0,0)})}
@@ -3576,6 +3601,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="report.js"></script>
 <script src="board.js"></script>
 <script src="keiji.js"></script>
+<script src="blogfs.js"></script>
 <script src="snap.js"></script>
 <script src="staff.js"></script>
 <script src="kaigi.js"></script>
