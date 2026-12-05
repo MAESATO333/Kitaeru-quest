@@ -3117,7 +3117,7 @@ function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,BC=bCats(TR);if
    <p class="muted" style="font-size:11px;margin:0">匿名でも、トレーナーには だれの投稿か分かります。ルールに合わない投稿はトレーナーが消すことがあります。${SH?'動画は、投稿した端末で画面を開いている間だけ見られます（ほかの人には「動画つき」と出ます）。':''}</p></div>
   </details>
   <div id="bwrap"></div>
-  <button type="button" class="nwall" id="bBack">‹ キタ酒場にもどる</button>`;
+  <button type="button" class="nwall" id="bBack">▲ 掲示板のトップ（最新の書きこみ）にもどる</button>`;
   let cat='hw';$('#bcat').onclick=e=>{const b=e.target.closest('[data-bc]');if(!b)return;cat=b.dataset.bc;if(cat==='gift'&&!TR)cat='etc';$('#bcat').querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#btx').placeholder=(BCAT.find(c=>c[0]===cat)||[])[2]||''};
   let bfile=null;document.querySelectorAll('[data-bpick]').forEach(b=>b.onclick=()=>{const f=$('#bfile');f.accept=b.dataset.bpick+'/*';f.click()});
   $('#bfile').onchange=e=>{bfile=e.target.files[0]||null;const pv=$('#bpv');if(!bfile){pv.innerHTML='';return}const u=URL.createObjectURL(bfile);pv.innerHTML=(bfile.type.startsWith('video')?`<video src="${u}" controls playsinline></video>`:`<img src="${u}" alt="">`)+'<button type="button" class="phdel" id="bpx">はずす</button>';$('#bpx').onclick=()=>{bfile=null;$('#bfile').value='';pv.innerHTML=''}};
@@ -3128,7 +3128,7 @@ function vBoard(){const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,BC=bCats(TR);if
     else{if(vurl)BVID[x.id]=vurl;BOARD().push(x);try{save()}catch(e){BOARD().pop();toast('写真が大きすぎて保存できませんでした');return}}
     kqAct('board',(t||'').length+(x.img||x.vid?100:0));{const cl=(BCAT.find(c=>c[0]===cat)||BCAT[3])[1];autoNews('board',`📌 掲示板に新しい書きこみ（${cl}）`,(t||'').slice(0,60)+((t||'').length>60?'…':'')+(x.img||x.vid?'（写真・動画つき）':''),hk?'健康管理室':trn?trn+'トレーナー':'ゲストさん')}
     toast('掲示板に投稿しました');vBoard()};
-  $('#bBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)};
+  $('#bBack').onclick=()=>kqPageTop();// 2026-12-05 MITSUさん②「掲示板にもどる」：押した時だけ、同じページの先頭（最新の書きこみ）へ
   bList();if(SH)KQB.load()}
 // みんなの投稿の一覧だけを描き直す（読みこみが終わった時もここだけ。書きかけの文は消えない・画面は動かさない）
 function bList(){const w=document.getElementById('bwrap');if(!w)return;const m=me(),SH=bShared(),TR=SH?KQB.tr():ADMIN,U=SH?KQB.uid():S.current,BC=bCats(TR);if(!TR&&bF==='gift')bF='all';
@@ -3177,6 +3177,8 @@ function bEntry(){if(tab!=='feed'||document.getElementById('bent'))return;const 
 // ===== キタエル・blog =====
 function BLOG(){S.blog=S.blog||[];return S.blog}
 // 2026-12-04 MITSUさん「blogがゲスト・ほかのトレーナーに表示されない」：ログインしている時は Firestore blog（blogfs.js の KQG）をみんなで見る。ログインしていない見本の画面は今まで通り、その端末の中だけ
+// 掲示板・blogの下の［▲ …のトップにもどる］：ページの見出し（#pghead、無ければ h2）まで戻す。本人が押した時だけ動く（ルール3）。読みこみなし
+function kqPageTop(){const v=document.getElementById('view'),h=document.getElementById('pghead')||(v&&v.querySelector('h2'));if(!h){window.scrollTo(0,0);return}window.scrollTo(0,Math.max(0,Math.round(h.getBoundingClientRect().top+window.scrollY-6)))}
 function gShared(){return !!(window.KQG&&KQG.on())}
 function BLOGV(){return gShared()?(KQG.list||(KQG.top?[KQG.top]:[])):BLOG()}
 // 🏅 トレーナー・看護師の「活動」（写真館・掲示板・blog）を Firestore sact に1件残す（2026-11-28 MITSUさん「全て高いEXPを」「活動の分野の番付」）
@@ -3196,7 +3198,7 @@ function vBlog(){const SH=gShared(),CAN=SH?KQG.can():(ADMIN||!!(window.AUTH&&AUT
    <p class="muted" style="font-size:11px;margin:0">${SH?'公開した記事は、ゲストとトレーナーのみんなに見えます。動画ファイルは、この端末で画面を開いている間だけ見られます（ほかの人には「🎥 動画つき」と出ます。YouTubeのリンクならみんなが見られます）。':'ログインしていない見本の画面です：記事はこの端末の中だけに保存されます。'}</p></div>`:''}
   <div id="bgwrap"></div>
   <div class="card muted bghelp" style="font-size:12px;line-height:1.7">📤「スマホのアプリに送る」を押すと、スマホの共有画面が開きます。そこで Instagram・TikTok・YouTube・LINE などをえらべます。写真や動画も、いっしょに送れます。<br>パソコンなど共有画面が出ないときは、写真・動画を保存してから各アプリで投稿してください。</div>
-  <button type="button" class="nwall" id="bgBack">‹ キタ酒場にもどる</button>`;
+  <button type="button" class="nwall" id="bgBack">▲ blogのトップ（最新の記事）にもどる</button>`;
   const f=$('#bgf');let file=null;if(f)f.onchange=e=>{file=e.target.files[0]||null};
   const sv=$('#bgsave');if(sv)sv.onclick=async()=>{if(sv.disabled)return;const ti=$('#bgti').value.trim();if(!ti){toast('タイトルを入れてください');return}const hk=!!($('#bghk')&&$('#bghk').checked);const x={id:Date.now(),t:Date.now(),tn:TN(),hk,title:ti,body:$('#bgbo').value.trim(),link:$('#bgln').value.trim()};
     let img='';if(file&&file.type.startsWith('image'))try{img=await shrink(file)}catch(e){}const vid=!!(file&&file.type.startsWith('video'));
@@ -3204,7 +3206,7 @@ function vBlog(){const SH=gShared(),CAN=SH?KQG.can():(ADMIN||!!(window.AUTH&&AUT
       catch(e){sv.disabled=false;sv.textContent='記事を公開する';const c=e&&e.code;toast(c==='img-big'?'写真が大きすぎて公開できませんでした':c==='no-name'?'名簿に名前が入っていません。代表者に名前の登録をお願いしてください':c==='permission-denied'?'公開できませんでした（Firebaseのルールの貼りかえが必要です）':'公開できませんでした。通信を確かめて、もう一度押してください');console.warn('blog put',e);return}}
     else{if(file)BFILE[x.id]=file;if(img)x.img=img;BLOG().push(x);save()}
     kqAct('blog',(x.body||'').length);S.feed.unshift({id:S.nextId++,who:'trainer',tn:TN(),text:`📝 blogに新しい記事：${ti}`,xp:0,stat:'grit',t:Date.now(),cheers:[]});save();toast(gShared()?'記事を公開しました（みんなに見えます）':'記事を公開しました');vBlog()};
-  $('#bgBack').onclick=()=>{tab='feed';render();window.scrollTo(0,0)};
+  $('#bgBack').onclick=()=>kqPageTop();
   bgList();if(SH)KQG.load()}
 // 記事の一覧だけ描き直す（読みこみが終わった時も。書きかけの文は消さない・画面は動かさない）
 function bgList(){const w=document.getElementById('bgwrap');if(!w)return;const SH=gShared(),CAN=SH?KQG.can():(ADMIN||!!(window.AUTH&&AUTH.on&&AUTH.role==='trainer')),U=SH?KQG.uid():'',OWN=SH&&KQG.owner(),bm=me(),seen0=(bm&&bm.blogSeen0)||0;
@@ -3636,6 +3638,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
 <script src="keiji.js"></script>
 <script src="blogfs.js"></script>
 <script src="photofs.js"></script>
+<script src="zoom.js"></script>
 <script src="hikkoshi.js"></script>
 <script src="snap.js"></script>
 <script src="staff.js"></script>
@@ -3816,7 +3819,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
  function weeksOf(m){const cur=weekNo(),out={},TH=S.teamHist||{};const wks=new Set(Object.keys(m.wkStart||{}).map(Number));Object.keys(TH).forEach(w=>{if(+w>cur-53)wks.add(+w)});
   [...wks].sort((a,b)=>a-b).forEach(wk=>{try{const team=teamOf(m,wk);if(!team)return;const sc=wk===cur?teamScores(cur):(TH[wk]&&TH[wk].sc);const order=sc?Object.keys(sc).sort((a,b)=>sc[b]-sc[a]):null;
     const st=(m.wkStart||{})[wk],nx=(m.wkStart||{})[wk+1];const xp=st==null?null:Math.max(0,Math.round((nx!=null?nx:(wk===cur?total(m):st))-st));
-    out[wk]={team,teamName:tName(team),tr:(teamDefs(wk).find(d=>d.k===team)||{}).tr||'',rank:order?order.indexOf(team)+1:null,n:order?order.length:null,xp,win:!!(TH[wk]&&TH[wk].win===team),live:wk===cur}}catch(e){}});return out}
+    out[wk]={team,teamName:tName(team),tr:(teamDefs(wk).find(d=>d.k===team)||{}).tr||'',rank:order?order.indexOf(team)+1:null,n:order?order.length:null,xp,win:!!(TH[wk]&&TH[wk].win===team),got:!!(S.teamL&&S.teamL[wk]&&S.teamL[wk].got),live:wk===cur}}catch(e){}});return out}
  const hanaOf=m=>(m.homework||[]).filter(h=>h.status==='stamped'&&h.stAt).map(h=>({t:h.stAt,by:h.stT||'',text:h.text||''})).sort((a,b)=>a.t-b.t);
  const logsOf=m=>(S.feed||[]).filter(p=>p.who===m.id||(p.to===m.id&&p.who==='trainer')).slice(0,80).map(p=>({t:p.t,text:String(p.text||'').slice(0,300),xp:p.xp||0,by:p.who==='trainer'?(p.tn||'トレーナー'):''}));
  function localStats(m){snap(m);const tot=total(m);return {name:m.name,total:Math.round(tot),lv:levelOf(tot).lv,weekXp:Math.round(m.weekXp||0),daily:m.daily,weeks:weeksOf(m),hana:hanaOf(m),logs:logsOf(m),...(window.kqFormSum?{forms:kqFormSum(m)}:{}),...(window.kqAwards?{awards:kqAwards(m)}:{}),t:Date.now(),local:true}}
@@ -3862,7 +3865,7 @@ let tries=0;const w=setInterval(()=>{tries++;if(window.AUTH&&(AUTH.role==='train
    <h4>🏋 トレーニング記録 <small>最新${(st.logs||[]).length}件（全トレーナーが見られます）</small></h4>
    <ul class="klog">${(st.logs||[]).slice(0,30).map(l=>{const d=new Date(l.t);return `<li><small>${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}${l.by?'・'+esc(l.by):''}</small>${esc(l.text)}${l.xp?` <b>+${l.xp}EXP</b>`:''}</li>`}).join('')||'<li class="muted">まだ記録がありません（ゲストがアプリで記録すると出ます）</li>'}</ul>
    <h4>🏆 チーム対抗戦の記録（${wk.length}週）</h4>
-   <table class="ktb"><tr><th>週</th><th>チーム</th><th>順位</th><th>その週のEXP</th></tr>${wk.slice(0,53).map(k=>{const x=W[k];return `<tr class="${x.win?'win':''}"><td>${wkDate(k)}〜${x.live?'<br><small>今週</small>':''}</td><td>${esc(x.teamName)}<br><small>${esc(x.tr||'')}</small></td><td>${x.rank?`<b>${x.rank}位</b>／${x.n}${x.win?' 👑':''}`:'—'}</td><td>${x.xp==null?'—':x.xp.toLocaleString()}${x.win?`<br><small>🎁 +${TEAM_GIFT}</small>`:''}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted">まだ記録がありません</td></tr>'}</table>
+   <table class="ktb"><tr><th>週</th><th>チーム</th><th>順位</th><th>その週のEXP</th></tr>${wk.slice(0,53).map(k=>{const x=W[k];return `<tr class="${x.win?'win':''}"><td>${wkDate(k)}〜${x.live?'<br><small>今週</small>':''}</td><td>${esc(x.teamName)}<br><small>${esc(x.tr||'')}</small></td><td>${x.rank?`<b>${x.rank}位</b>／${x.n}${x.win?' 👑':''}`:'—'}</td><td>${x.xp==null?'—':x.xp.toLocaleString()}${x.win?`<br><small>🎁 +${TEAM_GIFT}${x.got?' 受けとりずみ':''}</small>`:''}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted">まだ記録がありません</td></tr>'}</table>
    <h4>🌸 花マルスタンプ <small>今月 ${thisM}回・1年 ${yr}回・総数 ${hana.length}回</small></h4>
    <ul class="khana">${hana.slice(0,100).map(h=>{const d=new Date(h.t);return `<li><b>${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}</b>・${esc(h.by||'')}<br><small>${esc(h.text||'')}</small></li>`}).join('')||'<li class="muted">まだ花マルはありません</li>'}</ul>
    ${opt&&opt.kango?'':`<h4>🔒 わたしだけのメモ <small>${esc(TN())}さんにしか見えません（ほかのトレーナー・ゲストには見えません）</small></h4>

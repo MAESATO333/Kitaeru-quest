@@ -20,7 +20,7 @@ const S_OK={
   feed:'その端末の記録の流れ（キタ酒場はログイン中は rankAgg の本物だけ）',news:'Firestore news を写したもの＋その端末のお知らせ',
   quest:'見本の画面だけ（ログイン中のクエストは quest.js＝tgift）',q10:'10の新しい冒険の見本（ログイン中は 🔒 見本だけ。畑は farm/now）',
   boss:'見本のボス',bossMax:'今週のボスのHPの覚え（もとは rankAgg）',bossDown:'討伐ずみの覚え',bossGot:'ごほうびを受けとった覚え',farmGot:'畑のごほうびを受けとった覚え',
-  teamWk:'チームの週の覚え',teamHist:'チームの結果の覚え',teamLast:'先週のチームの覚え',
+  teamWk:'チームの週の覚え',teamL:'チーム対抗戦の結果を決めた週・ごほうびを受けとった覚え（本人だけ。もとは rankAgg の集計）',teamHist:'チームの結果の覚え',teamLast:'先週のチームの覚え',
   snapIn:'ログインしていない時だけ（ログイン中は snap＝トレーナーに届く）',gifts:'食べものプレゼント（ログイン中は 🔒 止めている）',
   blog:'ログインしていない見本だけ（ログイン中は Firestore blog。前の分は hikkoshi.js が自動で移す）',board:'ログインしていない見本だけ（ログイン中は Firestore board。前の分は hikkoshi.js が自動で移す）'};
 t('S に新しい項目を足していない（足す時は、みんなで見るものか・本人だけのものかを決めて一覧に書く）',()=>{const used=new Set();ALL.forEach(([f,s])=>{(s.match(/\bS\.[a-zA-Z_]\w*/g)||[]).forEach(k=>used.add(k.slice(2)))});

@@ -347,13 +347,9 @@ let TD=null,TDat=0,TERR='',FIL='warn';
 async function loadT(force){if(!ready()||AUTH.role!=='trainer'){TD=localAll();return}if(TD&&!force&&Date.now()-TDat<120e3)return;
   try{const q=await FS().collection('mood').get();const a=[];q.forEach(d=>{const x=d.data();if(x&&Array.isArray(x.list))a.push(Object.assign({uid:d.id},x))});TD=a;TERR=''}catch(e){TD=[];TERR=e.code||'err'}TDat=Date.now()}
 function localAll(){return (S.members||[]).filter(m=>!m.tr&&(m.mood||[]).length).map(m=>({uid:'',mid:m.id,name:m.name,coach:typeof coachOf==='function'?coachOf(m):(m.coach||''),list:m.mood,help:m.moodHelp||0,local:1}))}
-function analyze(g){const L=(g.list||[]).slice().sort((a,b)=>a.t-b.t),t=Date.now(),last=L[L.length-1];
-  const avg=a=>a.length?a.reduce((p,q)=>p+q.s,0)/a.length:null;
-  const r7=avg(L.filter(x=>t-x.t<7*D)),p7=avg(L.filter(x=>t-x.t>=7*D&&t-x.t<28*D));
-  const rec3=L.filter(x=>t-x.t<7*D).slice(-3);const storm=last&&t-last.t<7*D&&(last.s>=16||rec3.filter(x=>x.s>=16).length>=2);
-  const sos=last&&t-last.t<7*D&&last.s>=20;const help=g.help&&t-g.help<7*D;
-  const down=r7!=null&&p7!=null&&r7-p7>=3,up=r7!=null&&p7!=null&&p7-r7>=3;
-  return {L,last,r7,p7,storm,sos,help,down,up,warn:!!(storm||help||down||sos),sw:learn(L).filter(x=>x.avg>0&&x.n>=2)[0]||null}}
+// 2026-12-05 MITSUさん⑤「あらしを選んだ後、最新の記録を晴れの第3段階まで上げたのに、表示が残っている」
+//   前は「最近3回に2回あらし」「7日平均が下がった」で7日間残っていた → 最新の記録で決める（数え方は kqrules.js の moodWarn 1か所だけ）
+function analyze(g){const a=window.kqR.moodWarn(g.list,g.help,Date.now());a.sw=learn(a.L).filter(x=>x.avg>0&&x.n>=2)[0]||null;return a}
 function chart(L,days){days=days||30;const W=300,H=70,t1=Date.now(),t0=t1-days*D;const pts=L.filter(x=>x.t>=t0);
   const X=t=>Math.round((t-t0)/(t1-t0)*(W-8))+4,Y=s=>Math.round(4+(s-1)/21*(H-8));
   const bands=BANDS.map(b=>`<rect x="0" y="${Y(b.r[0])-2}" width="${W}" height="${Y(b.r[1])-Y(b.r[0])+4}" fill="${b.c}" opacity=".10"/>`).join('');
@@ -364,7 +360,7 @@ const HINT={sun:'いい流れです。「何がよかった？」と聞いて、
  cloud:'少し停滞ぎみ。体を動かすメニューや呼吸（カパラバティ）で、気分を動かすきっかけを。',rain:'不安や怒りがあるかも。結果よりも「来られたこと」をほめて、話を聞く時間を。',
  storm:'つらい状態です。ゲーム・番付の話は控えて、まずは安心を。健康管理室（團野さん）と情報を共有してください。'};
 function guestHTML(g,full){const a=analyze(g),l=a.last;if(!l)return '';const b=bandOf(l.s);
-  const tags=[a.help?'<span class="tag sos">💌 話したいサイン</span>':'',a.sos?'<span class="tag sos">📞 相談窓口を案内中</span>':'',l.s>=19&&Date.now()-l.t<7*D?'<span class="tag sos">🩺 看護師につなぐ</span>':'',a.storm?'<span class="tag sos">⛈ あらしが続く</span>':'',a.down?'<span class="tag dn">📉 下がりぎみ</span>':'',a.up?'<span class="tag up">📈 上がっている</span>':''].join('');
+  const tags=[a.help?'<span class="tag sos">💌 話したいサイン</span>':'',a.sos?'<span class="tag sos">📞 相談窓口を案内中</span>':'',l.s>=19&&Date.now()-l.t<7*D?'<span class="tag sos">🩺 看護師につなぐ</span>':'',a.storm?'<span class="tag sos">⛈ 最新があらし</span>':'',a.down?'<span class="tag dn">📉 下がりぎみ</span>':'',a.up?'<span class="tag up">📈 上がっている</span>':''].join('');
   return `<div class="kkg ${a.warn?'warn':''}"><div class="kkgh"><b>${E(g.name||'ゲスト')}さん</b>${g.coach?`<span class="tag">担当 ${E(g.coach)}</span>`:''}${tags}</div>
    <div style="font-size:13px;margin-top:3px">${b.e} 最新：<b>${ST[l.s].e} ${E(ST[l.s].w)}</b>（第${l.s}段階・${md(l.t)} ${hm(l.t)}${l.c==='post'?`・${E(PN(l.p))}のあと`:''}${l.z?'・オンライン':''}）</div>
    ${chart(a.L,full?60:30)}
