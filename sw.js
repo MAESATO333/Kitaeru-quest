@@ -6,7 +6,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 self.addEventListener('fetch',e=>{
   const req=e.request;if(req.method!=='GET')return;
   // Talkの女神（/talk）は転送するだけなので、そのまま通す
-  if(/^\/talk\/?$/.test(new URL(req.url).pathname))return;
+  if(/^\/talk(app)?(\/|$)/.test(new URL(req.url).pathname))return;
   // 動画（声つき絵本）や他のサイトのファイルは、そのまま通す（iPhoneで動画が止まらないように）
   if(req.headers.has('range')||req.destination==='video'||(new URL(req.url).origin!==location.origin&&!req.url.includes('fonts.g')))return;
   // 画面本体は最新を優先し、通信できない時はキャッシュを使う

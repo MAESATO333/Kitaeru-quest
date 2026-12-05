@@ -1,0 +1,27 @@
+name: Talkの女神のAI（Cloud Functions）を公開
+# リポジトリの変数 TALK_FUNCTIONS が on のときだけ動く（Blaze プランと AIの鍵の準備ができるまでは何もしない）
+on:
+  push:
+    branches: [main]
+    paths: ["functions/**", ".github/workflows/firebase-functions.yml"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    if: vars.TALK_FUNCTIONS == 'on'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: functions
+      - name: 鍵ファイルを用意（一時的・ログには出ない）
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: npx --yes firebase-tools@15.35.0 deploy --only functions --project kitaeru-quest --non-interactive
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

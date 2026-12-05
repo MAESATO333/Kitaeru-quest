@@ -7,7 +7,8 @@
       "README.md",
       ".github/**",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "functions/**"
     ],
     "headers": [
       {
@@ -40,6 +41,11 @@
         "source": "/talk/",
         "destination": "https://liff.line.me/2012796339-tPV5i8rZ/talk/",
         "type": 302
+      },
+      {
+        "source": "/talkapp",
+        "destination": "/talkapp/",
+        "type": 301
       },
       {
         "source": "/touroku/",
@@ -113,5 +119,16 @@
         "destination": "/index.html"
       }
     ]
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.log"
+      ]
+    }
+  ]
 }
