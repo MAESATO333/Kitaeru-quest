@@ -195,14 +195,15 @@ const SNSW=[['月','新作の予告',()=>{const s=Q().shows.slice(-1)[0];return 
  ['金','今週の番付',()=>'今週もたくさんの冒険者がジムに来ました💪 番付の上位はアプリで！ 来週も一歩ずつ、いっしょにキタエル。'],
  ['土','チーム発表',()=>{try{return `今週のチーム対抗が始まりました！ ${teamKeys().map(k=>tName(k)).join('・')} 🏆 1位のチームにはプレゼントがあります。`}catch(e){return '今週のチーム対抗が始まりました！🏆'}}],
  ['日','絵本の1ページ',()=>'日曜の夜は絵本の時間📖 お野菜十勇士の冒険は、絵本映画館「ミドリ座」で上映中。']];
-function snsDrafts(){const fk=foodOfDay(),f=FOODS[fk]||{name:'野菜',eff:''},wd=(new Date(now0()).getDay()+6)%7,ev=SNSW[wd];const tags='#キタエルクエスト #333GYM #神楽坂 #加圧トレーニング #ヨガ';
+// 2026-12-05 MITSUさん①「今日の十勇士のごはんにダンスが表示されていた」→ 朝ごはんは食べものだけ（kqrules.js snsMeal。毎日のごほうびの foodOfDay とは別）
+function snsDrafts(){const fk=(window.kqR&&kqR.snsMeal(FOODS,typeof FOODSUB!=='undefined'?FOODSUB:{},dayKey()))||foodOfDay(),f=FOODS[fk]||{name:'野菜',eff:''},wd=(new Date(now0()).getDay()+6)%7,ev=SNSW[wd];const tags='#キタエルクエスト #333GYM #神楽坂 #加圧トレーニング #ヨガ';
   return [{k:'am',time:'朝 7:00',title:'十勇士の朝ごはん',food:fk,text:`おはようございます☀ 今日の十勇士の朝ごはんは「${f.name}」。${f.eff?f.eff+'！':''} 今日も一歩ずつ、いっしょにキタエル。\n${tags} #朝ごはん`},
     {k:'pm',time:'夜 20:00',title:`${ev[0]}曜：${ev[1]}`,food:null,text:`${ev[2]()}\n体験のご予約は → kitaeru-quest.web.app/taiken\n${tags}`}]}
-function snsImg(d){const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');x.fillStyle=d.k==='am'?'#fff3c8':'#2a2464';x.fillRect(0,0,1080,1350);
+function snsImg(d){const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');x.fillStyle=d.k==='am'?'#fff3c8':'#eaf6df';x.fillRect(0,0,1080,1350);
   ['#d6ec6e','#ffe600','#4f7d2a','#e8452c','#f39a1e','#9b2f5e'].forEach((col,i)=>{x.fillStyle=col;x.fillRect(i*180,1324,180,26)});x.imageSmoothingEnabled=false;
   if(d.food){const fc=document.createElement('canvas');paintFood(fc,d.food);x.drawImage(fc,290,330,500,500)}else{const off=document.createElement('canvas');drawHero(off,HEROES[weekNo()%10]);x.drawImage(off,250,330,off.width*20,off.height*20)}
-  x.textAlign='center';x.fillStyle=d.k==='am'?'#33501a':'#ffe600';x.font='900 70px "Zen Maru Gothic",sans-serif';x.fillText(d.title,540,200);x.font='700 40px "Zen Maru Gothic",sans-serif';x.fillStyle=d.k==='am'?'#4f7d2a':'#d6ec6e';x.fillText('キタエル・クエスト ／ 333GYM',540,1240);
-  const body=d.text.split('\n')[0];x.font='700 38px "Zen Maru Gothic",sans-serif';x.fillStyle=d.k==='am'?'#22300f':'#ffffff';let line='',y=980;for(const ch of body){if(x.measureText(line+ch).width>900){x.fillText(line,540,y);y+=54;line=''}line+=ch;if(y>1180)break}if(line&&y<=1180)x.fillText(line,540,y);return c}
+  x.textAlign='center';x.fillStyle=d.k==='am'?'#33501a':'#2f6b2f';x.font='900 70px "Zen Maru Gothic",sans-serif';x.fillText(d.title,540,200);x.font='700 40px "Zen Maru Gothic",sans-serif';x.fillStyle=d.k==='am'?'#4f7d2a':'#4f7d2a';x.fillText('キタエル・クエスト ／ 333GYM',540,1240);
+  const body=d.text.split('\n')[0];x.font='700 38px "Zen Maru Gothic",sans-serif';x.fillStyle=d.k==='am'?'#22300f':'#22300f';let line='',y=980;for(const ch of body){if(x.measureText(line+ch).width>900){x.fillText(line,540,y);y+=54;line=''}line+=ch;if(y>1180)break}if(line&&y<=1180)x.fillText(line,540,y);return c}
 async function shareCanvas(c,text,name){try{const bl=await new Promise(r=>c.toBlob(r,'image/png'));const fl=new File([bl],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],text});return}if(navigator.share){await navigator.share({text});return}const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;a.click();try{await navigator.clipboard.writeText(text)}catch(e){}say('画像を保存し、文章をコピーしました')}catch(e){if(e&&e.name!=='AbortError')say('共有できませんでした')}}
 // ================= 冒険者ページ（ゲスト） =================
 function heroBlock(){if(tab!=='hero'||document.getElementById('q10hero'))return;const v=document.getElementById('view'),sc=v&&v.querySelector('.scene');if(!sc)return;const m=me();if(!m||m.tr&&!ADMIN)return;trialTick();

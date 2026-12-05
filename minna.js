@@ -59,30 +59,71 @@ const _teamOf=teamOf;teamOf=function(m,wk){if(live()&&isMine(m))return myTeam(wk
 function scoresOf(u,wk){const sc={};teamKeys(wk).forEach(k=>sc[k]=0);Object.keys(u).forEach(id=>{const r=u[id];const k=teamOfRow(id,r,wk);if(k in sc)sc[k]+=Math.max(0,+r.x||0)});return sc}
 const _teamScores=teamScores;teamScores=function(wk){if(live()){const u=rows(wk);if(u)return scoresOf(u,wk)}return _teamScores.apply(this,arguments)};
 
-// ---- 週が変わったら、先週の1位チームのごほうび（先週の集計を1回だけ読む）----
+// ---- 週が変わったら、1位チームのごほうび（2026-12-05 MITSUさん④「今週の1位チームのメンバーに、賞品や経験値が届いていない」）----
+// 前は「番付」のページを開いた時だけ、先週の分だけ決めていた。
+//   → 番付を開かなかった人・アプリを使いはじめた最初の週・ログインの前に番付が出た時（見本のデータで決まって、その週が終わったことになる）には届かず、
+//     届いても、番付のページの小さなカードだけ（ログイン中のキタ酒場には出ない）で、気づけなかった。
+// いま：ログインしたあと・時間割の読み直しの時に、まだ決めていない週（先週から3週前まで、kqrules.js teamWeeksToSettle）を1週ずつ決める。
+//   1週につき集計の1ドキュメントを1回だけ読む（決めた週は S.teamL に残す＝もう読まない）。1位のメンバーには、その場でお知らせ（ポップアップ）。
+//   結果（チームの順位・自分のチーム・受けとったか）は S.teamL に残り、番付の「これまでのチーム成績（3週）」に出す。トレーナーは成長カルテ（stats の weeks.got）で確かめられる。
 let settling=false;
 const _teamSettle=teamSettle;teamSettle=function(){if(!live())return _teamSettle.apply(this,arguments);settle()};
+const teamFood=w=>{const fk=Object.keys(FOODS).filter(k=>!FOODS[k].cat);return fk[hashStr('gift'+w)%fk.length]};
 async function settle(){
-  const wk=weekNo();if(S.teamWk==null){S.teamWk=wk;save();return}if(S.teamWk>=wk||settling)return;settling=true;
-  try{const prev=wk-1;let u;try{u=await readWk(prev)}catch(e){console.warn('rankAgg prev',e);return}
-    S.teamWk=wk;const me0=uid();
-    if(!Object.keys(u).length){save();return}
-    const sc=scoresOf(u,prev),win=teamWinner(sc),tr=(teamDefs(prev).find(d=>d.k===win)||{}).tr,fk=Object.keys(FOODS),gift=fk[hashStr('gift'+prev)%fk.length];
-    const mine=!!u[me0]&&teamOfRow(me0,u[me0],prev)===win;
-    if(mine){const ms=myMembers(),m=ms.find(x=>x.tr)||ms[0];if(m){['str','end','tec','grit'].forEach(k=>m.stats[k]+=TEAM_GIFT/4);giveFood(m,gift)}}
-    // ③ 先週のボスをたおしていて、先週EXPを1以上とっていたら、まだもらっていない討伐のごほうび（アプリを開かなかった人も、次に開いた時にもらえる）
-    try{const pm=(S.bossMax||{})[prev];if(pm){const st=R.bossState(u,pm,(S.bossDown||{})[prev]);if(st.dead)bossGift(prev,true,u[me0])}}catch(e){console.warn('boss prev gift',e)}
-    S.teamLast={wk:prev,win,winName:tName(win),tr,gift,mine,seen:false};S.teamHist=S.teamHist||{};S.teamHist[prev]={sc,win};
-    S.feed.unshift({id:S.nextId++,who:'trainer',tn:tr||TN(),text:`先週のチーム対抗戦は「${tName(win)}」（${tr}トレーナー）が1位！ メンバー全員に🎁 +${TEAM_GIFT} EXP と「${FOODS[gift].name}」をプレゼント`,xp:TEAM_GIFT,stat:'grit',t:Date.now(),cheers:[]});
-    save();if(typeof tab!=='undefined'&&tab==='rank')render();
+  if(!live()||AUTH.owner||settling)return;const wk=weekNo();S.teamL=S.teamL||{};
+  const todo=R.teamWeeksToSettle(wk,S.teamL);if(!todo.length)return;settling=true;const gotNow=[];let ch=false;
+  try{const me0=uid();
+    for(const w of todo){let u;try{u=await readWk(w)}catch(e){console.warn('rankAgg team',w,e);break}// 読めない時は決めない（次に開いた時にまた試す）
+      ch=true;if(!Object.keys(u).length){S.teamL[w]={none:1,t:Date.now()};continue}
+      const sc=scoresOf(u,w),order=R.teamOrder(sc),win=order[0],tr=(teamDefs(w).find(d=>d.k===win)||{}).tr||'',gift=teamFood(w);
+      const my=u[me0]?teamOfRow(me0,u[me0],w):null,mine=!!my&&my===win;
+      const before=R.teamAlreadyGot(w,S.teamL,S.teamLast)||(mine&&S.teamHist&&S.teamHist[w]&&S.teamHist[w].win===win&&!!S.teamHist[w].live);
+      if(mine&&!before){const ms=myMembers(),m=ms.find(x=>x.tr)||ms[0];
+        if(m){['str','end','tec','grit'].forEach(k=>m.stats[k]+=TEAM_GIFT/4);try{giveFood(m,gift)}catch(e){}
+          S.feed.unshift({id:S.nextId++,who:m.id,text:`🏆 チーム対抗戦（${wkLabel(w)}の週）で「${tName(win)}」が1位！ メンバーのあなたに 全能力+${TEAM_GIFT/4}（合計+${TEAM_GIFT} EXP）と「${FOODS[gift].name}」`,xp:TEAM_GIFT,stat:'grit',t:Date.now(),cheers:[]});
+          gotNow.push({w,win,gift})}}
+      S.teamL[w]={sc,order,win,tr,gift,my,rank:my?order.indexOf(my)+1:null,x:u[me0]?Math.round(+u[me0].x||0):0,mine,got:mine?Date.now():0,t:Date.now()};
+      S.teamHist=S.teamHist||{};S.teamHist[w]={sc,win,live:1}}
+    Object.keys(S.teamL).forEach(k=>{if(+k<wk-8)delete S.teamL[k]});
+    const L1=S.teamL[wk-1];if(L1&&!L1.none)S.teamLast={wk:wk-1,win:L1.win,winName:tName(L1.win),tr:L1.tr,gift:L1.gift,mine:L1.mine,seen:!!(S.teamLast&&S.teamLast.wk===wk-1&&S.teamLast.seen)||gotNow.length>0};
+    if(ch){S.teamWk=wk;save()}
+    if(gotNow.length)celebrate(gotNow);
+    if(ch&&typeof tab!=='undefined'&&tab==='rank')render();
   }finally{settling=false}
 }
+// 週のはじめ＝土曜の朝4時（日本時間）。スマホの時計の地域に関係なく、日本の日付で出す
+function wkLabel(w){const d=new Date((w*7+2)*864e5-(9-4)*36e5+9*36e5);return `${d.getUTCMonth()+1}/${d.getUTCDate()}〜`}
+// 1位のお知らせ：ほかのお祝い・お知らせの画面を閉じてから出す。あらし（16〜22段階）の時は、EXPの話をせず安心のひとことだけ（ルール15。ごほうびは同じ）
+function celebrate(G){let n2=0;const show=()=>{const o=document.getElementById('ov'),c=document.getElementById('bbcel');if((o&&!o.hidden||c&&!c.hidden)&&n2++<90)return setTimeout(show,1000);
+  const calm=!!(window.kqStorm&&kqStorm()),wl=G.map(g=>`${wkLabel(g.w)}の週「${tName(g.win)}」`).join('・'),gifts=G.map(g=>`「${FOODS[g.gift].name}」`).join('');
+  try{overlay('🏆 チーム対抗戦 1位！',calm?`${wl}で、あなたのチームが1位でした。いつもありがとうございます。今日はゆっくりでだいじょうぶです。`
+    :`${wl}で、あなたのチームが1位になりました！ メンバーのあなたに、全能力+${TEAM_GIFT/4*G.length}（合計+${TEAM_GIFT*G.length} EXP）と${gifts}のごほうびです。いつもありがとう、今日という1日を楽しんで！`)}catch(e){}};setTimeout(show,1500)}
+window.kqTeamSettle=settle;
+
+// ---- 番付に「これまでのチーム成績（3週）」（2026-12-05 MITSUさん④「新チームに切り替わると、ゲスト側では前の週の結果が分からない」）----
+// 決めた週の結果（S.teamL、集計の1ドキュメントから決めたもの）を出すだけ＝読みこみは増えない。チームの割合（%）と順位だけで、ほかの人のEXPの数字は出さない
+function pastCard(v){if(!v||document.getElementById('tpast'))return;const wk=weekNo(),TL=S.teamL||{},ws=[wk-1,wk-2,wk-3];
+  const h=[...v.querySelectorAll('h2')].find(x=>x.textContent.includes('今日の顔ぶれ番付'));if(!h)return;
+  const row=w=>{const x=TL[w];if(!x)return `<tr><td>${wkLabel(w)}</td><td colspan="2" class="muted">${settling?'読みこんでいます…':'まだ結果がありません'}</td></tr>`;
+    if(x.none)return `<tr><td>${wkLabel(w)}</td><td colspan="2" class="muted">この週は記録がありません</td></tr>`;
+    const tot=Math.max(1,Object.values(x.sc||{}).reduce((a,b)=>a+b,0)),pc=k=>Math.round(((x.sc||{})[k]||0)/tot*100);
+    const all=(x.order||[]).map((k,i)=>`<span class="tp ${k===x.my?'my':''}">${i+1}位 ${E(tName(k))} ${pc(k)}%</span>`).join('');
+    return `<tr class="${x.mine?'win':''}"><td>${wkLabel(w)}</td><td><b style="color:${tCol(x.win)}">👑 ${E(tName(x.win))}</b>${x.tr?`<br><small>${E(x.tr)}トレーナー</small>`:''}<div class="tps">${all}</div></td>
+      <td>${x.my?`${E(tName(x.my))}<br><b>${x.rank}位</b>${x.mine?`<br><small>🎁 +${TEAM_GIFT} EXP<br>受けとりずみ</small>`:''}`:'<span class="muted">参加なし</span>'}</td></tr>`};
+  const d=document.createElement('div');d.className='card';d.id='tpast';
+  d.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">📜 これまでのチーム成績（3週）</h3><table class="tpast"><tr><th>週</th><th>1位のチーム・順位</th><th>あなたのチーム</th></tr>${ws.map(row).join('')}</table>
+   <p class="muted" style="font-size:12px;margin:6px 0 0">チームは毎週土曜の朝4時に入れかわります。1位チームのメンバーには、アプリを開いた時に 🎁 +${TEAM_GIFT} EXP とごほうびごはんが届きます。</p>`;
+  h.before(d)}
+const pcss=document.createElement('style');pcss.textContent=`#tpast table{width:100%;border-collapse:collapse;font-size:13px}#tpast th{font-size:12px;color:#5b6650;text-align:left;padding:4px;border-bottom:2px solid #e3ecd0}
+#tpast td{padding:6px 4px;border-bottom:1px solid #eef3e3;vertical-align:top}#tpast td:first-child{white-space:nowrap;font-weight:700}#tpast tr.win td{background:#fffbe6}
+#tpast .tps{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}#tpast .tp{font-size:11px;background:#f3f7ea;border-radius:999px;padding:1px 7px;color:#4a5a35}#tpast .tp.my{background:#ffe9a8;font-weight:800}`;
+document.head.appendChild(pcss);
 
 // ---- 番付の画面：みんなの今週EXPで並べる ----
 const _vRank=vRank;vRank=function(){
   const r=_vRank.apply(this,arguments);if(!live())return r;
-  try{const v=document.getElementById('view');const nw=document.getElementById('nextWeek');if(nw)nw.remove();
-    const card=[...v.querySelectorAll('.card')].find(c=>c.querySelector('table'));if(!card)return r;const tb=card.querySelector('table'),nt=card.querySelector('p.muted');
+  try{const v=document.getElementById('view');const nw=document.getElementById('nextWeek');if(nw)nw.remove();pastCard(v);
+    const card=[...v.querySelectorAll('.card')].find(c=>c.id!=='tpast'&&c.querySelector('table'));if(!card)return r;const tb=card.querySelector('table'),nt=card.querySelector('p.muted');
     const u=rows();
     if(!u&&FAIL){if(nt)nt.textContent='⚠ いまは、みんなのEXPを読みこめませんでした（'+FAIL+'）。この端末の分だけを出しています。［🔄 最新にする］でもう一度読みます。';return r}
     if(!u){tb.innerHTML='<tr><td class="muted">みんなのEXPを読みこんでいます…</td></tr>';load(0).then(()=>{if(tab==='rank')render()});return r}
@@ -159,8 +200,8 @@ if(typeof vFeed==='function'){const _vFeed=vFeed;vFeed=function(){if(!live())ret
 const _gain=gain;gain=function(m){if(live()&&isMine(m))try{wx(m)}catch(e){}const r=_gain.apply(this,arguments);if(live()&&isMine(m))try{push()}catch(e){}return r};
 
 // ログインした人は、本当の日付の週で数える（お試しの「来週にしてみる」でずらした分はもどす）
-function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();load(1).then(()=>{bossMaxFor(weekNo()).then(()=>bossCheck());if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()})}
+function boot(){if(S.dayShift){S.dayShift=0;save()}myMembers().forEach(wx);push();settle();load(1).then(()=>{bossMaxFor(weekNo()).then(()=>bossCheck());if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()})}
 let tries=0;const bt=setInterval(()=>{tries++;if(live()&&AUTH.name!=null){clearInterval(bt);try{boot()}catch(e){console.warn(e)}}else if(tries>40)clearInterval(bt)},1500);
-kqAuto('minna',()=>load(0).then(()=>{if((S.bossMax||{})[weekNo()])bossCheck();if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()}));
+kqAuto('minna',()=>load(0).then(()=>{settle();if((S.bossMax||{})[weekNo()])bossCheck();if(typeof tab!=='undefined'&&(tab==='rank'||tab==='boss'||tab==='feed'))render()}));
 window.kqAggLoad=load;window.kqAggRows=rows;
 })();

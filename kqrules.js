@@ -53,6 +53,40 @@ function questLive(q,now){return !!q&&(now==null?Date.now():now)<qEnd(q)}
 function hashStr(s){let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function vegCard(recId,t,vegs){if(!vegs||!vegs.length)return null;return vegs[hashStr(recId+':'+t)%vegs.length]}
 
-const API={D,BOSS_PER,BOSS_MIN,BOSS_GIFT,bossMax,bossState,bossGiftOk,FARM_GOAL,FARM_BIG,FARM_XP,FARM_BIG_XP,FARM_MAX,farmTotal,farmStage,farmWaiting,farmGroups,QUEST_KINDS,QUEST_DAYS,qEnd,questCount,questDone,questLive,vegCard,hashStr};
+
+// ---------------- 2026-12-05 ① 今日のミドリ村（SNSの下書き）「今日の十勇士の朝ごはん」 ----------------
+// 前は毎日のごほうびと同じ foodOfDay（ダンス・パワー・ヨガ・飲み物なども入る）を使っていたので「朝ごはん」にダンスが出ていた。
+// ・朝ごはんに出すのは食べもの（野菜・くだもの・食品・海の幸）だけ。メニュー・飲み物・お酒・サプリ・油・ダンス・ヨガ・パワーは出さない
+const MEAL_SUB=['veg','fruit','shoku'],MEAL_NG=['supp','mct','olive','egoma','soyprotein','nomikai'];
+function isMeal(k,F,SUB){const f=(F||{})[k];if(!f||MEAL_NG.includes(k))return false;if(f.cat)return f.cat==='sea';return MEAL_SUB.includes((SUB||{})[k]||'shoku')}
+function snsMeal(F,SUB,day){const ks=Object.keys(F||{}).filter(k=>isMeal(k,F,SUB));if(!ks.length)return null;return ks[hashStr('sns|'+day)%ks.length]}
+
+// ---------------- 2026-12-05 ④ チーム対抗戦の1位のごほうび ----------------
+// 前は「番付」のページを開いた時だけ、先週の分だけを決めていた（開かなかった人・最初の週・ログインの前に開いた人には届かなかった）。
+// ・アプリを開いた時（ログインの後）に、まだ決めていない「先週から3週前まで」を1週ずつ決める。1週につき集計の1ドキュメントを1回だけ読む
+// ・ごほうびは1週に1回だけ（done[週] があれば決めない）。前の版で受けとった週（old.wk===週 && old.mine）も2回わたさない
+const TEAM_BACK=3;
+function teamWeeksToSettle(cur,done,old){const out=[];for(let w=cur-TEAM_BACK;w<cur;w++){if(done&&done[w])continue;out.push(w)}return out}
+function teamAlreadyGot(w,done,old){return !!((done&&done[w]&&done[w].got)||(old&&old.wk===w&&old.mine))}
+function teamOrder(sc){return Object.keys(sc||{}).sort((a,b)=>(sc[b]||0)-(sc[a]||0))}
+
+// ---------------- 2026-12-05 ⑤ こころの天気「気持ちが重くなっているゲスト」 ----------------
+// 前は、あらし（16〜22）を1回えらぶと、最新の記録が「はれ」になっても7日間（7日平均が下がった・最近3回に2回あらし）表示が残った。
+// ・いまは「最新の記録」で決める（MITSUさん「最新の記録を晴れに上げたのに表示が残る」）：
+//   ⛈ あらし＝最新の記録が16〜22段階（7日以内）／📞 相談窓口＝最新が20〜22段階
+//   📉 下がりぎみ・💌 話したいサインは、最新の記録が8段階以下（退屈〜つらい気持ち）の時だけ「気にかけたい」に数える
+//   （最新が1〜7段階＝おだやか〜前向きなら、印は残すが「気にかけたい」には数えない）
+//   💌 話したいサインのあとに記録がなければ、最新の段階にかかわらず「気にかけたい」のまま（人につなぐ優先＝ルール15④）
+function moodWarn(list,help,now){const L=(list||[]).slice().sort((a,b)=>a.t-b.t),t=now==null?Date.now():now,last=L[L.length-1];
+  const avg=a=>a.length?a.reduce((p,q)=>p+q.s,0)/a.length:null;
+  const r7=avg(L.filter(x=>t-x.t<7*D)),p7=avg(L.filter(x=>t-x.t>=7*D&&t-x.t<28*D));
+  const fresh=!!last&&t-last.t<7*D;
+  const storm=fresh&&last.s>=16,sos=fresh&&last.s>=20,heavy=fresh&&last.s>=8;
+  const hp=!!help&&t-help<7*D,helpOpen=hp&&(!last||last.t<help);
+  const down=r7!=null&&p7!=null&&r7-p7>=3,up=r7!=null&&p7!=null&&p7-r7>=3;
+  const warn=!!(storm||sos||helpOpen||(hp&&heavy)||(down&&heavy));
+  return {L,last,r7,p7,storm,sos,help:hp,down,up,warn}}
+
+const API={D,BOSS_PER,BOSS_MIN,BOSS_GIFT,bossMax,bossState,bossGiftOk,FARM_GOAL,FARM_BIG,FARM_XP,FARM_BIG_XP,FARM_MAX,farmTotal,farmStage,farmWaiting,farmGroups,QUEST_KINDS,QUEST_DAYS,qEnd,questCount,questDone,questLive,vegCard,hashStr,isMeal,snsMeal,TEAM_BACK,teamWeeksToSettle,teamAlreadyGot,teamOrder,moodWarn};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.kqR=API;
 })(typeof window!=='undefined'?window:this);
